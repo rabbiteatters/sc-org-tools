@@ -7,12 +7,17 @@ import {
   updateMiningEntryAction,
   type ActionResult,
 } from "@/app/actions";
-import { MATERIAL_SUGGESTIONS } from "@/lib/mining-constants";
+import {
+  MaterialSelector,
+  MinablesStatusBanner,
+} from "@/components/material-selector";
+import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 
 type MiningFormProps = {
   entry?: MiningEntry;
   onDone?: () => void;
+  minables: MinablesPayload;
 };
 
 function toLocalInputValue(iso: string | undefined): string {
@@ -28,13 +33,24 @@ function toLocalInputValue(iso: string | undefined): string {
   return local.toISOString().slice(0, 16);
 }
 
-export function MiningForm({ entry, onDone }: MiningFormProps) {
+export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
+  const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
+
+  function handleMaterialChange(name: string, material?: MinableMaterial) {
+    setMaterialName(name);
+    if (material) {
+      setMaterialType(material.materialType);
+    }
+  }
 
   function handleSubmit(formData: FormData) {
     setError(null);
+    formData.set("materialName", materialName);
+    formData.set("materialType", materialType);
     const minedAt = String(formData.get("minedAt") ?? "").trim();
     if (minedAt) {
       formData.set("minedAt", new Date(minedAt).toISOString());
@@ -54,30 +70,26 @@ export function MiningForm({ entry, onDone }: MiningFormProps) {
 
   return (
     <form action={handleSubmit} className="entry-form">
+      <MinablesStatusBanner payload={minables} />
       <div className="form-grid">
         <label className="field">
           <span>Material</span>
-          <input
-            name="materialName"
-            list="material-suggestions"
+          <MaterialSelector
+            value={materialName}
+            onChange={handleMaterialChange}
+            materials={minables.materials}
             required
-            defaultValue={entry?.material_name ?? ""}
-            placeholder="Quantanium"
-            autoComplete="off"
+            placeholder="Search Quantanium, Bexalite…"
           />
-          <datalist id="material-suggestions">
-            {MATERIAL_SUGGESTIONS.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
         </label>
 
         <label className="field">
           <span>Type</span>
           <input
             name="materialType"
-            defaultValue={entry?.material_type ?? ""}
-            placeholder="Inert / ore / gem"
+            value={materialType}
+            onChange={(event) => setMaterialType(event.target.value)}
+            placeholder="Metal / Mineral ore"
             autoComplete="off"
           />
         </label>

@@ -1,16 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { completeCraftAction } from "@/app/craft-actions";
+import { RecipeSelector } from "@/components/recipe-selector";
 import type {
   Blueprint,
   BlueprintMaterial,
   MaterialNeed,
 } from "@/lib/blueprint-types";
+import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 
 type CraftPlannerProps = {
-  blueprints: Blueprint[];
+  catalog: CraftCatalogPayload;
   availableByMaterial: Record<string, number>;
 };
 
@@ -19,15 +21,22 @@ function formatQty(value: number): string {
 }
 
 export function CraftPlanner({
-  blueprints,
+  catalog,
   availableByMaterial,
 }: CraftPlannerProps) {
   const router = useRouter();
+  const blueprints = catalog.recipes;
   const [blueprintId, setBlueprintId] = useState(blueprints[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!blueprints.some((recipe) => recipe.id === blueprintId)) {
+      setBlueprintId(blueprints[0]?.id ?? "");
+    }
+  }, [blueprints, blueprintId]);
 
   const selected = useMemo(
     () => blueprints.find((b) => b.id === blueprintId) ?? null,
@@ -77,27 +86,31 @@ export function CraftPlanner({
   if (blueprints.length === 0) {
     return (
       <p className="empty-state">
-        No blueprints yet. Add one below to start planning crafts.
+        No recipes available from the Wiki or local catalog yet.
       </p>
     );
   }
 
   return (
     <div className="craft-planner">
+      <p className={`catalog-status catalog-status-${catalog.source}`} role="status">
+        Recipes: Star Citizen Wiki · {catalog.source} · {catalog.counts.wikelo}{" "}
+        Wikelo · {catalog.counts.blueprints} blueprints ·{" "}
+        {catalog.counts.local} local
+        {catalog.fetchedAt
+          ? ` · fetched ${new Date(catalog.fetchedAt).toLocaleString()}`
+          : ""}
+        . {catalog.statusMessage}
+      </p>
+
       <div className="form-grid">
         <label className="field field-span">
           <span>Blueprint / Wikelo mission</span>
-          <select
+          <RecipeSelector
+            recipes={blueprints}
             value={blueprintId}
-            onChange={(event) => setBlueprintId(event.target.value)}
-          >
-            {blueprints.map((blueprint) => (
-              <option key={blueprint.id} value={blueprint.id}>
-                {blueprint.kind === "wikelo" ? "Wikelo" : "Blueprint"} —{" "}
-                {blueprint.name}
-              </option>
-            ))}
-          </select>
+            onChange={setBlueprintId}
+          />
         </label>
 
         <label className="field">

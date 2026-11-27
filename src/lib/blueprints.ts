@@ -42,7 +42,8 @@ async function loadMaterials(
   return map;
 }
 
-export async function listBlueprints(): Promise<Blueprint[]> {
+/** Local DB recipes only (customs + legacy seeds). */
+export async function listLocalBlueprints(): Promise<Blueprint[]> {
   const rows = await sql<Omit<Blueprint, "materials">>(
     `select id, name, kind, description, is_seed, created_at, updated_at
      from blueprints
@@ -55,7 +56,16 @@ export async function listBlueprints(): Promise<Blueprint[]> {
   }));
 }
 
+/** @deprecated Prefer getCraftCatalog(); kept for local-editor listings. */
+export async function listBlueprints(): Promise<Blueprint[]> {
+  return listLocalBlueprints();
+}
+
 export async function getBlueprint(id: string): Promise<Blueprint | null> {
+  const { findCatalogRecipe } = await import("./craft-catalog");
+  const fromCatalog = await findCatalogRecipe(id);
+  if (fromCatalog) return fromCatalog;
+
   const rows = await sql<Omit<Blueprint, "materials">>(
     `select id, name, kind, description, is_seed, created_at, updated_at
      from blueprints where id = $1`,

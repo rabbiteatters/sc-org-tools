@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteMiningEntryAction } from "@/app/actions";
+import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { MiningForm } from "./mining-form";
 
@@ -22,7 +23,13 @@ function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-export function MiningEntryList({ entries }: { entries: MiningEntry[] }) {
+export function MiningEntryList({
+  entries,
+  minables,
+}: {
+  entries: MiningEntry[];
+  minables: MinablesPayload;
+}) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -59,7 +66,11 @@ export function MiningEntryList({ entries }: { entries: MiningEntry[] }) {
       {entries.map((entry) => (
         <article key={entry.id} className="entry-row">
           {editingId === entry.id ? (
-            <MiningForm entry={entry} onDone={() => setEditingId(null)} />
+            <MiningForm
+              entry={entry}
+              minables={minables}
+              onDone={() => setEditingId(null)}
+            />
           ) : (
             <>
               <div className="entry-main">
@@ -71,12 +82,7 @@ export function MiningEntryList({ entries }: { entries: MiningEntry[] }) {
                 </div>
                 <p className="entry-meta">
                   <strong>{formatQty(entry.quantity)}</strong>
-                  {entry.material_type ? (
-                    <>
-                      {" "}
-                      · {entry.material_type}
-                    </>
-                  ) : null}
+                  {entry.material_type ? <> · {entry.material_type}</> : null}
                   {entry.location ? <> · {entry.location}</> : null}
                   {entry.session_name ? <> · {entry.session_name}</> : null}
                 </p>

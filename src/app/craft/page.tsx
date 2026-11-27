@@ -3,17 +3,22 @@ import { CraftHistory } from "@/components/craft-history";
 import { CraftPlanner } from "@/components/craft-planner";
 import { InventoryPanel } from "@/components/inventory-panel";
 import { SiteNav } from "@/components/site-nav";
-import { listBlueprints, listCraftCompletions } from "@/lib/blueprints";
+import { listLocalBlueprints, listCraftCompletions } from "@/lib/blueprints";
+import { getCraftCatalog } from "@/lib/craft-catalog";
 import { listInventory } from "@/lib/inventory";
+import { getMinables } from "@/lib/minables";
 
 export const dynamic = "force-dynamic";
 
 export default async function CraftPage() {
-  const [blueprints, inventory, crafts] = await Promise.all([
-    listBlueprints(),
-    listInventory(),
-    listCraftCompletions(),
-  ]);
+  const [catalog, inventory, crafts, localBlueprints, minables] =
+    await Promise.all([
+      getCraftCatalog(),
+      listInventory(),
+      listCraftCompletions(),
+      listLocalBlueprints(),
+      getMinables(),
+    ]);
 
   const availableByMaterial = Object.fromEntries(
     inventory.map((row) => [
@@ -55,11 +60,11 @@ export default async function CraftPage() {
       <section id="planner" className="panel" aria-labelledby="plan-heading">
         <h2 id="plan-heading">Craft planner</h2>
         <p className="panel-lead">
-          Seed recipes are editable stand-ins — verify live patch costs before a
-          big farm.
+          Live recipes from Star Citizen Wiki (crafting blueprints + Wikelo
+          mission turn-ins). Local customs still merge in.
         </p>
         <CraftPlanner
-          blueprints={blueprints}
+          catalog={catalog}
           availableByMaterial={availableByMaterial}
         />
       </section>
@@ -73,16 +78,20 @@ export default async function CraftPage() {
       </section>
 
       <section className="panel" aria-labelledby="catalog-heading">
-        <h2 id="catalog-heading">Blueprint catalog</h2>
+        <h2 id="catalog-heading">Local custom recipes</h2>
         <p className="panel-lead">
-          Add or remove blueprints and Wikelo missions. Seeded entries can be
-          deleted if your org uses different recipes.
+          Add org-specific recipes on top of the Wiki catalog. Seed rows remain
+          as offline fallback only.
         </p>
-        <BlueprintEditor blueprints={blueprints} />
+        <BlueprintEditor
+          blueprints={localBlueprints}
+          materials={minables.materials}
+        />
       </section>
 
       <footer className="site-footer">
-        Inventory is shared with the mining tracker.
+        Inventory is shared with the mining tracker. Data sources: UEX
+        (minables) + Star Citizen Wiki (blueprints & Wikelo).
       </footer>
     </div>
   );

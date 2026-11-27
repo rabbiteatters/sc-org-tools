@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThemeToggle } from "./theme-toggle";
 
 export function SiteNav({ active }: { active: "mining" | "craft" }) {
   return (
@@ -15,6 +16,8 @@ export function SiteNav({ active }: { active: "mining" | "craft" }) {
       >
         Blueprints & Wikelo
       </Link>
+      <span className="nav-spacer" aria-hidden="true" />
+      <ThemeToggle />
     </nav>
   );
 }

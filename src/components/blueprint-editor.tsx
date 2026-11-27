@@ -6,11 +6,19 @@ import {
   createBlueprintAction,
   deleteBlueprintAction,
 } from "@/app/craft-actions";
+import { MaterialSelector } from "@/components/material-selector";
 import type { Blueprint } from "@/lib/blueprint-types";
+import type { MinableMaterial } from "@/lib/minable-types";
 
 type Row = { materialName: string; quantityPerCraft: string };
 
-export function BlueprintEditor({ blueprints }: { blueprints: Blueprint[] }) {
+export function BlueprintEditor({
+  blueprints,
+  materials,
+}: {
+  blueprints: Blueprint[];
+  materials: MinableMaterial[];
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +60,8 @@ export function BlueprintEditor({ blueprints }: { blueprints: Blueprint[] }) {
     });
   }
 
+  const localOnly = blueprints.filter((blueprint) => !blueprint.id.startsWith("scw-"));
+
   return (
     <div className="blueprint-editor">
       <form action={handleCreate} className="entry-form">
@@ -82,18 +92,20 @@ export function BlueprintEditor({ blueprints }: { blueprints: Blueprint[] }) {
           </p>
           {rows.map((row, index) => (
             <div className="material-row" key={`row-${index}`}>
-              <input
+              <MaterialSelector
+                name={`editor-material-${index}`}
                 value={row.materialName}
-                onChange={(event) => {
+                materials={materials}
+                required={index === 0}
+                placeholder="Search material"
+                onChange={(materialName) => {
                   const next = [...rows];
                   next[index] = {
                     ...next[index],
-                    materialName: event.target.value,
+                    materialName,
                   };
                   setRows(next);
                 }}
-                placeholder="Material"
-                required={index === 0}
               />
               <input
                 type="number"
@@ -126,43 +138,52 @@ export function BlueprintEditor({ blueprints }: { blueprints: Blueprint[] }) {
         {error ? <p className="form-error">{error}</p> : null}
         <div className="form-actions">
           <button type="submit" className="btn-primary" disabled={pending}>
-            {pending ? "Saving…" : "Add blueprint / mission"}
+            {pending ? "Saving…" : "Add custom blueprint / mission"}
           </button>
         </div>
       </form>
 
       <ul className="summary-table" style={{ marginTop: "1.25rem" }}>
-        {blueprints.map((blueprint) => (
-          <li key={blueprint.id}>
-            <div className="entry-title-row">
-              <span className="summary-name">
-                {blueprint.kind === "wikelo" ? "Wikelo" : "Blueprint"} ·{" "}
-                {blueprint.name}
-                {blueprint.is_seed ? " (seed)" : ""}
-              </span>
-              <button
-                type="button"
-                className="btn-danger"
-                disabled={pending}
-                onClick={() => handleDelete(blueprint.id, blueprint.name)}
-              >
-                Delete
-              </button>
-            </div>
+        {localOnly.length === 0 ? (
+          <li>
             <span className="summary-stat">
-              {blueprint.materials
-                .map(
-                  (m) =>
-                    `${m.material_name} × ${
-                      Number.isInteger(m.quantity_per_craft)
-                        ? m.quantity_per_craft
-                        : m.quantity_per_craft.toFixed(2)
-                    }`,
-                )
-                .join(" · ")}
+              No local custom recipes yet. Live Wiki recipes appear in the
+              planner above.
             </span>
           </li>
-        ))}
+        ) : (
+          localOnly.map((blueprint) => (
+            <li key={blueprint.id}>
+              <div className="entry-title-row">
+                <span className="summary-name">
+                  {blueprint.kind === "wikelo" ? "Wikelo" : "Blueprint"} ·{" "}
+                  {blueprint.name}
+                  {blueprint.is_seed ? " (seed fallback)" : " (local)"}
+                </span>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  disabled={pending}
+                  onClick={() => handleDelete(blueprint.id, blueprint.name)}
+                >
+                  Delete
+                </button>
+              </div>
+              <span className="summary-stat">
+                {blueprint.materials
+                  .map(
+                    (m) =>
+                      `${m.material_name} × ${
+                        Number.isInteger(m.quantity_per_craft)
+                          ? m.quantity_per_craft
+                          : m.quantity_per_craft.toFixed(2)
+                      }`,
+                  )
+                  .join(" · ")}
+              </span>
+            </li>
+          ))
+        )}
       </ul>
     </div>
   );

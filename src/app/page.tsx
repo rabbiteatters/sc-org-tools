@@ -4,6 +4,7 @@ import { MiningForm } from "@/components/mining-form";
 import { MiningSummaries } from "@/components/mining-summaries";
 import { SiteNav } from "@/components/site-nav";
 import { listInventory } from "@/lib/inventory";
+import { getMinables } from "@/lib/minables";
 import {
   listMiningEntries,
   summarizeByMaterial,
@@ -13,12 +14,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [entries, byMaterial, byQuality, inventory] = await Promise.all([
-    listMiningEntries(),
-    summarizeByMaterial(),
-    summarizeByQuality(),
-    listInventory(),
-  ]);
+  const [entries, byMaterial, byQuality, inventory, minables] =
+    await Promise.all([
+      listMiningEntries(),
+      summarizeByMaterial(),
+      summarizeByQuality(),
+      listInventory(),
+      getMinables(),
+    ]);
 
   return (
     <div className="app-shell">
@@ -45,8 +48,9 @@ export default async function Home() {
         <h2 id="log-heading">Mining log</h2>
         <p className="panel-lead">
           Capture each rock or cargo pull. Quality is purity percentage (0–100).
+          Materials come from the UEX extractables list.
         </p>
-        <MiningForm />
+        <MiningForm minables={minables} />
       </section>
 
       <section className="panel" aria-labelledby="summary-heading">
@@ -74,7 +78,7 @@ export default async function Home() {
         <p className="panel-lead">
           Newest first. Edit or delete any entry to keep the org books clean.
         </p>
-        <MiningEntryList entries={entries} />
+        <MiningEntryList entries={entries} minables={minables} />
       </section>
 
       <footer className="site-footer">
