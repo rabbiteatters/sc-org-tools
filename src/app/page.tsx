@@ -1,69 +1,85 @@
-import Image from "next/image";
+import { InventoryPanel } from "@/components/inventory-panel";
+import { MiningEntryList } from "@/components/mining-entry-list";
+import { MiningForm } from "@/components/mining-form";
+import { MiningSummaries } from "@/components/mining-summaries";
+import { SiteNav } from "@/components/site-nav";
+import { listInventory } from "@/lib/inventory";
+import {
+  listMiningEntries,
+  summarizeByMaterial,
+  summarizeByQuality,
+} from "@/lib/mining";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const [entries, byMaterial, byQuality, inventory] = await Promise.all([
+    listMiningEntries(),
+    summarizeByMaterial(),
+    summarizeByQuality(),
+    listInventory(),
+  ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
+    <div className="app-shell">
+      <SiteNav active="mining" />
+
+      <header className="hero">
+        <p className="eyebrow">Organization suite</p>
+        <h1 className="brand">SC Org Tools</h1>
+        <p className="hero-copy">
+          Log mined materials with purity, quantity, and session context — then
+          read haul summaries by material and quality band.
+        </p>
+        <div className="cta-row">
+          <a className="btn-primary" href="#log-haul">
+            Log a haul
           </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
+          <a className="btn-ghost" href="#ledger">
+            View ledger
           </a>
         </div>
-      </main>
+      </header>
+
+      <section id="log-haul" className="panel" aria-labelledby="log-heading">
+        <h2 id="log-heading">Mining log</h2>
+        <p className="panel-lead">
+          Capture each rock or cargo pull. Quality is purity percentage (0–100).
+        </p>
+        <MiningForm />
+      </section>
+
+      <section className="panel" aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Yield summary</h2>
+        <p className="panel-lead">
+          Totals refresh as you add, edit, or delete entries.
+        </p>
+        {byMaterial.length === 0 ? (
+          <p className="empty-state">Summaries appear after your first haul.</p>
+        ) : (
+          <MiningSummaries byMaterial={byMaterial} byQuality={byQuality} />
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="stock-heading">
+        <h2 id="stock-heading">Org inventory</h2>
+        <p className="panel-lead">
+          Shared with Blueprints & Wikelo — crafts deduct from this stock.
+        </p>
+        <InventoryPanel rows={inventory} />
+      </section>
+
+      <section id="ledger" className="panel" aria-labelledby="ledger-heading">
+        <h2 id="ledger-heading">Haul ledger</h2>
+        <p className="panel-lead">
+          Newest first. Edit or delete any entry to keep the org books clean.
+        </p>
+        <MiningEntryList entries={entries} />
+      </section>
+
+      <footer className="site-footer">
+        First tool in the SC Org Tools suite — mining yield tracking.
+      </footer>
     </div>
   );
 }

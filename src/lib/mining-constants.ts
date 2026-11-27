@@ -1,0 +1,17 @@
+export const MATERIAL_SUGGESTIONS = [
+  "Quantanium",
+  "Bexalite",
+  "Taranite",
+  "Agricium",
+  "Gold",
+  "Laranite",
+  "Borase",
+  "Titanium",
+  "Tungsten",
+  "Aluminum",
+  "Copper",
+  "Corundum",
+  "Quartz",
+  "Ice",
+  "Diamond",
+] as const;

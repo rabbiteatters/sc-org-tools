@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SC Org Tools
 
-## Getting Started
+Star Citizen organization tools suite.
 
-First, run the development server:
+## Tools
+
+1. **Mining tracker** (`/`) — log material name/type, quantity, purity %, optional location/session/notes; summaries by material and quality band.
+2. **Blueprints & Wikelo** (`/craft`) — pick a blueprint/mission and quantity, compare needed vs shared inventory, mark crafts complete (deducts materials).
+
+Inventory is shared: available = mined totals − craft usage.
+
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without `DATABASE_URL`, the app uses in-process PGlite (migrations applied on first query). With `DATABASE_URL` set (published app), it uses Postgres and `npm run build` applies migrations via `scripts/migrate.mjs`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Verify craft + deduct
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. On `/`, log enough hauls for a seeded recipe (e.g. CompBoard: Aluminum 20, Copper 12, Titanium 8).
+2. Open `/craft`, select **CompBoard Assembly**, quantity `1`.
+3. Confirm Missing is `0`, then **Mark crafted / complete**.
+4. Inventory available quantities drop by the recipe amounts; the craft appears under Completed crafts.
