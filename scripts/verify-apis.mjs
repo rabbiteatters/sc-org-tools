@@ -6,6 +6,8 @@ const UEX = "https://api.uexcorp.uk/2.0/commodities";
 const SCW_BP = "https://api.star-citizen.wiki/api/blueprints?page[size]=5";
 const SCW_WK =
   "https://api.star-citizen.wiki/api/missions?filter[mission_giver]=Wikelo&page[size]=5";
+const SCW_FACTIONS =
+  "https://api.star-citizen.wiki/api/factions?filter[has_reputation]=true&page[size]=5";
 
 async function get(url) {
   const response = await fetch(url, {
@@ -51,5 +53,14 @@ console.log(
   `SC Wiki Wikelo missions: page sample ${wikelo.data.length}, total ${wikelo.meta?.total ?? "?"}, with hauling_summary ${withHaul.length}`,
 );
 console.log(`  sample: ${wikelo.data[0].title}`);
+
+const factions = await get(SCW_FACTIONS);
+if (!Array.isArray(factions.data) || factions.data.length === 0) {
+  throw new Error("SC Wiki factions empty");
+}
+console.log(
+  `SC Wiki factions (has_reputation): page sample ${factions.data.length}, total ${factions.meta?.total ?? "?"}`,
+);
+console.log(`  sample: ${factions.data[0].name}`);
 
 console.log("verify-apis: ok");

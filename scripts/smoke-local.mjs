@@ -72,6 +72,31 @@ console.log(
   `craft ${craft.status} catalog=${craftHtml.includes("catalog-status")} wikelo=${craftHtml.includes("Wikelo")}`,
 );
 
+const factions = await (await fetch(`${base}/api/factions`)).json();
+console.log(
+  `factions source=${factions.source} count=${factions.counts?.factions} withMissions=${factions.counts?.withMissions} kinds=${(factions.missionKinds ?? []).length}`,
+);
+if (!factions.counts?.factions) {
+  console.error("factions catalog empty", factions.statusMessage);
+  process.exit(1);
+}
+
+const rep = await fetch(`${base}/rep`);
+const repHtml = await rep.text();
+const repOk =
+  rep.status === 200 &&
+  repHtml.includes("Faction reputation") &&
+  repHtml.includes("Who can run") &&
+  repHtml.includes("Shared reputation ledger") &&
+  repHtml.includes('href="/rep"');
+console.log(
+  `rep ${rep.status} brand=${repHtml.includes("Faction reputation")} query=${repHtml.includes("Who can run")} nav=${repHtml.includes("Faction rep")}`,
+);
+if (!repOk) {
+  console.error("rep page missing expected markers");
+  process.exit(1);
+}
+
 if (bad.length > 0) {
   console.error("bad recipe titles remain", bad.slice(0, 5));
   process.exit(1);
