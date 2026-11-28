@@ -1,0 +1,67 @@
+import { ScmdbBrowser } from "@/components/scmdb-browser";
+import { SiteNav } from "@/components/site-nav";
+import { listInventory } from "@/lib/inventory";
+import { listCrewmates, listReputations } from "@/lib/reputations";
+import { getScmdbCatalog } from "@/lib/scmdb-catalog";
+
+export const dynamic = "force-dynamic";
+
+export default async function CatalogPage() {
+  const [catalog, crewmates, reputations, inventory] = await Promise.all([
+    getScmdbCatalog(),
+    listCrewmates(),
+    listReputations(),
+    listInventory(),
+  ]);
+
+  const availableByMaterial = Object.fromEntries(
+    inventory.map((row) => [
+      row.material_name.toLowerCase(),
+      row.available_quantity,
+    ]),
+  );
+
+  return (
+    <div className="app-shell">
+      <SiteNav active="catalog" />
+
+      <header className="hero hero-compact">
+        <p className="eyebrow">Organization suite</p>
+        <h1 className="brand">Missions & blueprints</h1>
+        <p className="hero-copy">
+          SCMDB-style browser over the full Wiki mission and craft catalogs —
+          pick one to see crew eligibility from shared faction rep and org
+          craft readiness from inventory.
+        </p>
+        <div className="cta-row">
+          <a className="btn-primary" href="#browser">
+            Browse catalog
+          </a>
+          <a className="btn-ghost" href="/rep">
+            Open faction rep
+          </a>
+        </div>
+      </header>
+
+      <section id="browser" className="panel" aria-labelledby="browser-heading">
+        <h2 id="browser-heading">Catalog browser</h2>
+        <p className="panel-lead">
+          Search and filter hundreds of Wiki rows. Mission selection uses the
+          shared `/rep` ledger; blueprint materials use the same inventory math
+          as `/craft`.
+        </p>
+        <ScmdbBrowser
+          catalog={catalog}
+          crewmates={crewmates}
+          reputations={reputations}
+          availableByMaterial={availableByMaterial}
+        />
+      </section>
+
+      <footer className="site-footer">
+        Data: Star Citizen Wiki `/api/missions` + `/api/blueprints`. Cache and
+        seed fallback match other catalogs. No remote publish from this tool.
+      </footer>
+    </div>
+  );
+}

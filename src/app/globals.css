@@ -911,6 +911,235 @@ html[data-theme="light"] .btn-primary {
   font-size: 0.9rem;
 }
 
+.scmdb-browser {
+  display: grid;
+  gap: 1rem;
+}
+
+.scmdb-toolbar {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.scmdb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.scmdb-tab {
+  border: 1px solid var(--line);
+  background: var(--nav-bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.scmdb-tab.active {
+  border-color: rgba(46, 196, 206, 0.35);
+  background: var(--nav-bg-active);
+  color: var(--teal);
+}
+
+.scmdb-filters {
+  margin: 0;
+}
+
+.scmdb-check {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  grid-template-columns: none;
+}
+
+.scmdb-check span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.scmdb-check input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--teal);
+}
+
+.scmdb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.scmdb-list {
+  display: grid;
+  gap: 0.45rem;
+  max-height: min(70vh, 720px);
+  overflow: auto;
+  padding-right: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--summary-bg);
+  padding: 0.55rem;
+}
+
+.scmdb-row {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0.7rem 0.75rem;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.scmdb-row:hover {
+  background: var(--entry-bg);
+}
+
+.scmdb-row.active {
+  border-color: rgba(46, 196, 206, 0.35);
+  background: var(--nav-bg-active);
+}
+
+.scmdb-row-title {
+  font-weight: 700;
+}
+
+.scmdb-row-meta {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.scmdb-more {
+  justify-self: start;
+  margin-top: 0.35rem;
+}
+
+.scmdb-detail {
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--entry-bg);
+  padding: 1rem 1.05rem;
+  min-height: 16rem;
+}
+
+.scmdb-detail-inner h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.scmdb-detail-inner h4 {
+  margin: 1.25rem 0 0.45rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.scmdb-detail-lead,
+.scmdb-description {
+  margin: 0;
+  color: var(--muted);
+}
+
+.scmdb-description {
+  margin-top: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.scmdb-facts {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+}
+
+.scmdb-facts div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.scmdb-facts dt {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.scmdb-facts dd {
+  margin: 0;
+}
+
+.scmdb-related {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.scmdb-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.scmdb-link-btn:hover {
+  text-decoration: underline;
+}
+
+.scmdb-external {
+  margin: 1.1rem 0 0;
+  font-size: 0.92rem;
+}
+
+.scmdb-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.scmdb-status-ok {
+  background: rgba(46, 196, 206, 0.16);
+  color: var(--teal);
+}
+
+.scmdb-status-short {
+  background: rgba(224, 112, 100, 0.16);
+  color: var(--danger);
+}
+
+.scmdb-status-missing {
+  background: rgba(224, 154, 62, 0.16);
+  color: var(--ore-soft);
+}
+
+.scmdb-status-unknown {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--muted);
+}
+
 @media (max-width: 760px) {
   .app-shell {
     width: min(100% - 1.25rem, 1120px);
@@ -922,8 +1151,13 @@ html[data-theme="light"] .btn-primary {
   }
 
   .form-grid,
-  .summary-grid {
+  .summary-grid,
+  .scmdb-layout {
     grid-template-columns: 1fr;
+  }
+
+  .scmdb-list {
+    max-height: 42vh;
   }
 
   .panel {

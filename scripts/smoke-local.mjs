@@ -97,6 +97,39 @@ if (!repOk) {
   process.exit(1);
 }
 
+const scmdb = await (await fetch(`${base}/api/scmdb-catalog`)).json();
+console.log(
+  `scmdb source=${scmdb.source} missions=${scmdb.counts?.missions} blueprints=${scmdb.counts?.blueprints} links=${scmdb.counts?.linkedPairs}`,
+);
+if (
+  !scmdb.counts?.missions ||
+  !scmdb.counts?.blueprints ||
+  scmdb.counts.missions < 50 ||
+  scmdb.counts.blueprints < 50
+) {
+  console.error("scmdb catalog too small", scmdb.statusMessage);
+  process.exit(1);
+}
+
+const catalogPage = await fetch(`${base}/catalog`);
+const catalogHtml = await catalogPage.text();
+const catalogOk =
+  catalogPage.status === 200 &&
+  (catalogHtml.includes("Missions & blueprints") ||
+    catalogHtml.includes("Missions &amp; blueprints")) &&
+  catalogHtml.includes("Catalog browser") &&
+  catalogHtml.includes('href="/catalog"');
+console.log(
+  `catalog ${catalogPage.status} brand=${
+    catalogHtml.includes("Missions & blueprints") ||
+    catalogHtml.includes("Missions &amp; blueprints")
+  } nav=${catalogHtml.includes(">Catalog<")}`,
+);
+if (!catalogOk) {
+  console.error("catalog page missing expected markers");
+  process.exit(1);
+}
+
 if (bad.length > 0) {
   console.error("bad recipe titles remain", bad.slice(0, 5));
   process.exit(1);

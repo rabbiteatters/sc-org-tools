@@ -4,7 +4,7 @@ import { ThemeToggle } from "./theme-toggle";
 export function SiteNav({
   active,
 }: {
-  active: "mining" | "craft" | "rep";
+  active: "mining" | "craft" | "rep" | "catalog";
 }) {
   return (
     <nav className="site-nav" aria-label="Primary">
@@ -19,6 +19,12 @@ export function SiteNav({
         className={active === "craft" ? "nav-link active" : "nav-link"}
       >
         Blueprints & Wikelo
+      </Link>
+      <Link
+        href="/catalog"
+        className={active === "catalog" ? "nav-link active" : "nav-link"}
+      >
+        Catalog
       </Link>
       <Link
         href="/rep"
