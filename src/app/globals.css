@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
+/* Dark is the default theme for SC Org Tools — apply on :root / html
+   even before data-theme is set, and again when data-theme="dark". */
 :root,
+html,
 html[data-theme="dark"] {
   color-scheme: dark;
   --void: #040a10;

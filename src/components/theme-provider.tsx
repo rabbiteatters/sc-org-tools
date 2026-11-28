@@ -21,7 +21,13 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = "sc-org-theme";
 
 function applyTheme(theme: ThemeMode) {
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute("content", theme === "dark" ? "dark light" : "light dark");
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
