@@ -3,624 +3,693 @@ import type { MinableMaterial } from "./minable-types";
 
 export const FALLBACK_MINABLES: MinableMaterial[] = [
   {
-    "id": "agri-pure-agricium",
+    "id": "agri-refined-agricium",
     "name": "Agricium",
     "code": "AGRI",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "agri-raw-agricium-ore",
+    "id": "agri-ore-agricium-ore",
     "name": "Agricium (Ore)",
     "code": "AGRI",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "alum-pure-aluminum",
+    "id": "alum-refined-aluminum",
     "name": "Aluminum",
     "code": "ALUM",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "alum-raw-aluminum-ore",
+    "id": "alum-ore-aluminum-ore",
     "name": "Aluminum (Ore)",
     "code": "ALUM",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "apho-raw-aphorite",
+    "id": "apho-ore-aphorite",
     "name": "Aphorite",
     "code": "APHO",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "bery-pure-beryl",
+    "id": "bery-refined-beryl",
     "name": "Beryl",
     "code": "BERY",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "bery-raw-beryl-raw",
+    "id": "bery-ore-beryl-raw",
     "name": "Beryl (Raw)",
     "code": "BERY",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "bexa-pure-bexalite",
+    "id": "bexa-refined-bexalite",
     "name": "Bexalite",
     "code": "BEXA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "bexa-raw-bexalite-raw",
+    "id": "bexa-ore-bexalite-raw",
     "name": "Bexalite (Raw)",
     "code": "BEXA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "bora-pure-borase",
+    "id": "bora-refined-borase",
     "name": "Borase",
     "code": "BORA",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "bora-raw-borase-ore",
+    "id": "bora-ore-borase-ore",
     "name": "Borase (Ore)",
     "code": "BORA",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "copp-pure-copper",
+    "id": "copp-refined-copper",
     "name": "Copper",
     "code": "COPP",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "copp-raw-copper-ore",
+    "id": "copp-ore-copper-ore",
     "name": "Copper (Ore)",
     "code": "COPP",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "coru-pure-corundum",
+    "id": "coru-refined-corundum",
     "name": "Corundum",
     "code": "CORU",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "coru-raw-corundum-raw",
+    "id": "coru-ore-corundum-raw",
     "name": "Corundum (Raw)",
     "code": "CORU",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "diam-pure-diamond",
+    "id": "diam-refined-diamond",
     "name": "Diamond",
     "code": "DIAM",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "diam-raw-diamond-raw",
+    "id": "diam-ore-diamond-raw",
     "name": "Diamond (Raw)",
     "code": "DIAM",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "doli-raw-dolivine",
+    "id": "doli-ore-dolivine",
     "name": "Dolivine",
     "code": "DOLI",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "gold-pure-gold",
+    "id": "gold-refined-gold",
     "name": "Gold",
     "code": "GOLD",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "gold-raw-gold-ore",
+    "id": "gold-ore-gold-ore",
     "name": "Gold (Ore)",
     "code": "GOLD",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "hada-raw-hadanite",
+    "id": "hada-ore-hadanite",
     "name": "Hadanite",
     "code": "HADA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "heph-pure-hephaestanite",
+    "id": "heph-refined-hephaestanite",
     "name": "Hephaestanite",
     "code": "HEPH",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "heph-raw-hephaestanite-raw",
+    "id": "heph-ore-hephaestanite-raw",
     "name": "Hephaestanite (Raw)",
     "code": "HEPH",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "iner-raw-inert-materials",
+    "id": "iner-ore-inert-materials",
     "name": "Inert Materials",
     "code": "INER",
     "category": "Other",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Other ore"
+    "form": "ore",
+    "materialType": "Ore · Other"
   },
   {
-    "id": "iron-pure-iron",
+    "id": "iron-refined-iron",
     "name": "Iron",
     "code": "IRON",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "irono-raw-iron-ore",
+    "id": "irono-ore-iron-ore",
     "name": "Iron (Ore)",
     "code": "IRONO",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "jana-raw-janalite",
+    "id": "jana-ore-janalite",
     "name": "Janalite",
     "code": "JANA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "lara-pure-laranite",
+    "id": "lara-refined-laranite",
     "name": "Laranite",
     "code": "LARA",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "lara-raw-laranite-raw",
+    "id": "lara-ore-laranite-raw",
     "name": "Laranite (Raw)",
     "code": "LARA",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "quan-pure-quantainium",
+    "id": "quan-refined-quantainium",
     "name": "Quantainium",
     "code": "QUAN",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "quan-raw-quantainium-raw",
+    "id": "quan-ore-quantainium-raw",
     "name": "Quantainium (Raw)",
     "code": "QUAN",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "quar-pure-quartz",
+    "id": "quar-refined-quartz",
     "name": "Quartz",
     "code": "QUAR",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "quar-raw-quartz-raw",
+    "id": "quar-ore-quartz-raw",
     "name": "Quartz (Raw)",
     "code": "QUAR",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "tara-pure-taranite",
+    "id": "tara-refined-taranite",
     "name": "Taranite",
     "code": "TARA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "tara-raw-taranite-raw",
+    "id": "tara-ore-taranite-raw",
     "name": "Taranite (Raw)",
     "code": "TARA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "tita-pure-titanium",
+    "id": "tita-refined-titanium",
     "name": "Titanium",
     "code": "TITA",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "tita-raw-titanium-ore",
+    "id": "tita-ore-titanium-ore",
     "name": "Titanium (Ore)",
     "code": "TITA",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "tung-pure-tungsten",
+    "id": "tung-refined-tungsten",
     "name": "Tungsten",
     "code": "TUNG",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "tung-raw-tungsten-ore",
+    "id": "tung-ore-tungsten-ore",
     "name": "Tungsten (Ore)",
     "code": "TUNG",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "coba-pure-cobalt",
+    "id": "coba-refined-cobalt",
     "name": "Cobalt",
     "code": "COBA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "pota-pure-potassium",
+    "id": "pota-refined-potassium",
     "name": "Potassium",
     "code": "POTA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "stil-pure-stileron",
+    "id": "stil-refined-stileron",
     "name": "Stileron",
     "code": "STIL",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "icew-raw-ice-raw",
+    "id": "icew-ore-ice-raw",
     "name": "Ice (Raw)",
     "code": "ICEW",
     "category": "Liquid",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Liquid ore"
+    "form": "ore",
+    "materialType": "Ore · Liquid"
   },
   {
-    "id": "sili-raw-silicon-raw",
+    "id": "sili-ore-silicon-raw",
     "name": "Silicon (Raw)",
     "code": "SILI",
     "category": "Raw Materials",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Raw Materials ore"
+    "form": "ore",
+    "materialType": "Ore · Raw Materials"
   },
   {
-    "id": "stil-raw-stileron-raw",
+    "id": "stil-ore-stileron-raw",
     "name": "Stileron (Raw)",
     "code": "STIL",
     "category": "Man-made",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Man-made ore"
+    "form": "ore",
+    "materialType": "Ore · Man-made"
   },
   {
-    "id": "rico-raw-riccite-ore",
+    "id": "rico-ore-riccite-ore",
     "name": "Riccite (Ore)",
     "code": "RICO",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "coba-raw-cobalt-raw",
+    "id": "coba-ore-cobalt-raw",
     "name": "Cobalt (Raw)",
     "code": "COBA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "bera-raw-beradom",
+    "id": "bera-ore-beradom",
     "name": "Beradom",
     "code": "BERA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "glac-raw-glacosite",
+    "id": "glac-ore-glacosite",
     "name": "Glacosite",
     "code": "GLAC",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "feyn-raw-feynmaline",
+    "id": "feyn-ore-feynmaline",
     "name": "Feynmaline",
     "code": "FEYN",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "cari-pure-carinite",
+    "id": "cari-refined-carinite",
     "name": "Carinite",
     "code": "CARI",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "jacl-pure-jaclium",
+    "id": "jacl-refined-jaclium",
     "name": "Jaclium",
     "code": "JACL",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "sald-pure-saldynium-ore",
+    "id": "sald-ore-saldynium-ore",
     "name": "Saldynium (Ore)",
     "code": "SALD",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "jaco-raw-jaclium-ore",
+    "id": "jaco-ore-jaclium-ore",
     "name": "Jaclium (Ore)",
     "code": "JACO",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "tino-raw-tin-ore",
+    "id": "tino-ore-tin-ore",
     "name": "Tin (Ore)",
     "code": "TINO",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "carp-pure-carinite-pure",
+    "id": "carp-refined-carinite-pure",
     "name": "Carinite (Pure)",
     "code": "CARP",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "atac-pure-atacamite",
+    "id": "atac-refined-atacamite",
     "name": "Atacamite",
     "code": "ATAC",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "linw-raw-lindinium-ore",
+    "id": "linw-ore-lindinium-ore",
     "name": "Lindinium (Ore)",
     "code": "LINW",
     "category": "Metal",
     "isRaw": true,
     "isPure": true,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "savw-raw-savrilium-ore",
+    "id": "savw-ore-savrilium-ore",
     "name": "Savrilium (Ore)",
     "code": "SAVW",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "savr-pure-savrilium",
+    "id": "savr-refined-savrilium",
     "name": "Savrilium",
     "code": "SAVR",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "torio-raw-torite-ore",
+    "id": "torio-ore-torite-ore",
     "name": "Torite (Ore)",
     "code": "TORIO",
     "category": "Metal",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Metal ore"
+    "form": "ore",
+    "materialType": "Ore · Metal"
   },
   {
-    "id": "tori-pure-torite",
+    "id": "tori-refined-torite",
     "name": "Torite",
     "code": "TORI",
     "category": "Metal",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Metal"
+    "form": "refined",
+    "materialType": "Refined · Metal"
   },
   {
-    "id": "asla-pure-aslarite",
+    "id": "asla-refined-aslarite",
     "name": "Aslarite",
     "code": "ASLA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "aslw-raw-aslarite-raw",
+    "id": "aslw-ore-aslarite-raw",
     "name": "Aslarite (Raw)",
     "code": "ASLW",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "sada-pure-sadaryx",
+    "id": "sada-refined-sadaryx",
     "name": "Sadaryx",
     "code": "SADA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "ourw-raw-ouratite-raw",
+    "id": "ourw-ore-ouratite-raw",
     "name": "Ouratite (Raw)",
     "code": "OURW",
     "category": "Minteral",
     "isRaw": true,
     "isPure": false,
-    "materialType": "Minteral ore"
+    "form": "ore",
+    "materialType": "Ore · Minteral"
   },
   {
-    "id": "sada-raw-sadaryx-raw",
+    "id": "sada-ore-sadaryx-raw",
     "name": "Sadaryx (Raw)",
     "code": "SADA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": true,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "carw-raw-caranite-raw",
+    "id": "carw-ore-caranite-raw",
     "name": "Caranite (Raw)",
     "code": "CARW",
     "category": "Mineral",
     "isRaw": true,
     "isPure": true,
-    "materialType": "Mineral ore"
+    "form": "ore",
+    "materialType": "Ore · Mineral"
   },
   {
-    "id": "cara-pure-caranite",
+    "id": "cara-refined-caranite",
     "name": "Caranite",
     "code": "CARA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "materialType": "Mineral"
+    "form": "refined",
+    "materialType": "Refined · Mineral"
   }
 ];

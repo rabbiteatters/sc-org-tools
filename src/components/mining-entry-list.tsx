@@ -3,6 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteMiningEntryAction } from "@/app/actions";
+import {
+  classifyMaterialForm,
+  formLabel,
+} from "@/lib/material-form";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { MiningForm } from "./mining-form";
@@ -75,7 +79,20 @@ export function MiningEntryList({
             <>
               <div className="entry-main">
                 <div className="entry-title-row">
-                  <h3>{entry.material_name}</h3>
+                  <h3>
+                    {entry.material_name}
+                    {(() => {
+                      const form = classifyMaterialForm({
+                        name: entry.material_name,
+                        materialType: entry.material_type,
+                      });
+                      return (
+                        <span className={`form-badge form-badge-${form}`}>
+                          {formLabel(form)}
+                        </span>
+                      );
+                    })()}
+                  </h3>
                   <span className="quality-pill">
                     {formatQty(entry.quality)}%
                   </span>

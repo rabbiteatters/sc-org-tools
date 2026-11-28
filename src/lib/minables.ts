@@ -1,3 +1,7 @@
+import {
+  classifyMaterialForm,
+  materialTypeForForm,
+} from "./material-form";
 import { FALLBACK_MINABLES } from "./minables-fallback";
 import type {
   MinableMaterial,
@@ -43,9 +47,10 @@ function mapCommodity(item: UexCommodity): MinableMaterial | null {
   const category = categoryFor(item);
   const isRaw = item.is_raw === 1;
   const isPure = item.is_pure === 1;
+  const form = classifyMaterialForm({ name, isRaw, isPure });
   const code = item.code ? String(item.code) : null;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const id = `${(code ?? name).toLowerCase()}-${isRaw ? "raw" : "pure"}-${slug}`;
+  const id = `${(code ?? name).toLowerCase()}-${form}-${slug}`;
   return {
     id,
     name,
@@ -53,12 +58,15 @@ function mapCommodity(item: UexCommodity): MinableMaterial | null {
     category,
     isRaw,
     isPure,
-    materialType: isRaw ? `${category} ore` : category,
+    form,
+    materialType: materialTypeForForm(form, category),
   };
 }
 
 function sortMaterials(materials: MinableMaterial[]): MinableMaterial[] {
   return [...materials].sort((a, b) => {
+    const formOrder = a.form === b.form ? 0 : a.form === "ore" ? -1 : 1;
+    if (formOrder !== 0) return formOrder;
     const cat = a.category.localeCompare(b.category);
     if (cat !== 0) return cat;
     return a.name.localeCompare(b.name);

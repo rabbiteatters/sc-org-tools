@@ -8,6 +8,10 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import {
+  formLabel,
+  type MaterialForm,
+} from "@/lib/material-form";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 
 type MaterialSelectorProps = {
@@ -21,6 +25,8 @@ type MaterialSelectorProps = {
   allowCustom?: boolean;
   disabled?: boolean;
 };
+
+type FormFilter = "all" | MaterialForm;
 
 function normalize(value: string): string {
   return value.trim().toLowerCase();
@@ -44,6 +50,7 @@ export function MaterialSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
+  const [formFilter, setFormFilter] = useState<FormFilter>("all");
 
   useEffect(() => {
     setQuery(value);
@@ -62,27 +69,30 @@ export function MaterialSelector({
 
   const filtered = useMemo(() => {
     const q = normalize(query);
-    const list = !q
-      ? materials
-      : materials.filter((material) => {
-          const hay =
-            `${material.name} ${material.category} ${material.code ?? ""} ${material.materialType}`.toLowerCase();
-          return hay.includes(q);
-        });
-    return list.slice(0, 80);
-  }, [materials, query]);
+    const list = materials.filter((material) => {
+      if (formFilter !== "all" && material.form !== formFilter) return false;
+      if (!q) return true;
+      const hay =
+        `${material.name} ${material.category} ${material.code ?? ""} ${material.materialType} ${material.form}`.toLowerCase();
+      return hay.includes(q);
+    });
+    return list.slice(0, 100);
+  }, [materials, query, formFilter]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, MinableMaterial[]>();
     for (const material of filtered) {
-      const bucket = map.get(material.category) ?? [];
+      const key = `${formLabel(material.form)} · ${material.category}`;
+      const bucket = map.get(key) ?? [];
       bucket.push(material);
-      map.set(material.category, bucket);
+      map.set(key, bucket);
     }
     return [...map.entries()];
   }, [filtered]);
 
   const flatOptions = filtered;
+  const oreCount = materials.filter((m) => m.form === "ore").length;
+  const refinedCount = materials.filter((m) => m.form === "refined").length;
 
   function selectMaterial(material: MinableMaterial) {
     onChange(material.name, material);
@@ -148,6 +158,35 @@ export function MaterialSelector({
   return (
     <div className="material-selector" ref={rootRef}>
       <input type="hidden" name={name} value={value} required={required} />
+      <div className="form-filter-row" role="group" aria-label="Material form">
+        {(
+          [
+            ["all", `All (${materials.length})`],
+            ["ore", `Ore (${oreCount})`],
+            ["refined", `Refined (${refinedCount})`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={
+              formFilter === key
+                ? "form-filter-btn active"
+                : "form-filter-btn"
+            }
+            aria-pressed={formFilter === key}
+            disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setFormFilter(key);
+              setHighlight(0);
+              setOpen(true);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="material-selector-control">
         <input
           id={inputId}
@@ -206,9 +245,9 @@ export function MaterialSelector({
                 : "No matching materials."}
             </p>
           ) : (
-            grouped.map(([category, items]) => (
-              <div key={category} className="material-selector-group">
-                <p className="material-selector-group-label">{category}</p>
+            grouped.map(([groupLabel, items]) => (
+              <div key={groupLabel} className="material-selector-group">
+                <p className="material-selector-group-label">{groupLabel}</p>
                 {items.map((material) => {
                   optionIndex += 1;
                   const index = optionIndex;
@@ -231,10 +270,15 @@ export function MaterialSelector({
                     >
                       <span className="material-selector-option-name">
                         {material.name}
+                        <span
+                          className={`form-badge form-badge-${material.form}`}
+                        >
+                          {formLabel(material.form)}
+                        </span>
                       </span>
                       <span className="material-selector-option-meta">
                         {material.code ? `${material.code} · ` : ""}
-                        {material.materialType}
+                        {material.category}
                       </span>
                     </button>
                   );
@@ -249,12 +293,15 @@ export function MaterialSelector({
 }
 
 export function MinablesStatusBanner({ payload }: { payload: MinablesPayload }) {
+  const ore = payload.materials.filter((m) => m.form === "ore").length;
+  const refined = payload.materials.filter((m) => m.form === "refined").length;
   return (
     <p
       className={`minables-status minables-status-${payload.source}`}
       role="status"
     >
-      Materials source: UEX · {payload.source} · {payload.count} extractable
+      Materials source: UEX · {payload.source} · {payload.count} extractable (
+      {ore} ore / {refined} refined)
       {payload.fetchedAt
         ? ` · fetched ${new Date(payload.fetchedAt).toLocaleString()}`
         : ""}

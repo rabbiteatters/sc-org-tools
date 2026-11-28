@@ -89,7 +89,7 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
             name="materialType"
             value={materialType}
             onChange={(event) => setMaterialType(event.target.value)}
-            placeholder="Metal / Mineral ore"
+            placeholder="Ore · Metal / Refined · Mineral"
             autoComplete="off"
           />
         </label>

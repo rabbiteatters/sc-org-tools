@@ -10,6 +10,10 @@ import type {
   MaterialNeed,
 } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
+import {
+  classifyMaterialForm,
+  formLabel,
+} from "@/lib/material-form";
 
 type CraftPlannerProps = {
   catalog: CraftCatalogPayload;
@@ -151,16 +155,24 @@ export function CraftPlanner({
             </tr>
           </thead>
           <tbody>
-            {materials.map((row) => (
-              <tr key={row.material_name}>
-                <td>{row.material_name}</td>
-                <td>{formatQty(row.needed)}</td>
-                <td>{formatQty(row.available)}</td>
-                <td className={row.missing > 0 ? "missing" : "ok"}>
-                  {formatQty(row.missing)}
-                </td>
-              </tr>
-            ))}
+            {materials.map((row) => {
+              const form = classifyMaterialForm({ name: row.material_name });
+              return (
+                <tr key={row.material_name}>
+                  <td>
+                    {row.material_name}
+                    <span className={`form-badge form-badge-${form}`}>
+                      {formLabel(form)}
+                    </span>
+                  </td>
+                  <td>{formatQty(row.needed)}</td>
+                  <td>{formatQty(row.available)}</td>
+                  <td className={row.missing > 0 ? "missing" : "ok"}>
+                    {formatQty(row.missing)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

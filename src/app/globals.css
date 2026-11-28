@@ -389,6 +389,101 @@ body::before {
   font-size: 0.92rem;
 }
 
+.form-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.65rem;
+}
+
+.form-filter-btn {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  padding: 0.28rem 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.form-filter-btn:hover {
+  color: var(--ink);
+  border-color: rgba(46, 196, 206, 0.35);
+}
+
+.form-filter-btn.active {
+  color: var(--ink);
+  border-color: rgba(46, 196, 206, 0.45);
+  background: rgba(46, 196, 206, 0.14);
+}
+
+.form-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.form-badge-ore {
+  background: rgba(224, 154, 62, 0.2);
+  color: var(--ore-soft);
+}
+
+.form-badge-refined {
+  background: rgba(46, 196, 206, 0.16);
+  color: var(--teal);
+}
+
+.material-selector-option-name .form-badge {
+  margin-left: 0.5rem;
+}
+
+.form-split-sections {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 0.35rem;
+}
+
+.form-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.form-section-title .form-badge {
+  margin-left: 0;
+}
+
+.form-section-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.empty-state.compact {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.summary-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+}
+
 .minables-status,
 .catalog-status {
   margin: 0 0 1rem;
@@ -648,6 +743,10 @@ html[data-theme="light"] .btn-primary {
   font-weight: 700;
 }
 
+.summary-name .form-badge {
+  font-weight: 700;
+}
+
 .summary-stat {
   color: var(--muted);
   font-size: 0.95rem;
@@ -678,6 +777,10 @@ html[data-theme="light"] .btn-primary {
   margin: 0;
   font-family: var(--font-display), sans-serif;
   font-size: 1.25rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
 }
 
 .quality-pill {

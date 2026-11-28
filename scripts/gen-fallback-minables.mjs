@@ -1,5 +1,33 @@
 import fs from "node:fs";
 
+const ORE_ONLY = new Set(
+  [
+    "Aphorite",
+    "Beradom",
+    "Dolivine",
+    "Feynmaline",
+    "Glacosite",
+    "Hadanite",
+    "Inert Materials",
+    "Janalite",
+  ].map((n) => n.toLowerCase()),
+);
+
+const ORE_NAME_RE = /\(\s*(ore|raw)\s*\)/i;
+
+function classifyForm(name, isRaw) {
+  if (isRaw) return "ore";
+  if (ORE_NAME_RE.test(name)) return "ore";
+  if (ORE_ONLY.has(String(name).trim().toLowerCase())) return "ore";
+  return "refined";
+}
+
+function materialTypeForForm(form, category) {
+  const cat = String(category || "").trim();
+  const label = form === "ore" ? "Ore" : "Refined";
+  return cat ? `${label} · ${cat}` : label;
+}
+
 const raw = JSON.parse(fs.readFileSync("scripts/uex-sample.json", "utf8"));
 
 const materials = raw.map((m) => {
@@ -8,14 +36,17 @@ const materials = raw.map((m) => {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   const category = m.category || "Commodity";
+  const isRaw = !!m.raw;
+  const form = classifyForm(m.name, isRaw);
   return {
-    id: `${String(m.code || m.name).toLowerCase()}-${m.raw ? "raw" : "pure"}-${slug}`,
+    id: `${String(m.code || m.name).toLowerCase()}-${form}-${slug}`,
     name: m.name,
     code: m.code || null,
     category,
-    isRaw: !!m.raw,
+    isRaw,
     isPure: !!m.pure,
-    materialType: m.raw ? `${category} ore` : category,
+    form,
+    materialType: materialTypeForForm(form, category),
   };
 });
 
