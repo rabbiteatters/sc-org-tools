@@ -16,6 +16,14 @@ html[data-theme="dark"] {
   --teal-deep: #1a9aa3;
   --ore: #e09a3e;
   --ore-soft: #f0c27a;
+  --gem: #c084fc;
+  --gem-soft: #e9d5ff;
+  --rarity-common: #94a3b8;
+  --rarity-uncommon: #4ade80;
+  --rarity-rare: #60a5fa;
+  --rarity-epic: #c084fc;
+  --rarity-legendary: #fbbf24;
+  --rarity-unknown: #64748b;
   --danger: #e07064;
   --muted: #8fa3b3;
   --shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
@@ -55,6 +63,14 @@ html[data-theme="light"] {
   --teal-deep: #065965;
   --ore: #c7771f;
   --ore-soft: #f0c27a;
+  --gem: #7c3aed;
+  --gem-soft: #a78bfa;
+  --rarity-common: #64748b;
+  --rarity-uncommon: #15803d;
+  --rarity-rare: #1d4ed8;
+  --rarity-epic: #7c3aed;
+  --rarity-legendary: #b45309;
+  --rarity-unknown: #64748b;
   --danger: #a13a2f;
   --muted: #4d6273;
   --shadow: 0 18px 50px rgba(7, 28, 40, 0.12);
@@ -434,6 +450,7 @@ body::before {
   vertical-align: middle;
 }
 
+.form-badge-raw,
 .form-badge-ore {
   background: rgba(224, 154, 62, 0.2);
   color: var(--ore-soft);
@@ -444,8 +461,72 @@ body::before {
   color: var(--teal);
 }
 
-.material-selector-option-name .form-badge {
+.form-badge-gem {
+  background: rgba(192, 132, 252, 0.18);
+  color: var(--gem-soft);
+}
+
+.rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.35rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+
+.rarity-badge-common {
+  color: var(--rarity-common);
+  border-color: color-mix(in srgb, var(--rarity-common) 35%, transparent);
+  background: color-mix(in srgb, var(--rarity-common) 12%, transparent);
+}
+
+.rarity-badge-uncommon {
+  color: var(--rarity-uncommon);
+  border-color: color-mix(in srgb, var(--rarity-uncommon) 35%, transparent);
+  background: color-mix(in srgb, var(--rarity-uncommon) 12%, transparent);
+}
+
+.rarity-badge-rare {
+  color: var(--rarity-rare);
+  border-color: color-mix(in srgb, var(--rarity-rare) 35%, transparent);
+  background: color-mix(in srgb, var(--rarity-rare) 12%, transparent);
+}
+
+.rarity-badge-epic {
+  color: var(--rarity-epic);
+  border-color: color-mix(in srgb, var(--rarity-epic) 35%, transparent);
+  background: color-mix(in srgb, var(--rarity-epic) 12%, transparent);
+}
+
+.rarity-badge-legendary {
+  color: var(--rarity-legendary);
+  border-color: color-mix(in srgb, var(--rarity-legendary) 40%, transparent);
+  background: color-mix(in srgb, var(--rarity-legendary) 14%, transparent);
+}
+
+.rarity-badge-unknown {
+  color: var(--rarity-unknown);
+  border-color: color-mix(in srgb, var(--rarity-unknown) 30%, transparent);
+  background: color-mix(in srgb, var(--rarity-unknown) 10%, transparent);
+}
+
+.rarity-filter-row {
+  margin-top: -0.25rem;
+}
+
+.material-selector-option-name .form-badge,
+.material-selector-option-name .rarity-badge {
   margin-left: 0.5rem;
+}
+
+.summary-name .rarity-badge {
+  margin-left: 0.35rem;
 }
 
 .form-split-sections {

@@ -1,32 +1,89 @@
-/** Ore vs refined classification for minables / inventory / summaries. */
+/** Raw / Refined / Gem classification for minables / inventory / summaries. */
 
-export type MaterialForm = "ore" | "refined";
+export type MaterialForm = "raw" | "refined" | "gem";
 
 /**
- * UEX extractables that are raw-only and omit "(Ore)" / "(Raw)" in the name.
- * Kept in sync with UEX `is_raw=1` commodities that fail the name heuristic.
+ * UEX / game gemstones (FPS & ROC mining). Kept as their own category —
+ * not lumped into Raw metal/mineral ore even when `is_raw=1`.
  */
-export const ORE_ONLY_NAMES = [
+export const GEM_NAMES = [
   "Aphorite",
   "Beradom",
+  "Carinite",
+  "Carinite (Pure)",
+  "Caranite",
+  "Caranite (Raw)",
   "Dolivine",
   "Feynmaline",
   "Glacosite",
   "Hadanite",
-  "Inert Materials",
+  "Jaclium",
+  "Jaclium (Ore)",
   "Janalite",
+  "Sadaryx",
+  "Sadaryx (Raw)",
+  "Saldynium (Ore)",
 ] as const;
 
-const ORE_ONLY_KEYS = new Set(
-  ORE_ONLY_NAMES.map((name) => name.trim().toLowerCase()),
+/**
+ * UEX extractables that are raw-only and omit "(Ore)" / "(Raw)" in the name,
+ * and are not gems. Kept in sync with UEX `is_raw=1` commodities that fail
+ * the name heuristic.
+ */
+export const RAW_ONLY_NAMES = ["Inert Materials"] as const;
+
+const GEM_KEYS = new Set(GEM_NAMES.map((name) => name.trim().toLowerCase()));
+const RAW_ONLY_KEYS = new Set(
+  RAW_ONLY_NAMES.map((name) => name.trim().toLowerCase()),
 );
 
-const ORE_NAME_RE = /\(\s*(ore|raw)\s*\)/i;
-const ORE_TYPE_RE = /\b(ore|raw)\b/i;
+/** Base gem codes / bare names — match Ore/Raw/Pure variants too. */
+const GEM_BASE_KEYS = new Set(
+  [
+    "aphorite",
+    "beradom",
+    "carinite",
+    "caranite",
+    "dolivine",
+    "feynmaline",
+    "glacosite",
+    "hadanite",
+    "jaclium",
+    "janalite",
+    "sadaryx",
+    "saldynium",
+  ].map((n) => n.toLowerCase()),
+);
+
+const RAW_NAME_RE = /\(\s*(ore|raw)\s*\)/i;
+const RAW_TYPE_RE = /\b(ore|raw)\b/i;
 const REFINED_TYPE_RE = /\b(refined|pure|processed)\b/i;
+const GEM_TYPE_RE = /\b(gem|gems|gemstone)\b/i;
+
+/** Strip UEX form suffixes to get the commodity base name. */
+export function baseMaterialName(name: string): string {
+  return name
+    .trim()
+    .replace(/\s*\(\s*(ore|raw|pure)\s*\)\s*$/i, "")
+    .trim();
+}
+
+export function isGemName(name: string): boolean {
+  const trimmed = name.trim().toLowerCase();
+  if (GEM_KEYS.has(trimmed)) return true;
+  return GEM_BASE_KEYS.has(baseMaterialName(name).toLowerCase());
+}
 
 export function formLabel(form: MaterialForm): string {
-  return form === "ore" ? "Ore" : "Refined";
+  if (form === "raw") return "Raw";
+  if (form === "gem") return "Gem";
+  return "Refined";
+}
+
+/** Plural / filter-tab label (Raw / Refined / Gems). */
+export function formFilterLabel(form: MaterialForm): string {
+  if (form === "gem") return "Gems";
+  return formLabel(form);
 }
 
 export function materialTypeForForm(
@@ -39,14 +96,16 @@ export function materialTypeForForm(
 }
 
 /**
- * Classify a material as ore or refined.
+ * Classify a material as raw, refined, or gem.
  *
  * Priority:
- * 1. Explicit UEX flags when provided (`isRaw` / `isPure` — raw wins)
- * 2. Name suffixes like "(Ore)" / "(Raw)" (covers UEX flag mismatches)
- * 3. Known ore-only commodity names
- * 4. Stored `materialType` keywords (Ore / Raw / Refined / Pure)
- * 5. Default: refined (matches UEX bare metal/mineral names used in craft recipes)
+ * 1. Known gem names (and base-name variants) → gem
+ * 2. Stored `materialType` with gem keywords → gem
+ * 3. Explicit UEX flags when provided (`isRaw` / `isPure` — raw wins)
+ * 4. Name suffixes like "(Ore)" / "(Raw)" (covers UEX flag mismatches)
+ * 5. Known raw-only commodity names (non-gem)
+ * 6. Stored `materialType` keywords (Raw / Ore / Refined / Pure)
+ * 7. Default: refined (matches UEX bare metal/mineral names used in craft recipes)
  */
 export function classifyMaterialForm(input: {
   name: string;
@@ -54,21 +113,27 @@ export function classifyMaterialForm(input: {
   isRaw?: boolean | null;
   isPure?: boolean | null;
 }): MaterialForm {
-  if (input.isRaw === true) return "ore";
-
   const name = input.name.trim();
-  if (ORE_NAME_RE.test(name)) return "ore";
-  if (ORE_ONLY_KEYS.has(name.toLowerCase())) return "ore";
+  if (isGemName(name)) return "gem";
 
   const type = input.materialType?.trim() ?? "";
+  if (type && GEM_TYPE_RE.test(type)) return "gem";
+
+  if (input.isRaw === true) return "raw";
+
+  if (RAW_NAME_RE.test(name)) return "raw";
+  if (RAW_ONLY_KEYS.has(name.toLowerCase())) return "raw";
+
   if (type) {
-    if (ORE_TYPE_RE.test(type) && !/^refined\b/i.test(type)) return "ore";
+    // Legacy "Ore" labels migrate to Raw
+    if (RAW_TYPE_RE.test(type) && !/^refined\b/i.test(type) && !GEM_TYPE_RE.test(type)) {
+      return "raw";
+    }
     if (REFINED_TYPE_RE.test(type)) return "refined";
-    // Legacy UEX-derived types like "Metal" / "Mineral" without ore → refined
-    if (!ORE_TYPE_RE.test(type)) return "refined";
+    // Legacy UEX-derived types like "Metal" / "Mineral" without raw → refined
+    if (!RAW_TYPE_RE.test(type)) return "refined";
   }
 
-  // is_pure alone does not force refined when name already classified above
   if (input.isPure === true) return "refined";
 
   return "refined";
@@ -77,12 +142,17 @@ export function classifyMaterialForm(input: {
 export function partitionByForm<T>(
   items: T[],
   getForm: (item: T) => MaterialForm,
-): { ore: T[]; refined: T[] } {
-  const ore: T[] = [];
+): { raw: T[]; refined: T[]; gem: T[] } {
+  const raw: T[] = [];
   const refined: T[] = [];
+  const gem: T[] = [];
   for (const item of items) {
-    if (getForm(item) === "ore") ore.push(item);
+    const form = getForm(item);
+    if (form === "raw") raw.push(item);
+    else if (form === "gem") gem.push(item);
     else refined.push(item);
   }
-  return { ore, refined };
+  return { raw, refined, gem };
 }
+
+export const FORM_ORDER: MaterialForm[] = ["raw", "refined", "gem"];

@@ -1,4 +1,5 @@
 import type { MaterialForm } from "./material-form";
+import type { MaterialRarity } from "./material-rarity";
 
 export type MinableMaterial = {
   id: string;
@@ -9,8 +10,10 @@ export type MinableMaterial = {
   isRaw: boolean;
   /** UEX is_pure */
   isPure: boolean;
-  /** Ore vs refined form used across selector / inventory / summaries */
+  /** Raw / Refined / Gem form used across selector / inventory / summaries */
   form: MaterialForm;
+  /** SC mining rarity tier (UEX has no rarity field) */
+  rarity: MaterialRarity;
   /** Suggested value for mining_entries.material_type */
   materialType: string;
 };

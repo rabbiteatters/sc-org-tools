@@ -9,9 +9,16 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  formFilterLabel,
   formLabel,
+  FORM_ORDER,
   type MaterialForm,
 } from "@/lib/material-form";
+import {
+  rarityLabel,
+  RARITY_ORDER,
+  type MaterialRarity,
+} from "@/lib/material-rarity";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 
 type MaterialSelectorProps = {
@@ -27,6 +34,7 @@ type MaterialSelectorProps = {
 };
 
 type FormFilter = "all" | MaterialForm;
+type RarityFilter = "all" | MaterialRarity;
 
 function normalize(value: string): string {
   return value.trim().toLowerCase();
@@ -51,6 +59,7 @@ export function MaterialSelector({
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
   const [formFilter, setFormFilter] = useState<FormFilter>("all");
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
 
   useEffect(() => {
     setQuery(value);
@@ -67,32 +76,70 @@ export function MaterialSelector({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [value]);
 
+  const formCounts = useMemo(() => {
+    const counts = { raw: 0, refined: 0, gem: 0 };
+    for (const m of materials) counts[m.form] += 1;
+    return counts;
+  }, [materials]);
+
+  const rarityCounts = useMemo(() => {
+    const counts = Object.fromEntries(
+      RARITY_ORDER.map((r) => [r, 0]),
+    ) as Record<MaterialRarity, number>;
+    for (const m of materials) {
+      if (formFilter !== "all" && m.form !== formFilter) continue;
+      counts[m.rarity] += 1;
+    }
+    return counts;
+  }, [materials, formFilter]);
+
   const filtered = useMemo(() => {
     const q = normalize(query);
     const list = materials.filter((material) => {
       if (formFilter !== "all" && material.form !== formFilter) return false;
+      if (rarityFilter !== "all" && material.rarity !== rarityFilter) {
+        return false;
+      }
       if (!q) return true;
       const hay =
-        `${material.name} ${material.category} ${material.code ?? ""} ${material.materialType} ${material.form}`.toLowerCase();
+        `${material.name} ${material.category} ${material.code ?? ""} ${material.materialType} ${material.form} ${material.rarity}`.toLowerCase();
       return hay.includes(q);
     });
-    return list.slice(0, 100);
-  }, [materials, query, formFilter]);
+    return list.slice(0, 120);
+  }, [materials, query, formFilter, rarityFilter]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, MinableMaterial[]>();
     for (const material of filtered) {
-      const key = `${formLabel(material.form)} · ${material.category}`;
+      const key = `${formFilterLabel(material.form)} · ${rarityLabel(material.rarity)} · ${material.category}`;
       const bucket = map.get(key) ?? [];
       bucket.push(material);
       map.set(key, bucket);
     }
-    return [...map.entries()];
+    // Stable order: form → rarity → category
+    return [...map.entries()].sort(([a], [b]) => {
+      const [aForm, aRarity] = a.split(" · ");
+      const [bForm, bRarity] = b.split(" · ");
+      const formDiff =
+        FORM_ORDER.indexOf(
+          FORM_ORDER.find((f) => formFilterLabel(f) === aForm) ?? "refined",
+        ) -
+        FORM_ORDER.indexOf(
+          FORM_ORDER.find((f) => formFilterLabel(f) === bForm) ?? "refined",
+        );
+      if (formDiff !== 0) return formDiff;
+      return (
+        RARITY_ORDER.indexOf(
+          RARITY_ORDER.find((r) => rarityLabel(r) === aRarity) ?? "unknown",
+        ) -
+        RARITY_ORDER.indexOf(
+          RARITY_ORDER.find((r) => rarityLabel(r) === bRarity) ?? "unknown",
+        )
+      );
+    });
   }, [filtered]);
 
   const flatOptions = filtered;
-  const oreCount = materials.filter((m) => m.form === "ore").length;
-  const refinedCount = materials.filter((m) => m.form === "refined").length;
 
   function selectMaterial(material: MinableMaterial) {
     onChange(material.name, material);
@@ -158,12 +205,13 @@ export function MaterialSelector({
   return (
     <div className="material-selector" ref={rootRef}>
       <input type="hidden" name={name} value={value} required={required} />
-      <div className="form-filter-row" role="group" aria-label="Material form">
+      <div className="form-filter-row" role="group" aria-label="Material category">
         {(
           [
             ["all", `All (${materials.length})`],
-            ["ore", `Ore (${oreCount})`],
-            ["refined", `Refined (${refinedCount})`],
+            ["raw", `Raw (${formCounts.raw})`],
+            ["refined", `Refined (${formCounts.refined})`],
+            ["gem", `Gems (${formCounts.gem})`],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -184,6 +232,49 @@ export function MaterialSelector({
             }}
           >
             {label}
+          </button>
+        ))}
+      </div>
+      <div className="form-filter-row rarity-filter-row" role="group" aria-label="Rarity">
+        <button
+          type="button"
+          className={
+            rarityFilter === "all"
+              ? "form-filter-btn active"
+              : "form-filter-btn"
+          }
+          aria-pressed={rarityFilter === "all"}
+          disabled={disabled}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setRarityFilter("all");
+            setHighlight(0);
+            setOpen(true);
+          }}
+        >
+          All rarities
+        </button>
+        {RARITY_ORDER.filter(
+          (r) => r !== "unknown" || rarityCounts.unknown > 0,
+        ).map((rarity) => (
+          <button
+            key={rarity}
+            type="button"
+            className={
+              rarityFilter === rarity
+                ? `form-filter-btn rarity-btn rarity-btn-${rarity} active`
+                : `form-filter-btn rarity-btn rarity-btn-${rarity}`
+            }
+            aria-pressed={rarityFilter === rarity}
+            disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setRarityFilter(rarity);
+              setHighlight(0);
+              setOpen(true);
+            }}
+          >
+            {rarityLabel(rarity)} ({rarityCounts[rarity]})
           </button>
         ))}
       </div>
@@ -275,6 +366,11 @@ export function MaterialSelector({
                         >
                           {formLabel(material.form)}
                         </span>
+                        <span
+                          className={`rarity-badge rarity-badge-${material.rarity}`}
+                        >
+                          {rarityLabel(material.rarity)}
+                        </span>
                       </span>
                       <span className="material-selector-option-meta">
                         {material.code ? `${material.code} · ` : ""}
@@ -293,15 +389,16 @@ export function MaterialSelector({
 }
 
 export function MinablesStatusBanner({ payload }: { payload: MinablesPayload }) {
-  const ore = payload.materials.filter((m) => m.form === "ore").length;
+  const raw = payload.materials.filter((m) => m.form === "raw").length;
   const refined = payload.materials.filter((m) => m.form === "refined").length;
+  const gem = payload.materials.filter((m) => m.form === "gem").length;
   return (
     <p
       className={`minables-status minables-status-${payload.source}`}
       role="status"
     >
       Materials source: UEX · {payload.source} · {payload.count} extractable (
-      {ore} ore / {refined} refined)
+      {raw} raw / {refined} refined / {gem} gems)
       {payload.fetchedAt
         ? ` · fetched ${new Date(payload.fetchedAt).toLocaleString()}`
         : ""}

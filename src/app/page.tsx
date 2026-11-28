@@ -31,8 +31,9 @@ export default async function Home() {
         <p className="eyebrow">Organization suite</p>
         <h1 className="brand">SC Org Tools</h1>
         <p className="hero-copy">
-          Log mined ore and refined materials with purity, quantity, and session
-          context — then read haul summaries by form, material, and quality band.
+          Log mined raw, refined, and gem materials with purity, quantity, and
+          session context — then read haul summaries by category, rarity, and
+          quality band.
         </p>
         <div className="cta-row">
           <a className="btn-primary" href="#log-haul">
@@ -48,7 +49,8 @@ export default async function Home() {
         <h2 id="log-heading">Mining log</h2>
         <p className="panel-lead">
           Capture each rock or cargo pull. Quality is purity percentage (0–100).
-          Materials come from UEX extractables, split into Ore and Refined.
+          Materials come from UEX extractables, split into Raw, Refined, and
+          Gems, with mining rarity tiers.
         </p>
         <MiningForm minables={minables} />
       </section>

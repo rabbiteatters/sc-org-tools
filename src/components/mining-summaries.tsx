@@ -1,10 +1,6 @@
 "use client";
 
-import { FormSplitList } from "@/components/form-split";
-import {
-  classifyMaterialForm,
-  formLabel,
-} from "@/lib/material-form";
+import { FormSplitList, MaterialBadges } from "@/components/form-split";
 import type { MaterialSummary, QualitySummary } from "@/lib/mining-types";
 
 function formatQty(value: number): string {
@@ -12,12 +8,11 @@ function formatQty(value: number): string {
 }
 
 function MaterialRow({ row }: { row: MaterialSummary }) {
-  const form = classifyMaterialForm({ name: row.material_name });
   return (
     <>
       <span className="summary-name">
         {row.material_name}
-        <span className={`form-badge form-badge-${form}`}>{formLabel(form)}</span>
+        <MaterialBadges name={row.material_name} />
       </span>
       <span className="summary-stat">
         {formatQty(row.total_quantity)} total · avg {formatQty(row.avg_quality)}%

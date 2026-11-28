@@ -1,20 +1,18 @@
 "use client";
 
-import { FormSplitList } from "@/components/form-split";
+import { FormSplitList, MaterialBadges } from "@/components/form-split";
 import type { InventoryRow } from "@/lib/inventory";
-import { formLabel, classifyMaterialForm } from "@/lib/material-form";
 
 function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
 function InventoryRowView({ row }: { row: InventoryRow }) {
-  const form = classifyMaterialForm({ name: row.material_name });
   return (
     <>
       <span className="summary-name">
         {row.material_name}
-        <span className={`form-badge form-badge-${form}`}>{formLabel(form)}</span>
+        <MaterialBadges name={row.material_name} />
       </span>
       <span className="summary-stat">
         available {formatQty(row.available_quantity)} · mined{" "}
