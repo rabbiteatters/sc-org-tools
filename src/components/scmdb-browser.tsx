@@ -11,16 +11,23 @@ import {
   canCraftFromNeeds,
   missionCrewEligibility,
 } from "@/lib/scmdb-eligibility";
+import {
+  formatAuec,
+  formatXp,
+  missionSearchHaystack,
+  systemsLabel,
+} from "@/lib/scmdb-mission-utils";
 import type {
   CrewMissionEligibility,
   ScmdbBlueprint,
   ScmdbCatalogPayload,
   ScmdbMission,
+  ScmdbMissionTag,
 } from "@/lib/scmdb-types";
 
 type Tab = "missions" | "blueprints";
 
-const PAGE_SIZE = 80;
+const PAGE_SIZE = 60;
 
 type ScmdbBrowserProps = {
   catalog: ScmdbCatalogPayload;
@@ -52,6 +59,26 @@ function statusClass(status: CrewMissionEligibility["status"]): string {
   }
 }
 
+function tagClass(tag: ScmdbMissionTag): string {
+  switch (tag) {
+    case "ILLEGAL":
+      return "scmdb-chip-illegal";
+    case "LOCKOUT":
+      return "scmdb-chip-lockout";
+    case "BOARD":
+      return "scmdb-chip-board";
+    case "CHAIN":
+      return "scmdb-chip-chain";
+    case "UNIQUE":
+    case "STARTER":
+      return "scmdb-chip-unique";
+    case "SOLO":
+      return "scmdb-chip-solo";
+    default:
+      return "";
+  }
+}
+
 export function ScmdbBrowser({
   catalog,
   crewmates,
@@ -62,7 +89,11 @@ export function ScmdbBrowser({
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [giverFilter, setGiverFilter] = useState("");
+  const [systemFilter, setSystemFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState<ScmdbMissionTag | "">("");
+  const [blueprintOnly, setBlueprintOnly] = useState(false);
   const [linkedOnly, setLinkedOnly] = useState(false);
+  const [typeFilter, setTypeFilter] = useState("");
   const [selectedMissionId, setSelectedMissionId] = useState<string | null>(
     null,
   );
@@ -75,7 +106,10 @@ export function ScmdbBrowser({
 
   const missionById = useMemo(() => {
     const map = new Map<string, ScmdbMission>();
-    for (const mission of catalog.missions) map.set(mission.id, mission);
+    for (const mission of catalog.missions) {
+      map.set(mission.id, mission);
+      for (const memberId of mission.memberIds) map.set(memberId, mission);
+    }
     return map;
   }, [catalog.missions]);
 
@@ -85,28 +119,41 @@ export function ScmdbBrowser({
     return map;
   }, [catalog.blueprints]);
 
+  const blueprintTypes = useMemo(() => {
+    return [
+      ...new Set(
+        catalog.blueprints
+          .map((bp) => bp.typeLabel)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }, [catalog.blueprints]);
+
   const filteredMissions = useMemo(() => {
     return catalog.missions.filter((mission) => {
       if (kindFilter && mission.kind !== kindFilter) return false;
       if (giverFilter && mission.missionGiver !== giverFilter) return false;
+      if (systemFilter && !mission.systems.includes(systemFilter)) return false;
+      if (tagFilter && !mission.tags.includes(tagFilter)) return false;
+      if (blueprintOnly && !mission.hasBlueprints) return false;
       if (linkedOnly && mission.relatedBlueprints.length === 0) return false;
       if (!deferredQuery) return true;
-      const hay = [
-        mission.title,
-        mission.missionGiver,
-        mission.factionName,
-        mission.kind,
-        mission.rewardScope,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(deferredQuery);
+      return missionSearchHaystack(mission).includes(deferredQuery);
     });
-  }, [catalog.missions, kindFilter, giverFilter, linkedOnly, deferredQuery]);
+  }, [
+    catalog.missions,
+    kindFilter,
+    giverFilter,
+    systemFilter,
+    tagFilter,
+    blueprintOnly,
+    linkedOnly,
+    deferredQuery,
+  ]);
 
   const filteredBlueprints = useMemo(() => {
     return catalog.blueprints.filter((bp) => {
+      if (typeFilter && bp.typeLabel !== typeFilter) return false;
       if (linkedOnly && bp.relatedMissions.length === 0) return false;
       if (!deferredQuery) return true;
       const hay = [
@@ -114,17 +161,19 @@ export function ScmdbBrowser({
         bp.typeLabel,
         bp.description,
         ...bp.materials.map((mat) => mat.materialName),
+        ...bp.relatedMissions.map((ref) => ref.name),
       ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
       return hay.includes(deferredQuery);
     });
-  }, [catalog.blueprints, linkedOnly, deferredQuery]);
+  }, [catalog.blueprints, linkedOnly, typeFilter, deferredQuery]);
 
   const listItems =
     tab === "missions" ? filteredMissions : filteredBlueprints;
   const visibleItems = listItems.slice(0, visibleCount);
+  const rawMissionCount = catalog.counts.missionRows;
 
   const selectedMission =
     selectedMissionId != null
@@ -187,19 +236,37 @@ export function ScmdbBrowser({
     setVisibleCount(PAGE_SIZE);
   }
 
+  function resetVisible() {
+    setVisibleCount(PAGE_SIZE);
+  }
+
   return (
     <div className="scmdb-browser">
       <p
         className={`catalog-status catalog-status-${catalog.source}`}
         role="status"
       >
-        SCMDB catalog · {catalog.source} · {catalog.counts.missions} missions ·{" "}
-        {catalog.counts.blueprints} blueprints · {catalog.counts.linkedPairs}{" "}
-        links
+        {tab === "missions"
+          ? `${filteredMissions.length} of ${catalog.counts.missions} merged`
+          : `${filteredBlueprints.length} of ${catalog.counts.blueprints}`}
+        {tab === "missions" && rawMissionCount
+          ? ` · ${rawMissionCount} Wiki rows`
+          : ""}
+        {" · "}
+        {catalog.source}
+        {catalog.scmdbVersion ? ` · SCMDB ${catalog.scmdbVersion}` : ""}
         {catalog.fetchedAt
           ? ` · fetched ${new Date(catalog.fetchedAt).toLocaleString()}`
           : ""}
         . {catalog.statusMessage}
+      </p>
+      <p className="scmdb-merge-note">
+        Similar missions are merged using placeholders like [DESTINATION],
+        [LOCATION], and [TARGET] when data supports it — same mental model as{" "}
+        <a href="https://scmdb.net/" target="_blank" rel="noreferrer">
+          SCMDB
+        </a>
+        . Selecting a card still shows which crewmates can run or craft it.
       </p>
 
       <div className="scmdb-toolbar">
@@ -235,30 +302,64 @@ export function ScmdbBrowser({
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setVisibleCount(PAGE_SIZE);
+                resetVisible();
               }}
               placeholder={
                 tab === "missions"
-                  ? "Title, giver, faction, kind…"
-                  : "Name, type, material…"
+                  ? "Title, giver, faction, system, tag…"
+                  : "Name, type, material, mission…"
               }
             />
           </label>
           {tab === "missions" ? (
             <>
               <label className="field">
-                <span>Kind</span>
+                <span>System</span>
+                <select
+                  value={systemFilter}
+                  onChange={(event) => {
+                    setSystemFilter(event.target.value);
+                    resetVisible();
+                  }}
+                >
+                  <option value="">All systems</option>
+                  {catalog.systems.map((system) => (
+                    <option key={system} value={system}>
+                      {system}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Type</span>
                 <select
                   value={kindFilter}
                   onChange={(event) => {
                     setKindFilter(event.target.value);
-                    setVisibleCount(PAGE_SIZE);
+                    resetVisible();
                   }}
                 >
-                  <option value="">All kinds</option>
+                  <option value="">All types</option>
                   {catalog.kinds.map((kind) => (
                     <option key={kind} value={kind}>
                       {kind}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Tag</span>
+                <select
+                  value={tagFilter}
+                  onChange={(event) => {
+                    setTagFilter(event.target.value as ScmdbMissionTag | "");
+                    resetVisible();
+                  }}
+                >
+                  <option value="">All tags</option>
+                  {catalog.tags.map((tag) => (
+                    <option key={tag} value={tag}>
+                      {tag}
                     </option>
                   ))}
                 </select>
@@ -269,7 +370,7 @@ export function ScmdbBrowser({
                   value={giverFilter}
                   onChange={(event) => {
                     setGiverFilter(event.target.value);
-                    setVisibleCount(PAGE_SIZE);
+                    resetVisible();
                   }}
                 >
                   <option value="">All givers</option>
@@ -280,20 +381,49 @@ export function ScmdbBrowser({
                   ))}
                 </select>
               </label>
+              <label className="field field-span scmdb-check">
+                <input
+                  type="checkbox"
+                  checked={blueprintOnly}
+                  onChange={(event) => {
+                    setBlueprintOnly(event.target.checked);
+                    resetVisible();
+                  }}
+                />
+                <span>Has blueprint reward</span>
+              </label>
             </>
-          ) : null}
+          ) : (
+            <label className="field">
+              <span>Output type</span>
+              <select
+                value={typeFilter}
+                onChange={(event) => {
+                  setTypeFilter(event.target.value);
+                  resetVisible();
+                }}
+              >
+                <option value="">All types</option>
+                {blueprintTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="field field-span scmdb-check">
             <input
               type="checkbox"
               checked={linkedOnly}
               onChange={(event) => {
                 setLinkedOnly(event.target.checked);
-                setVisibleCount(PAGE_SIZE);
+                resetVisible();
               }}
             />
             <span>
               {tab === "missions"
-                ? "Only missions with related blueprints"
+                ? "Only missions linked to catalog blueprints"
                 : "Only blueprints with related missions"}
             </span>
           </label>
@@ -306,53 +436,21 @@ export function ScmdbBrowser({
             <p className="empty-state">No rows match these filters.</p>
           ) : tab === "missions" ? (
             (visibleItems as ScmdbMission[]).map((mission) => (
-              <button
+              <MissionCard
                 key={mission.id}
-                type="button"
-                role="option"
-                aria-selected={selectedMissionId === mission.id}
-                className={
-                  selectedMissionId === mission.id
-                    ? "scmdb-row active"
-                    : "scmdb-row"
-                }
-                onClick={() => selectMission(mission.id)}
-              >
-                <span className="scmdb-row-title">{mission.title}</span>
-                <span className="scmdb-row-meta">
-                  {mission.kind}
-                  {mission.missionGiver ? ` · ${mission.missionGiver}` : ""}
-                  {mission.relatedBlueprints.length
-                    ? ` · ${mission.relatedBlueprints.length} BP`
-                    : ""}
-                </span>
-              </button>
+                mission={mission}
+                active={selectedMissionId === mission.id}
+                onSelect={() => selectMission(mission.id)}
+              />
             ))
           ) : (
             (visibleItems as ScmdbBlueprint[]).map((bp) => (
-              <button
+              <BlueprintCard
                 key={bp.id}
-                type="button"
-                role="option"
-                aria-selected={selectedBlueprintId === bp.id}
-                className={
-                  selectedBlueprintId === bp.id
-                    ? "scmdb-row active"
-                    : "scmdb-row"
-                }
-                onClick={() => selectBlueprint(bp.id)}
-              >
-                <span className="scmdb-row-title">{bp.name}</span>
-                <span className="scmdb-row-meta">
-                  {bp.typeLabel ?? bp.kind}
-                  {bp.materials.length
-                    ? ` · ${bp.materials.length} mats`
-                    : ""}
-                  {bp.relatedMissions.length
-                    ? ` · ${bp.relatedMissions.length} missions`
-                    : ""}
-                </span>
-              </button>
+                blueprint={bp}
+                active={selectedBlueprintId === bp.id}
+                onSelect={() => selectBlueprint(bp.id)}
+              />
             ))
           )}
 
@@ -392,7 +490,148 @@ export function ScmdbBrowser({
           )}
         </div>
       </div>
+
+      <p className="scmdb-attribution">{catalog.attribution}</p>
     </div>
+  );
+}
+
+function MissionCard({
+  mission,
+  active,
+  onSelect,
+}: {
+  mission: ScmdbMission;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={active}
+      className={active ? "scmdb-card active" : "scmdb-card"}
+      onClick={onSelect}
+    >
+      <div className="scmdb-card-top">
+        <span className="scmdb-card-title">
+          {mission.displayTitle || mission.title}
+          {mission.mergeCount > 1 ? (
+            <span className="scmdb-alt-count">
+              +{mission.mergeCount - 1} merged
+            </span>
+          ) : null}
+        </span>
+        <span className="scmdb-card-giver">
+          {mission.missionGiver ?? mission.factionName ?? "Unknown"}
+        </span>
+      </div>
+      <div className="scmdb-card-meta">
+        <span className="scmdb-chip scmdb-chip-system">
+          {systemsLabel(mission.systems)}
+        </span>
+        <span className="scmdb-chip scmdb-chip-type">{mission.kind}</span>
+        {mission.tags.map((tag) => (
+          <span key={tag} className={`scmdb-chip ${tagClass(tag)}`}>
+            {tag}
+          </span>
+        ))}
+        {mission.hasBlueprints ? (
+          <span className="scmdb-chip scmdb-chip-blueprint">Blueprint</span>
+        ) : null}
+        {mission.partyMax != null && mission.partyMax > 1 ? (
+          <span className="scmdb-chip scmdb-chip-party">
+            Party ≤{mission.partyMax}
+          </span>
+        ) : null}
+        {mission.cargoHint ? (
+          <span className="scmdb-chip scmdb-chip-cargo">{mission.cargoHint}</span>
+        ) : null}
+      </div>
+      <div className="scmdb-card-rewards">
+        <span>
+          Reward <strong>{formatAuec(mission.rewardAuec)}</strong>
+        </span>
+        <span>
+          Base XP <strong>{formatXp(mission.baseXp)}</strong>
+        </span>
+        {mission.minStandingName || mission.minRep != null ? (
+          <span>
+            Rep{" "}
+            <strong>
+              {mission.repRequirementUnknown
+                ? "unknown"
+                : mission.minStandingName ??
+                  (mission.minRep != null
+                    ? Math.round(mission.minRep)
+                    : "—")}
+            </strong>
+          </span>
+        ) : null}
+      </div>
+    </button>
+  );
+}
+
+function BlueprintCard({
+  blueprint,
+  active,
+  onSelect,
+}: {
+  blueprint: ScmdbBlueprint;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={active}
+      className={active ? "scmdb-card active" : "scmdb-card"}
+      onClick={onSelect}
+    >
+      <div className="scmdb-card-top">
+        <span className="scmdb-card-title">{blueprint.name}</span>
+        <span className="scmdb-card-giver">
+          {blueprint.typeLabel ?? blueprint.kind}
+        </span>
+      </div>
+      <div className="scmdb-card-meta">
+        {blueprint.availableByDefault ? (
+          <span className="scmdb-chip scmdb-chip-unique">Default unlock</span>
+        ) : null}
+        {blueprint.unlockingMissionsCount > 0 ? (
+          <span className="scmdb-chip scmdb-chip-type">
+            {blueprint.unlockingMissionsCount} unlock mission
+            {blueprint.unlockingMissionsCount === 1 ? "" : "s"}
+          </span>
+        ) : null}
+        <span className="scmdb-chip scmdb-chip-cargo">
+          {blueprint.materials.length} materials
+        </span>
+        {blueprint.relatedMissions.length ? (
+          <span className="scmdb-chip scmdb-chip-blueprint">
+            {blueprint.relatedMissions.length} linked mission
+            {blueprint.relatedMissions.length === 1 ? "" : "s"}
+          </span>
+        ) : null}
+      </div>
+      <div className="scmdb-card-rewards">
+        <span>
+          Craft time <strong>{blueprint.craftTimeLabel ?? "—"}</strong>
+        </span>
+        <span>
+          Ingredients{" "}
+          <strong>
+            {blueprint.materials
+              .slice(0, 2)
+              .map((mat) => mat.materialName)
+              .join(", ")}
+            {blueprint.materials.length > 2 ? "…" : ""}
+          </strong>
+        </span>
+      </div>
+    </button>
   );
 }
 
@@ -414,15 +653,45 @@ function MissionDetail({
 
   return (
     <div className="scmdb-detail-inner">
-      <h3>{mission.title}</h3>
+      <h3>{mission.displayTitle || mission.title}</h3>
       <p className="scmdb-detail-lead">
-        {mission.kind}
-        {mission.missionGiver ? ` · Giver ${mission.missionGiver}` : ""}
-        {mission.factionName ? ` · ${mission.factionName}` : ""}
-        {mission.illegal ? " · Illegal" : ""}
+        {systemsLabel(mission.systems)} · {mission.kind}
+        {mission.missionGiver ? ` · ${mission.missionGiver}` : ""}
+        {mission.factionName && mission.factionName !== mission.missionGiver
+          ? ` · ${mission.factionName}`
+          : ""}
       </p>
 
-      <dl className="scmdb-facts">
+      <div className="scmdb-card-meta scmdb-detail-tags">
+        {mission.tags.map((tag) => (
+          <span key={tag} className={`scmdb-chip ${tagClass(tag)}`}>
+            {tag}
+          </span>
+        ))}
+        {mission.hasBlueprints ? (
+          <span className="scmdb-chip scmdb-chip-blueprint">Blueprint</span>
+        ) : null}
+        {mission.mergeCount > 1 ? (
+          <span className="scmdb-chip scmdb-chip-type">
+            {mission.mergeCount} similar merged
+          </span>
+        ) : null}
+        {mission.instanceCount > 1 ? (
+          <span className="scmdb-chip scmdb-chip-system">
+            {mission.instanceCount} instances
+          </span>
+        ) : null}
+      </div>
+
+      <dl className="scmdb-facts scmdb-facts-grid">
+        <div>
+          <dt>Reward</dt>
+          <dd>{formatAuec(mission.rewardAuec)}</dd>
+        </div>
+        <div>
+          <dt>Base XP</dt>
+          <dd>{formatXp(mission.baseXp)}</dd>
+        </div>
         <div>
           <dt>Rep requirement</dt>
           <dd>
@@ -438,6 +707,13 @@ function MissionDetail({
           </dd>
         </div>
         <div>
+          <dt>Party / cargo</dt>
+          <dd>
+            {mission.partyMax != null ? `≤${mission.partyMax}` : "—"}
+            {mission.cargoHint ? ` · ${mission.cargoHint}` : ""}
+          </dd>
+        </div>
+        <div>
           <dt>Reward scope</dt>
           <dd>{mission.rewardScope ?? "—"}</dd>
         </div>
@@ -447,7 +723,8 @@ function MissionDetail({
             {[
               mission.hasHauling ? "Hauling" : null,
               mission.hasCombat ? "Combat" : null,
-              mission.hasBlueprints ? "Blueprint rewards" : null,
+              mission.hasChain ? "Chain" : null,
+              mission.onceOnly ? "Once only" : null,
             ]
               .filter(Boolean)
               .join(" · ") || "—"}
@@ -566,6 +843,25 @@ function BlueprintDetail({
         {blueprint.availableByDefault ? " · Available by default" : ""}
       </p>
 
+      <div className="scmdb-card-meta scmdb-detail-tags">
+        <span className="scmdb-chip scmdb-chip-cargo">
+          {blueprint.materials.length} materials
+        </span>
+        {blueprint.availableByDefault ? (
+          <span className="scmdb-chip scmdb-chip-unique">Default unlock</span>
+        ) : (
+          <span className="scmdb-chip scmdb-chip-type">
+            {blueprint.unlockingMissionsCount} unlock mission
+            {blueprint.unlockingMissionsCount === 1 ? "" : "s"}
+          </span>
+        )}
+        {orgCanCraft ? (
+          <span className="scmdb-chip scmdb-chip-blueprint">Org can craft</span>
+        ) : (
+          <span className="scmdb-chip scmdb-chip-illegal">Stock short</span>
+        )}
+      </div>
+
       <h4>Materials (org inventory)</h4>
       <p className="panel-lead" style={{ marginBottom: "0.75rem" }}>
         {orgCanCraft
@@ -604,10 +900,11 @@ function BlueprintDetail({
         </div>
       )}
 
-      <h4>Unlock / rep gates</h4>
+      <h4>Crew who can craft / unlock</h4>
       {unlockInfo?.mode === "default" ? (
         <p className="empty-state compact">
           Marked available by default — no unlock mission gate in Wiki data.
+          Anyone can craft once materials are in org inventory.
         </p>
       ) : unlockInfo?.mode === "unknown" ? (
         <p className="empty-state compact">

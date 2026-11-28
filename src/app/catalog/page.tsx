@@ -29,9 +29,9 @@ export default async function CatalogPage() {
         <p className="eyebrow">Organization suite</p>
         <h1 className="brand">Missions & blueprints</h1>
         <p className="hero-copy">
-          SCMDB-style browser over the full Wiki mission and craft catalogs —
-          pick one to see crew eligibility from shared faction rep and org
-          craft readiness from inventory.
+          SCMDB-style mission browse — merged titles, system/type/tag chips,
+          reward + XP, blueprint badges — plus our org edge: which crewmates
+          can run or craft from shared `/rep` and inventory.
         </p>
         <div className="cta-row">
           <a className="btn-primary" href="#browser">
@@ -46,9 +46,9 @@ export default async function CatalogPage() {
       <section id="browser" className="panel" aria-labelledby="browser-heading">
         <h2 id="browser-heading">Catalog browser</h2>
         <p className="panel-lead">
-          Search and filter hundreds of Wiki rows. Mission selection uses the
-          shared `/rep` ledger; blueprint materials use the same inventory math
-          as `/craft`.
+          Filter by system, type, tags, giver, and blueprint rewards. Mission
+          selection uses the shared `/rep` ledger; blueprint materials use the
+          same inventory math as `/craft`.
         </p>
         <ScmdbBrowser
           catalog={catalog}
@@ -59,8 +59,10 @@ export default async function CatalogPage() {
       </section>
 
       <footer className="site-footer">
-        Data: Star Citizen Wiki `/api/missions` + `/api/blueprints`. Cache and
-        seed fallback match other catalogs. No remote publish from this tool.
+        Data: Star Citizen Wiki `/api/missions` + `/api/blueprints`, optionally
+        enriched with public SCMDB dumps (CC BY-NC-ND 4.0, attributed, cached).
+        Cache and seed fallback match other catalogs. No remote publish from
+        this tool.
       </footer>
     </div>
   );

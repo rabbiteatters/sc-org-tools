@@ -3,11 +3,25 @@ import {
   FALLBACK_SCMDB_BLUEPRINTS,
   FALLBACK_SCMDB_MISSIONS,
 } from "./scmdb-catalog-fallback";
+import {
+  deriveMissionTags,
+  formatCargoHint,
+  isBrowseableTitle,
+  mergeMissionGroup,
+  missionMergeKey,
+  preferDisplayTitle,
+} from "./scmdb-mission-utils";
+import {
+  getScmdbPublicIndex,
+  SCMDB_ATTRIBUTION,
+  type ScmdbPublicIndex,
+} from "./scmdb-public-data";
 import type {
   ScmdbBlueprint,
   ScmdbBlueprintMaterial,
   ScmdbCatalogPayload,
   ScmdbMission,
+  ScmdbMissionTag,
   ScmdbRelatedRef,
 } from "./scmdb-types";
 import type { CatalogSource } from "./craft-catalog-types";
@@ -33,6 +47,12 @@ type ScwMissionBlueprint = {
   link?: string | null;
 };
 
+type ScwHauling = {
+  name?: string | null;
+  min_amount?: number | null;
+  max_amount?: number | null;
+};
+
 type ScwMission = {
   uuid?: string;
   title?: string;
@@ -44,6 +64,8 @@ type ScwMission = {
   has_combat?: boolean | null;
   has_hauling?: boolean | null;
   has_blueprints?: boolean | null;
+  has_chain?: boolean | null;
+  once_only?: boolean | null;
   blueprints?: ScwMissionBlueprint[] | null;
   min_standing?: ScwStanding | null;
   max_standing?: ScwStanding | null;
@@ -52,6 +74,12 @@ type ScwMission = {
   reward_scope?: string | null;
   reward_min?: number | null;
   reward_currency?: string | null;
+  reputation_amount?: number | null;
+  star_systems?: string[] | null;
+  max_players_per_instance?: number | null;
+  variant_count?: number | null;
+  rank_index?: number | null;
+  hauling_summary?: ScwHauling[] | null;
   web_url?: string | null;
 };
 
@@ -77,6 +105,8 @@ type CacheState = {
   blueprints: ScmdbBlueprint[];
   fetchedAt: number;
   linkedPairs: number;
+  missionRows: number;
+  scmdbVersion: string | null;
 };
 
 let memoryCache: CacheState | null = null;
@@ -181,17 +211,21 @@ function mapMissionMaterials(
   return materials;
 }
 
-function mapMission(raw: ScwMission): ScmdbMission | null {
+function mapMission(
+  raw: ScwMission,
+  publicIndex: ScmdbPublicIndex | null,
+): ScmdbMission | null {
   const uuid = String(raw.uuid ?? "").trim();
   const title = String(raw.title ?? "").trim();
-  if (!uuid || !isUsableTitle(title)) return null;
+  if (!uuid || !isUsableTitle(title) || !isBrowseableTitle(title)) return null;
 
-  const minStandingName = String(
-    raw.min_standing_name ?? raw.min_standing?.name ?? "",
-  ).trim() || null;
-  const maxStandingName = String(
-    raw.max_standing_name ?? raw.max_standing?.name ?? "",
-  ).trim() || null;
+  const enrichment = publicIndex?.byUuid.get(uuid) ?? null;
+  const minStandingName =
+    String(raw.min_standing_name ?? raw.min_standing?.name ?? "").trim() ||
+    null;
+  const maxStandingName =
+    String(raw.max_standing_name ?? raw.max_standing?.name ?? "").trim() ||
+    null;
   const minRepRaw = raw.min_standing?.min_reputation;
   const maxRepRaw = raw.max_standing?.min_reputation;
   const minRep =
@@ -214,12 +248,23 @@ function mapMission(raw: ScwMission): ScmdbMission | null {
     relatedBlueprints.push({ id, name });
   }
 
-  return {
-    id: `scw-ms-${uuid}`,
-    title,
-    description: raw.description?.trim() || null,
-    missionGiver: raw.mission_giver?.trim() || null,
-    kind: classifyMissionKind({
+  const debugName = raw.debug_name?.trim() || enrichment?.debugName || null;
+  const illegal =
+    enrichment?.illegal != null ? enrichment.illegal : Boolean(raw.illegal);
+  const hasChain = Boolean(raw.has_chain);
+  const onceOnly = Boolean(raw.once_only) || Boolean(enrichment?.onceOnly);
+  const systems = [
+    ...new Set(
+      [
+        ...(raw.star_systems ?? []).map((value) => String(value).trim()),
+        ...(enrichment?.systems ?? []),
+      ].filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+
+  const kind =
+    enrichment?.missionType?.trim() ||
+    classifyMissionKind({
       uuid: raw.uuid,
       title: raw.title,
       mission_giver: raw.mission_giver,
@@ -230,7 +275,65 @@ function mapMission(raw: ScwMission): ScmdbMission | null {
       illegal: raw.illegal,
       min_standing: raw.min_standing,
       reward_scope: raw.reward_scope,
-    }),
+    });
+
+  const rewardMin =
+    typeof raw.reward_min === "number" && Number.isFinite(raw.reward_min)
+      ? raw.reward_min
+      : null;
+  const rewardAuec =
+    enrichment?.rewardUEC != null && enrichment.rewardUEC > 0
+      ? enrichment.rewardUEC
+      : rewardMin != null && rewardMin > 0
+        ? rewardMin
+        : null;
+
+  const baseXp =
+    enrichment?.baseXp != null
+      ? enrichment.baseXp
+      : typeof raw.reputation_amount === "number" &&
+          Number.isFinite(raw.reputation_amount)
+        ? raw.reputation_amount
+        : null;
+
+  const partyMax =
+    enrichment?.maxPlayersPerInstance != null
+      ? enrichment.maxPlayersPerInstance
+      : typeof raw.max_players_per_instance === "number"
+        ? raw.max_players_per_instance
+        : null;
+
+  const displayTitle = preferDisplayTitle(title, enrichment?.title);
+  const variantBonus =
+    typeof raw.variant_count === "number" && raw.variant_count > 0
+      ? raw.variant_count
+      : 0;
+  const instanceCount = Math.max(
+    1,
+    enrichment?.instanceCount ?? 1,
+    1 + variantBonus,
+  );
+
+  const tags = deriveMissionTags({
+    illegal,
+    hasChain,
+    onceOnly,
+    debugName,
+    title: displayTitle,
+    partyMax,
+    rankIndex: raw.rank_index,
+  });
+
+  return {
+    id: `scw-ms-${uuid}`,
+    title,
+    displayTitle,
+    description: raw.description?.trim() || null,
+    missionGiver:
+      enrichment?.contractorName?.trim() ||
+      raw.mission_giver?.trim() ||
+      null,
+    kind,
     factionId: raw.faction?.uuid?.trim() || null,
     factionName: raw.faction?.name?.trim() || null,
     minRep: placeholder ? null : minRep,
@@ -240,18 +343,27 @@ function mapMission(raw: ScwMission): ScmdbMission | null {
       ? null
       : maxStandingName,
     repRequirementUnknown,
-    illegal: Boolean(raw.illegal),
+    illegal,
     hasCombat: Boolean(raw.has_combat),
     hasHauling: Boolean(raw.has_hauling),
     hasBlueprints: Boolean(raw.has_blueprints) || relatedBlueprints.length > 0,
+    hasChain,
+    onceOnly,
+    systems,
+    tags,
     rewardScope: raw.reward_scope?.trim() || null,
-    rewardMin:
-      typeof raw.reward_min === "number" && Number.isFinite(raw.reward_min)
-        ? raw.reward_min
-        : null,
+    rewardMin,
     rewardCurrency: raw.reward_currency?.trim() || null,
+    rewardAuec,
+    baseXp,
+    partyMax,
+    cargoHint: formatCargoHint(raw.hauling_summary),
+    mergeCount: 1,
+    instanceCount,
+    debugName,
     webUrl: raw.web_url?.trim() || null,
     relatedBlueprints,
+    memberIds: [`scw-ms-${uuid}`],
   };
 }
 
@@ -298,7 +410,19 @@ function linkMissionsAndBlueprints(
       if (!bp) continue;
       linkedPairs += 1;
       if (!bp.relatedMissions.some((entry) => entry.id === mission.id)) {
-        bp.relatedMissions.push({ id: mission.id, name: mission.title });
+        bp.relatedMissions.push({
+          id: mission.id,
+          name: mission.displayTitle || mission.title,
+        });
+      }
+      // Also link folded member ids so detail navigation stays stable.
+      for (const memberId of mission.memberIds) {
+        if (
+          memberId !== mission.id &&
+          !bp.relatedMissions.some((entry) => entry.id === memberId)
+        ) {
+          // Keep primary mission id only for navigation.
+        }
       }
     }
   }
@@ -308,9 +432,38 @@ function linkMissionsAndBlueprints(
   return linkedPairs;
 }
 
+function mergeSimilarMissions(missions: ScmdbMission[]): ScmdbMission[] {
+  const groups = new Map<string, ScmdbMission[]>();
+  for (const mission of missions) {
+    const key = missionMergeKey(mission);
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(mission);
+    else groups.set(key, [mission]);
+  }
+  return [...groups.values()]
+    .map((group) => (group.length === 1 ? group[0] : mergeMissionGroup(group)))
+    .sort((a, b) =>
+      (a.displayTitle || a.title).localeCompare(b.displayTitle || b.title),
+    );
+}
+
 function uniqueSorted(values: (string | null | undefined)[]): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))]
     .sort((a, b) => a.localeCompare(b));
+}
+
+function uniqueTags(missions: ScmdbMission[]): ScmdbMissionTag[] {
+  const order: ScmdbMissionTag[] = [
+    "ILLEGAL",
+    "LOCKOUT",
+    "BOARD",
+    "CHAIN",
+    "UNIQUE",
+    "STARTER",
+    "SOLO",
+  ];
+  const present = new Set(missions.flatMap((mission) => mission.tags));
+  return order.filter((tag) => present.has(tag));
 }
 
 function payloadFrom(
@@ -320,6 +473,8 @@ function payloadFrom(
   fetchedAt: number | null,
   statusMessage: string,
   linkedPairs: number,
+  missionRows: number,
+  scmdbVersion: string | null,
 ): ScmdbCatalogPayload {
   return {
     missions,
@@ -327,26 +482,54 @@ function payloadFrom(
     source,
     fetchedAt: fetchedAt ? new Date(fetchedAt).toISOString() : null,
     statusMessage,
+    attribution: SCMDB_ATTRIBUTION,
+    scmdbVersion,
     counts: {
       missions: missions.length,
+      missionRows,
       blueprints: blueprints.length,
       linkedPairs,
     },
     kinds: uniqueSorted(missions.map((mission) => mission.kind)),
     givers: uniqueSorted(missions.map((mission) => mission.missionGiver)),
+    systems: uniqueSorted(missions.flatMap((mission) => mission.systems)),
+    tags: uniqueTags(missions),
+  };
+}
+
+function normalizeFallbackMission(mission: ScmdbMission): ScmdbMission {
+  return {
+    ...mission,
+    displayTitle: mission.displayTitle || mission.title,
+    hasChain: mission.hasChain ?? false,
+    onceOnly: mission.onceOnly ?? false,
+    systems: mission.systems ?? [],
+    tags: mission.tags ?? [],
+    rewardAuec: mission.rewardAuec ?? mission.rewardMin,
+    baseXp: mission.baseXp ?? null,
+    partyMax: mission.partyMax ?? null,
+    cargoHint: mission.cargoHint ?? null,
+    mergeCount: mission.mergeCount ?? 1,
+    instanceCount: mission.instanceCount ?? 1,
+    debugName: mission.debugName ?? null,
+    memberIds: mission.memberIds?.length ? mission.memberIds : [mission.id],
+    relatedBlueprints: [...mission.relatedBlueprints],
   };
 }
 
 async function fetchLiveCatalog(): Promise<CacheState> {
-  const [rawMissions, rawBlueprints] = await Promise.all([
+  const [rawMissions, rawBlueprints, publicIndex] = await Promise.all([
     fetchPaged<ScwMission>(SCW_MISSIONS_URL, MAX_MISSION_PAGES),
     fetchPaged<ScwBlueprint>(SCW_BLUEPRINTS_URL, MAX_BLUEPRINT_PAGES),
+    getScmdbPublicIndex(),
   ]);
 
-  const missions = rawMissions
-    .map(mapMission)
-    .filter((row): row is ScmdbMission => row !== null)
-    .sort((a, b) => a.title.localeCompare(b.title));
+  const mapped = rawMissions
+    .map((row) => mapMission(row, publicIndex))
+    .filter((row): row is ScmdbMission => row !== null);
+
+  const missionRows = mapped.length;
+  const missions = mergeSimilarMissions(mapped);
 
   const blueprints = rawBlueprints
     .map(mapBlueprint)
@@ -363,14 +546,15 @@ async function fetchLiveCatalog(): Promise<CacheState> {
     blueprints,
     fetchedAt: Date.now(),
     linkedPairs,
+    missionRows,
+    scmdbVersion: publicIndex?.version ?? null,
   };
 }
 
 function fallbackPayload(reason: string): ScmdbCatalogPayload {
-  const missions = FALLBACK_SCMDB_MISSIONS.map((mission) => ({
-    ...mission,
-    relatedBlueprints: [...mission.relatedBlueprints],
-  }));
+  const missions = mergeSimilarMissions(
+    FALLBACK_SCMDB_MISSIONS.map(normalizeFallbackMission),
+  );
   const blueprints = FALLBACK_SCMDB_BLUEPRINTS.map((bp) => ({
     ...bp,
     materials: [...bp.materials],
@@ -384,6 +568,8 @@ function fallbackPayload(reason: string): ScmdbCatalogPayload {
     null,
     `Wiki unavailable (${reason}); serving bundled SCMDB seed fallback.`,
     linkedPairs,
+    FALLBACK_SCMDB_MISSIONS.length,
+    null,
   );
 }
 
@@ -396,8 +582,14 @@ export async function getScmdbCatalog(): Promise<ScmdbCatalogPayload> {
       memoryCache.blueprints,
       "cached",
       memoryCache.fetchedAt,
-      `Cached Star Citizen Wiki SCMDB catalog (${memoryCache.missions.length} missions, ${memoryCache.blueprints.length} blueprints, ${memoryCache.linkedPairs} links).`,
+      `Cached catalog (${memoryCache.missions.length} merged of ${memoryCache.missionRows} Wiki rows, ${memoryCache.blueprints.length} blueprints, ${memoryCache.linkedPairs} links` +
+        (memoryCache.scmdbVersion
+          ? `; SCMDB ${memoryCache.scmdbVersion}`
+          : "") +
+        ").",
       memoryCache.linkedPairs,
+      memoryCache.missionRows,
+      memoryCache.scmdbVersion,
     );
   }
 
@@ -409,9 +601,12 @@ export async function getScmdbCatalog(): Promise<ScmdbCatalogPayload> {
       live.blueprints,
       "live",
       live.fetchedAt,
-      `Live from Star Citizen Wiki (${live.missions.length} missions, ${live.blueprints.length} blueprints, ${live.linkedPairs} links` +
+      `Live Wiki index (${live.missions.length} merged of ${live.missionRows} rows, ${live.blueprints.length} blueprints, ${live.linkedPairs} links` +
+        (live.scmdbVersion ? `; enriched with SCMDB ${live.scmdbVersion}` : "") +
         `; up to ${MAX_MISSION_PAGES}/${MAX_BLUEPRINT_PAGES} pages).`,
       live.linkedPairs,
+      live.missionRows,
+      live.scmdbVersion,
     );
   } catch (error) {
     const reason =
@@ -424,6 +619,8 @@ export async function getScmdbCatalog(): Promise<ScmdbCatalogPayload> {
         memoryCache.fetchedAt,
         `Wiki unavailable (${reason}); serving last successful cache.`,
         memoryCache.linkedPairs,
+        memoryCache.missionRows,
+        memoryCache.scmdbVersion,
       );
     }
     return fallbackPayload(reason);

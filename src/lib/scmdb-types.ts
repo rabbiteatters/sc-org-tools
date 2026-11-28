@@ -5,9 +5,22 @@ export type ScmdbRelatedRef = {
   name: string;
 };
 
+/** Mission card tags aligned with SCMDB browse chips. */
+export type ScmdbMissionTag =
+  | "ILLEGAL"
+  | "LOCKOUT"
+  | "BOARD"
+  | "CHAIN"
+  | "UNIQUE"
+  | "STARTER"
+  | "SOLO";
+
 export type ScmdbMission = {
   id: string;
+  /** Raw Wiki / source title before merge placeholders. */
   title: string;
+  /** Browse title (may use [DESTINATION] / [LOCATION] / [TARGET] style). */
+  displayTitle: string;
   description: string | null;
   missionGiver: string | null;
   kind: string;
@@ -23,11 +36,30 @@ export type ScmdbMission = {
   hasCombat: boolean;
   hasHauling: boolean;
   hasBlueprints: boolean;
+  hasChain: boolean;
+  onceOnly: boolean;
+  systems: string[];
+  tags: ScmdbMissionTag[];
   rewardScope: string | null;
   rewardMin: number | null;
   rewardCurrency: string | null;
+  /** Primary payout shown on cards (aUEC). */
+  rewardAuec: number | null;
+  /** Base reputation XP when known (Wiki reputation_amount or SCMDB pool). */
+  baseXp: number | null;
+  /** Max party size when published. */
+  partyMax: number | null;
+  /** Cargo / hauling hint e.g. "3 SCU" when hauling_summary exists. */
+  cargoHint: string | null;
+  /** How many similar contracts were merged into this card. */
+  mergeCount: number;
+  /** Total concrete mission rows represented (variants + merges). */
+  instanceCount: number;
+  debugName: string | null;
   webUrl: string | null;
   relatedBlueprints: ScmdbRelatedRef[];
+  /** Member mission ids folded into this card (for detail / eligibility). */
+  memberIds: string[];
 };
 
 export type ScmdbBlueprintMaterial = {
@@ -55,13 +87,18 @@ export type ScmdbCatalogPayload = {
   source: CatalogSource;
   fetchedAt: string | null;
   statusMessage: string;
+  attribution: string;
+  scmdbVersion: string | null;
   counts: {
     missions: number;
+    missionRows: number;
     blueprints: number;
     linkedPairs: number;
   };
   kinds: string[];
   givers: string[];
+  systems: string[];
+  tags: ScmdbMissionTag[];
 };
 
 export type CrewEligibilityStatus =
