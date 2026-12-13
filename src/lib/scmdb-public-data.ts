@@ -195,6 +195,7 @@ function indexMerged(raw: RawMerged, version: string): ScmdbPublicIndex {
 
 /** Fetch slim SCMDB public mission index (cached). Returns null on failure. */
 export async function getScmdbPublicIndex(): Promise<ScmdbPublicIndex | null> {
+  if (process.env.SCMDB_ENRICHMENT === "0") return null;
   const now = Date.now();
   if (memoryIndex && now - memoryIndex.fetchedAt < CACHE_TTL_MS) {
     return memoryIndex;

@@ -1,0 +1,165 @@
+"use client";
+
+import { useMemo, type ReactNode } from "react";
+import { SiteNav } from "@/components/site-nav";
+import { CatalogView } from "@/components/views/catalog-view";
+import { CraftView } from "@/components/views/craft-view";
+import { MiningView } from "@/components/views/mining-view";
+import { RepView } from "@/components/views/rep-view";
+import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
+import { buildLocationOptions } from "@/lib/location-groups";
+import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
+import { useSnapshot, type SnapshotResult } from "./data";
+import {
+  joinedReputations,
+  listInventory,
+  sortedCrewmates,
+  sortedMining,
+  summarizeByMaterial,
+  summarizeByQuality,
+} from "./queries";
+import type { PreviewState } from "./types";
+import { usePreviewState } from "./use-preview-state";
+
+/** Preview makes no network calls: the bundled snapshot is the location list. */
+const PREVIEW_LOCATIONS = buildLocationOptions(FALLBACK_LOCATIONS);
+
+type Active = "mining" | "craft" | "rep" | "catalog";
+
+function Pending({
+  active,
+  results,
+}: {
+  active: Active;
+  results: SnapshotResult<unknown>[];
+}): ReactNode {
+  const failed = results.find((r) => r.status === "error");
+  return (
+    <div className="app-shell">
+      <SiteNav active={active} />
+      <section className="panel" aria-live="polite">
+        {failed && failed.status === "error" ? (
+          <p className="form-error" role="alert">
+            Could not load preview data: {failed.message}
+          </p>
+        ) : (
+          <p className="empty-state">Loading preview data…</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function useDerived(state: PreviewState) {
+  return useMemo(
+    () => ({
+      entries: sortedMining(state),
+      byMaterial: summarizeByMaterial(state),
+      byQuality: summarizeByQuality(state),
+      inventory: listInventory(state),
+      crewmates: sortedCrewmates(state),
+      reputations: joinedReputations(state),
+      crafts: [...state.crafts].sort((a, b) =>
+        b.completed_at.localeCompare(a.completed_at),
+      ),
+      localBlueprints: [...state.blueprints].sort(
+        (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
+      ),
+    }),
+    [state],
+  );
+}
+
+function sortRecipes(recipes: CraftCatalogPayload["recipes"]) {
+  return [...recipes].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "wikelo" ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function PreviewMiningPage() {
+  const derived = useDerived(usePreviewState());
+  const minables = useSnapshot("minables");
+
+  if (minables.status !== "ready") {
+    return <Pending active="mining" results={[minables]} />;
+  }
+  return (
+    <MiningView
+      entries={derived.entries}
+      byMaterial={derived.byMaterial}
+      byQuality={derived.byQuality}
+      inventory={derived.inventory}
+      minables={minables.data}
+      locations={PREVIEW_LOCATIONS}
+    />
+  );
+}
+
+export function PreviewCraftPage() {
+  const state = usePreviewState();
+  const derived = useDerived(state);
+  const minables = useSnapshot("minables");
+  const snapshot = useSnapshot("craft-catalog");
+  const base = snapshot.status === "ready" ? snapshot.data : null;
+
+  const catalog = useMemo<CraftCatalogPayload | null>(() => {
+    if (!base) return null;
+    const recipes = sortRecipes([...base.recipes, ...state.blueprints]);
+    return {
+      ...base,
+      recipes,
+      counts: {
+        ...base.counts,
+        local: state.blueprints.length,
+        total: recipes.length,
+      },
+    };
+  }, [base, state.blueprints]);
+
+  if (minables.status !== "ready" || !catalog) {
+    return <Pending active="craft" results={[minables, snapshot]} />;
+  }
+  return (
+    <CraftView
+      catalog={catalog}
+      inventory={derived.inventory}
+      crafts={derived.crafts}
+      localBlueprints={derived.localBlueprints}
+      minables={minables.data}
+    />
+  );
+}
+
+export function PreviewRepPage() {
+  const derived = useDerived(usePreviewState());
+  const factions = useSnapshot("factions");
+
+  if (factions.status !== "ready") {
+    return <Pending active="rep" results={[factions]} />;
+  }
+  return (
+    <RepView
+      catalog={factions.data}
+      crewmates={derived.crewmates}
+      reputations={derived.reputations}
+    />
+  );
+}
+
+export function PreviewCatalogPage() {
+  const derived = useDerived(usePreviewState());
+  const catalog = useSnapshot("scmdb-catalog");
+
+  if (catalog.status !== "ready") {
+    return <Pending active="catalog" results={[catalog]} />;
+  }
+  return (
+    <CatalogView
+      catalog={catalog.data}
+      crewmates={derived.crewmates}
+      reputations={derived.reputations}
+      inventory={derived.inventory}
+    />
+  );
+}

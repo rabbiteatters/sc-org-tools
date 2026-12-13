@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/use-router";
 import { useState, useTransition } from "react";
 import { deleteCraftAction } from "@/app/craft-actions";
 import type { CraftCompletion } from "@/lib/blueprint-types";
