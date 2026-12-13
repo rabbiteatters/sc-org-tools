@@ -58,7 +58,7 @@ export function CraftHistory({ crafts }: { crafts: CraftCompletion[] }) {
           <div className="entry-main">
             <div className="entry-title-row">
               <h3>{craft.blueprint_name}</h3>
-              <span className="quality-pill">×{craft.quantity}</span>
+              <span className="badge badge-accent">×{craft.quantity}</span>
             </div>
             {craft.notes ? <p className="entry-notes">{craft.notes}</p> : null}
             <p className="entry-time">{formatWhen(craft.completed_at)}</p>

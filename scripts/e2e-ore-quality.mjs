@@ -20,8 +20,12 @@ function assert(cond, message) {
   if (!cond) throw new Error(message);
 }
 
+async function openTab(name) {
+  await page.getByRole("tab", { name, exact: true }).click();
+}
+
 async function pickMaterial(name) {
-  const form = page.locator("#add-run form");
+  const form = page.locator("#add-entry form");
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(name);
@@ -32,14 +36,16 @@ async function pickMaterial(name) {
 }
 
 async function logHaul({ material, quantity, quality }) {
-  const form = page.locator("#add-run form");
+  const form = page.locator("#add-entry form");
+  await openTab("Add entry");
   await pickMaterial(material);
   await form.locator('input[name="quantity"]').fill(String(quantity));
   await form.locator('input[name="quality"]').fill(String(quality));
   const live = await form.locator('[data-testid="live-band"]').innerText();
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
+  await openTab("View entry list");
   await page
-    .locator("#runs .entry-row", { hasText: material })
+    .locator("#entry-list .entry-row", { hasText: material })
     .first()
     .waitFor({ timeout: 20_000 });
   return live;
@@ -47,8 +53,9 @@ async function logHaul({ material, quantity, quality }) {
 
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
+  await openTab("Add entry");
 
-  const form = page.locator("#add-run form");
+  const form = page.locator("#add-entry form");
   await pickMaterial("Iron (Ore)");
   const ironChips = await form.locator(".band-chip-value").allInnerTexts();
   assert(
@@ -77,64 +84,51 @@ try {
   assert(/B4/.test(goldLive), `gold live band: ${goldLive}`);
   await logHaul({ material: "Gold", quantity: 3, quality: 1000 });
 
-  const ledgerText = await page.locator("#runs").innerText();
+  await openTab("View entry list");
+  const ledgerText = await page.locator("#entry-list").innerText();
   assert(/B4/.test(ledgerText) && /B8/.test(ledgerText), "ledger bands missing");
 
-  await page.locator("#runs .band-filter-btn.band-tone-8").click();
+  await page.locator("#entry-list .band-filter-btn.band-tone-8").click();
   await page.waitForTimeout(400);
-  const filtered = await page.locator("#runs .entry-row").count();
+  const filtered = await page.locator("#entry-list .entry-row").count();
   assert(filtered >= 1, "band 8 filter returned nothing");
   const stillB4 = await page
-    .locator("#runs .entry-row .band-badge.band-tone-4")
+    .locator("#entry-list .entry-row .band-badge.band-tone-4")
     .count();
   assert(stillB4 === 0, "band 8 filter still shows band 4 rows");
-  await page.locator("#runs .band-filter-bar .form-filter-btn").first().click();
+  await page.locator("#entry-list .band-filter-bar .form-filter-btn").first().click();
 
-  await page.locator("#runs .band-group-toggle input").check();
+  await page.locator("#entry-list .band-group-toggle input").check();
   await page.waitForTimeout(400);
   assert(
-    (await page.locator("#runs .band-group").count()) >= 2,
+    (await page.locator("#entry-list .band-group").count()) >= 2,
     "grouping by band should create sections",
   );
-  await page.locator("#runs .band-group-toggle input").uncheck();
+  await page.locator("#entry-list .band-group-toggle input").uncheck();
 
-  const invText = await page
-    .locator('section[aria-labelledby="stock-heading"]')
-    .innerText();
-  assert(/B4/.test(invText) && /B8/.test(invText), "inventory bands missing");
   const sumText = await page
     .locator('section[aria-labelledby="summary-heading"]')
     .innerText();
   assert(/B4/.test(sumText), "summaries should show bands");
+  await openTab("View storage");
+  const invText = await page
+    .locator('section[aria-labelledby="stock-heading"]')
+    .innerText();
+  assert(/B\d/.test(invText), "storage list should show quality band chips");
+  await page.locator("#storage .storage-link").first().click();
+  const detailText = await page.getByTestId("storage-detail").innerText();
+  assert(/B\d/.test(detailText), "storage detail should show quality bands");
 
   if (screenshot) {
+    await openTab("Add entry");
     await pickMaterial("Gold");
     await form.locator('input[name="quality"]').fill("786");
-    await page.locator("#add-run h2").click();
-    await page.waitForTimeout(300);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const top = await page.locator("#add-run").boundingBox();
-    const stock = await page
-      .locator('section[aria-labelledby="stock-heading"]')
-      .boundingBox();
-    await page.setViewportSize({
-      width: 1280,
-      height: Math.ceil(stock.y + stock.height + 40),
-    });
-    await page.evaluate(() => window.scrollTo(0, 0));
     const out = path.resolve(screenshot);
     await mkdir(path.dirname(out), { recursive: true });
-    await page.screenshot({
-      path: out,
-      clip: {
-        x: 0,
-        y: top.y - 12,
-        width: 1280,
-        height: stock.y + stock.height - top.y + 24,
-      },
-    });
+    await page.locator("#add-entry").screenshot({ path: out });
     console.log(`wrote ${out}`);
-  }  console.log("e2e-ore-quality: ok");
+  }
+  console.log("e2e-ore-quality: ok");
 } finally {
   await browser.close();
 }

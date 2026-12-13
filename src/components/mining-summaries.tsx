@@ -67,7 +67,7 @@ export function MiningSummaries({
   return (
     <div className="summary-grid">
       <section className="summary-block" aria-labelledby="by-material">
-        <h2 id="by-material">By material</h2>
+        <h3 id="by-material">By material</h3>
         <FormSplitList
           items={byMaterial}
           getName={(row) => row.material_name}
@@ -76,7 +76,7 @@ export function MiningSummaries({
       </section>
 
       <section className="summary-block" aria-labelledby="by-quality">
-        <h2 id="by-quality">By quality band</h2>
+        <h3 id="by-quality">By quality band</h3>
         <ul className="summary-table">
           {byBand.map((row) => (
             <li key={row.band} className={bandTone(row.band)}>

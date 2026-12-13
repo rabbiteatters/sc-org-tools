@@ -37,7 +37,7 @@ export function RepCrewmateList({ crewmates }: { crewmates: Crewmate[] }) {
           <div className="entry-title-row">
             <h3>{crewmate.name}</h3>
             {crewmate.callsign ? (
-              <span className="quality-pill">{crewmate.callsign}</span>
+              <span className="badge badge-accent">{crewmate.callsign}</span>
             ) : null}
           </div>
           {crewmate.notes ? (

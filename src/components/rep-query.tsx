@@ -117,7 +117,7 @@ export function RepQuery({ rows, catalog }: RepQueryProps) {
         </label>
       </div>
 
-      <p className="panel-lead" style={{ marginBottom: 0 }}>
+      <p className="help-text">
         {matches.length} crewmate
         {matches.length === 1 ? "" : "s"} match — shared org ledger, anyone can
         view.

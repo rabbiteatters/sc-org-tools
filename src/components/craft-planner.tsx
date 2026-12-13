@@ -136,13 +136,13 @@ export function CraftPlanner({
       </div>
 
       {selected?.description ? (
-        <p className="panel-lead" style={{ marginTop: "1rem" }}>
+        <p className="help-text">
           {selected.description}
         </p>
       ) : null}
 
-      <div className="needs-table-wrap">
-        <table className="needs-table">
+      <div className="data-table-wrap">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Material</th>

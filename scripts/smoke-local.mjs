@@ -85,12 +85,12 @@ const rep = await fetch(`${base}/rep`);
 const repHtml = await rep.text();
 const repOk =
   rep.status === 200 &&
-  repHtml.includes("Faction reputation") &&
+  repHtml.includes("Reputation") &&
   repHtml.includes("Who can run") &&
-  repHtml.includes("Shared reputation ledger") &&
+  repHtml.includes("Reputation ledger") &&
   repHtml.includes('href="/rep"');
 console.log(
-  `rep ${rep.status} brand=${repHtml.includes("Faction reputation")} query=${repHtml.includes("Who can run")} nav=${repHtml.includes("Faction rep")}`,
+  `rep ${rep.status} brand=${repHtml.includes("Reputation")} query=${repHtml.includes("Who can run")} nav=${repHtml.includes(">Reputation<")}`,
 );
 if (!repOk) {
   console.error("rep page missing expected markers");
@@ -115,15 +115,11 @@ const catalogPage = await fetch(`${base}/catalog`);
 const catalogHtml = await catalogPage.text();
 const catalogOk =
   catalogPage.status === 200 &&
-  (catalogHtml.includes("Missions & blueprints") ||
-    catalogHtml.includes("Missions &amp; blueprints")) &&
+  catalogHtml.includes(">Catalog<") &&
   catalogHtml.includes("Catalog browser") &&
   catalogHtml.includes('href="/catalog"');
 console.log(
-  `catalog ${catalogPage.status} brand=${
-    catalogHtml.includes("Missions & blueprints") ||
-    catalogHtml.includes("Missions &amp; blueprints")
-  } nav=${catalogHtml.includes(">Catalog<")}`,
+  `catalog ${catalogPage.status} brand=${catalogHtml.includes("Catalog browser")} nav=${catalogHtml.includes(">Catalog<")}`,
 );
 if (!catalogOk) {
   console.error("catalog page missing expected markers");

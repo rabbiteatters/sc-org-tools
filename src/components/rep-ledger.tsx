@@ -71,7 +71,7 @@ export function RepLedger({ rows, crewmates, catalog }: RepLedgerProps) {
                   </span>
                 ) : null}
               </h3>
-              <span className="quality-pill">
+              <span className="badge badge-accent">
                 {Math.round(row.rep_value)}
                 {row.standing_label ? ` · ${row.standing_label}` : ""}
               </span>
@@ -84,7 +84,7 @@ export function RepLedger({ rows, crewmates, catalog }: RepLedgerProps) {
             <div className="entry-actions">
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-secondary"
                 disabled={pending}
                 onClick={() => setEditingId(row.id)}
               >

@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
-import { Outfit, Syne } from "next/font/google";
+import { Outfit } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
-
-const syne = Syne({
-  variable: "--font-syne",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-});
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -16,7 +10,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "SC Org Tools — Mining Tracker",
+  title: "SC Org Tools",
   description:
     "Star Citizen organization tools. Track mined material quality, quantity, and haul sessions.",
 };
@@ -29,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="dark"
       style={{ colorScheme: "dark" }}
-      className={`${syne.variable} ${outfit.variable} h-full antialiased`}
+      className={`${outfit.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

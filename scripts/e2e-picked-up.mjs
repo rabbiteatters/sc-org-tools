@@ -20,7 +20,10 @@ function assert(cond, message) {
 
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
-  const form = page.locator("#add-run form");
+  const openTab = (name) =>
+    page.getByRole("tab", { name, exact: true }).click();
+  await openTab("Add entry");
+  const form = page.locator("#add-entry form");
 
   const materialInput = form.locator(".material-selector-control input >> nth=0");
   await materialInput.click();
@@ -29,6 +32,7 @@ try {
     .locator(".material-selector-option", { hasText: "Iron (Ore)" })
     .first()
     .click();
+  await page.locator("#add-entry h2").click();
 
   assert(
     (await form.locator(".source-toggle [role=radio]").count()) === 2,
@@ -58,7 +62,7 @@ try {
 
   await form.locator('input[name="quantity"]').fill("7");
   assert(
-    await form.getByRole("button", { name: "Add mining run" }).isDisabled(),
+    await form.getByRole("button", { name: "Add entry" }).isDisabled(),
     "submit stays disabled until 0 or 500 is chosen",
   );
 
@@ -67,11 +71,11 @@ try {
     (await form.locator('input[name="quality"]').inputValue()) === "500",
     "500 choice should set quality 500",
   );
-  const tags = page.locator("#runs .entry-row .source-tag");
+  const tags = page.locator("#entry-list .entry-row .source-tag");
   const before = await tags.count();
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
   await page.waitForFunction(
-    (n) => document.querySelectorAll("#runs .entry-row .source-tag").length > n,
+    (n) => document.querySelectorAll("#entry-list .entry-row .source-tag").length > n,
     before,
     { timeout: 20_000 },
   );
@@ -79,14 +83,15 @@ try {
   await form.getByRole("radio", { name: "Picked up" }).click();
   await form.locator('.picked-up-choice[data-quality="0"]').click();
   await form.locator('input[name="quantity"]').fill("4");
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
   await page.waitForFunction(
-    (n) => document.querySelectorAll("#runs .entry-row .source-tag").length > n,
+    (n) => document.querySelectorAll("#entry-list .entry-row .source-tag").length > n,
     before + 1,
     { timeout: 20_000 },
   );
 
-  const pickedRows = page.locator("#runs .entry-row", {
+  await openTab("View entry list");
+  const pickedRows = page.locator("#entry-list .entry-row", {
     has: page.locator(".source-tag"),
   });
   const rowTexts = await pickedRows.allInnerTexts();
@@ -106,17 +111,21 @@ try {
     "picked up rows keep their band colours",
   );
 
-  const stock = await page
-    .locator('section[aria-labelledby="stock-heading"]')
-    .innerText();
-  assert(/picked up/i.test(stock), "inventory should mention picked up stock");
+  await openTab("View storage");
+  await page
+    .locator("#storage .storage-link", { hasText: "Iron (Ore)" })
+    .first()
+    .click();
+  const stock = await page.getByTestId("storage-detail").innerText();
+  assert(/picked up/i.test(stock), "storage detail should mention picked up stock");
+  await openTab("View entry list");
   const summary = await page
     .locator('section[aria-labelledby="summary-heading"]')
     .innerText();
   assert(/picked up/i.test(summary), "summary should mention picked up runs");
 
   await pickedRows.first().getByRole("button", { name: "Edit" }).click();
-  const edit = page.locator("#runs .entry-row form");
+  const edit = page.locator("#entry-list .entry-row form");
   assert(
     (await edit.locator(".source-toggle [aria-checked=true]").innerText()) ===
       "Picked up",

@@ -166,7 +166,7 @@ export function MiningEntryList({
             <div className="entry-actions">
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-secondary"
                 onClick={() => setEditingId(entry.id)}
               >
                 Edit
