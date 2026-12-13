@@ -1,6 +1,8 @@
 # SC Org Tools
 
-Star Citizen organization tools suite. Dark theme by default.
+Star Citizen organization tools suite: mining tracker, craft planner, faction reputation tracker, and an SCMDB-style mission/blueprint catalog. Dark theme by default.
+
+> Unofficial fan project. Not affiliated with, endorsed by, or sponsored by Cloud Imperium Games (CIG) or Roberts Space Industries (RSI). Star Citizen is a trademark of Cloud Imperium Rights LLC. Game data belongs to its respective owners and is attributed to the sources below.
 
 ## Tools
 
@@ -18,6 +20,7 @@ Inventory is shared: available = mined totals − craft usage.
 | Minables | [UEX commodities](https://api.uexcorp.uk/2.0/commodities) (`is_extractable`) |
 | Blueprints / Wikelo / missions | [Star Citizen Wiki API](https://api.star-citizen.wiki/) |
 | Reputation factions | Star Citizen Wiki `/api/factions?filter[has_reputation]=true` |
+| Mission browse enrichment | [SCMDB](https://scmdb.net/) public data (CC BY-NC-ND 4.0), fetched at runtime, cached in memory, not redistributed |
 
 Endpoints cache in-memory and fall back to bundled snapshots if upstream is down. Status banners show `live` / `cached` / `fallback`.
 
@@ -43,3 +46,11 @@ Without `DATABASE_URL`, the app uses in-process PGlite (migrations applied on fi
 2. Open `/craft`, search/select the recipe, quantity `1`.
 3. Confirm Missing is `0`, then **Mark crafted / complete**.
 4. Inventory available quantities drop; the craft appears under Completed crafts.
+
+## Hosting
+
+This is a Next.js app with server actions and a database (PGlite locally, Postgres in production), so it needs a Node host; static hosts such as GitHub Pages will not work.
+
+## License
+
+MIT (see [LICENSE](LICENSE)). Third-party data remains under its own terms.
