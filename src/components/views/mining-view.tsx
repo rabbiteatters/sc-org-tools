@@ -4,6 +4,7 @@ import { MiningForm } from "@/components/mining-form";
 import { MiningSummaries } from "@/components/mining-summaries";
 import { SiteNav } from "@/components/site-nav";
 import type { InventoryRow } from "@/lib/inventory";
+import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type {
   MaterialSummary,
@@ -17,6 +18,7 @@ type MiningViewProps = {
   byQuality: QualitySummary[];
   inventory: InventoryRow[];
   minables: MinablesPayload;
+  locations: LocationOption[];
 };
 
 export function MiningView({
@@ -25,6 +27,7 @@ export function MiningView({
   byQuality,
   inventory,
   minables,
+  locations,
 }: MiningViewProps) {
   return (
     <div className="app-shell">
@@ -53,9 +56,10 @@ export function MiningView({
         <p className="panel-lead">
           Capture each rock or cargo pull. Quality is purity percentage (0–100).
           Materials come from UEX extractables, split into Raw, Refined, and
-          Gems, with mining rarity tiers.
+          Gems, with mining rarity tiers. Location is a searchable list of Stanton,
+          Pyro, and Nyx places (custom text still allowed).
         </p>
-        <MiningForm minables={minables} />
+        <MiningForm minables={minables} locations={locations} />
       </section>
 
       <section className="panel" aria-labelledby="summary-heading">
@@ -83,7 +87,11 @@ export function MiningView({
         <p className="panel-lead">
           Newest first. Edit or delete any entry to keep the org books clean.
         </p>
-        <MiningEntryList entries={entries} minables={minables} />
+        <MiningEntryList
+          entries={entries}
+          minables={minables}
+          locations={locations}
+        />
       </section>
 
       <footer className="site-footer">

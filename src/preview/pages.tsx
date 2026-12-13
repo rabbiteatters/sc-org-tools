@@ -7,6 +7,8 @@ import { CraftView } from "@/components/views/craft-view";
 import { MiningView } from "@/components/views/mining-view";
 import { RepView } from "@/components/views/rep-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
+import { buildLocationOptions } from "@/lib/location-groups";
+import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
 import { useSnapshot, type SnapshotResult } from "./data";
 import {
   joinedReputations,
@@ -18,6 +20,9 @@ import {
 } from "./queries";
 import type { PreviewState } from "./types";
 import { usePreviewState } from "./use-preview-state";
+
+/** Preview makes no network calls: the bundled snapshot is the location list. */
+const PREVIEW_LOCATIONS = buildLocationOptions(FALLBACK_LOCATIONS);
 
 type Active = "mining" | "craft" | "rep" | "catalog";
 
@@ -86,6 +91,7 @@ export function PreviewMiningPage() {
       byQuality={derived.byQuality}
       inventory={derived.inventory}
       minables={minables.data}
+      locations={PREVIEW_LOCATIONS}
     />
   );
 }
