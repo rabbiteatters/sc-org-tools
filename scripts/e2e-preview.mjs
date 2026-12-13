@@ -37,7 +37,7 @@ function step(name) {
 try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
-  await page.getByRole("heading", { name: "SC Org Tools" }).waitFor();
+  await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
   await page.locator("#runs").getByText("Quantainium (Raw)").first().waitFor();
   step("mining-seeded");
 
@@ -66,7 +66,7 @@ try {
     step("screenshot");
   }
 
-  await page.getByRole("link", { name: "Blueprints & Wikelo" }).click();
+  await page.getByRole("link", { name: "Crafting", exact: true }).click();
   await page.getByRole("heading", { name: "Craft planner" }).waitFor();
   await page.waitForURL(/\/craft\/?$/);
   const combo = page.getByRole("combobox").first();
@@ -91,8 +91,8 @@ try {
     .waitFor({ timeout: 10_000 });
   step("craft-complete-deducts");
 
-  await page.getByRole("link", { name: "Faction rep" }).click();
-  await page.getByRole("heading", { name: "Faction reputation" }).waitFor();
+  await page.getByRole("link", { name: "Reputation", exact: true }).click();
+  await page.getByRole("heading", { name: "Reputation", level: 1 }).waitFor();
   const name = `Pilot-${Date.now().toString().slice(-5)}`;
   const roster = page.locator("#roster form");
   await roster.locator('input[name="name"]').fill(name);
@@ -126,7 +126,7 @@ try {
     .waitFor({ timeout: 10_000 });
   step("rep-add-standing");
 
-  await page.getByRole("link", { name: "Catalog" }).click();
+  await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await page.getByRole("heading", { name: "Catalog browser" }).waitFor();
   const firstMission = page.locator(".scmdb-list .scmdb-card").first();
   await firstMission.waitFor({ timeout: 30_000 });
@@ -134,7 +134,7 @@ try {
   await page.getByRole("heading", { name: /Crew who can run this/i }).waitFor();
   step("catalog-browse");
 
-  await page.getByRole("link", { name: "Mining tracker" }).click();
+  await page.getByRole("link", { name: "Mining", exact: true }).click();
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
   await page

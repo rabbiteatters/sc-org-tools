@@ -126,7 +126,7 @@ export function BlueprintEditor({
           ))}
           <button
             type="button"
-            className="btn-ghost"
+            className="btn-secondary"
             onClick={() =>
               setRows([...rows, { materialName: "", quantityPerCraft: "1" }])
             }
@@ -143,7 +143,7 @@ export function BlueprintEditor({
         </div>
       </form>
 
-      <ul className="summary-table" style={{ marginTop: "1.25rem" }}>
+      <ul className="summary-table">
         {localOnly.length === 0 ? (
           <li>
             <span className="summary-stat">

@@ -20,7 +20,7 @@ try {
     waitUntil: "networkidle",
     timeout: 300_000,
   });
-  await page.getByRole("heading", { name: "Missions & blueprints" }).waitFor();
+  await page.getByRole("heading", { name: "Catalog", level: 1 }).waitFor();
   await page.getByRole("heading", { name: "Catalog browser" }).waitFor();
 
   const status = page.locator(".catalog-status");

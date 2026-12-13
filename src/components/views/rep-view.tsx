@@ -3,6 +3,8 @@ import { RepCrewmateList } from "@/components/rep-crewmate-list";
 import { RepLedger } from "@/components/rep-ledger";
 import { RepQuery } from "@/components/rep-query";
 import { RepUpdateForm } from "@/components/rep-update-form";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type {
   Crewmate,
@@ -21,77 +23,71 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
     <div className="app-shell">
       <SiteNav active="rep" />
 
-      <header className="hero hero-compact">
-        <p className="eyebrow">Organization suite</p>
-        <h1 className="brand">Faction reputation</h1>
-        <p className="hero-copy">
-          Shared org ledger of crewmate standings — anyone can add, update, and
-          query who can run which mission kinds.
-        </p>
-        <div className="cta-row">
-          <a className="btn-primary" href="#update-rep">
-            Log reputation
-          </a>
-          <a className="btn-ghost" href="#who-can-run">
-            Who can run…?
-          </a>
+      <PageHeader
+        title="Reputation"
+        description="Shared org ledger of crewmate faction standings. Anyone can add, update and query who can run which missions."
+        actions={
+          <>
+            <a className="btn-primary" href="#update-rep">
+              Update reputation
+            </a>
+            <a className="btn-secondary" href="#who-can-run">
+              Who can run…?
+            </a>
+          </>
+        }
+      />
+
+      <div className="page-grid">
+        <div className="page-col">
+          <Panel
+            id="roster"
+            headingId="roster-heading"
+            title="Crewmates"
+            description="Org members on the shared roster. Adding a name is enough to start tracking faction rep."
+          >
+            <RepCrewmateForm />
+            <RepCrewmateList crewmates={crewmates} />
+          </Panel>
+
+          <Panel
+            id="update-rep"
+            headingId="update-heading"
+            title="Update reputation"
+            description="Record a crewmate's rep value with a faction. Standing labels come from the wiki reputation ladder when available."
+          >
+            <RepUpdateForm crewmates={crewmates} catalog={catalog} />
+          </Panel>
         </div>
-      </header>
 
-      <section id="roster" className="panel" aria-labelledby="roster-heading">
-        <h2 id="roster-heading">Crewmates</h2>
-        <p className="panel-lead">
-          Org members on the shared roster. Adding a name is enough to start
-          tracking faction rep.
-        </p>
-        <RepCrewmateForm />
-        <div style={{ marginTop: "1.25rem" }}>
-          <RepCrewmateList crewmates={crewmates} />
+        <div className="page-col">
+          <Panel
+            id="who-can-run"
+            headingId="query-heading"
+            title="Who can run…?"
+            description="Filter by faction, mission type and a reputation threshold."
+          >
+            <RepQuery rows={reputations} catalog={catalog} />
+          </Panel>
+
+          <Panel
+            id="ledger"
+            headingId="ledger-heading"
+            title="Reputation ledger"
+            description="Everyone sees the same rows. Edit or delete any entry to keep the org books current."
+          >
+            <RepLedger
+              rows={reputations}
+              crewmates={crewmates}
+              catalog={catalog}
+            />
+          </Panel>
         </div>
-      </section>
-
-      <section
-        id="update-rep"
-        className="panel"
-        aria-labelledby="update-heading"
-      >
-        <h2 id="update-heading">Update reputation</h2>
-        <p className="panel-lead">
-          Record a crewmate&apos;s rep value with a faction. Standing labels
-          resolve from the wiki reputation ladder when available.
-        </p>
-        <RepUpdateForm crewmates={crewmates} catalog={catalog} />
-      </section>
-
-      <section
-        id="who-can-run"
-        className="panel"
-        aria-labelledby="query-heading"
-      >
-        <h2 id="query-heading">Who can run…?</h2>
-        <p className="panel-lead">
-          Filter by faction, mission type/kind those factions unlock, and a
-          reputation threshold.
-        </p>
-        <RepQuery rows={reputations} catalog={catalog} />
-      </section>
-
-      <section id="ledger" className="panel" aria-labelledby="ledger-heading">
-        <h2 id="ledger-heading">Shared reputation ledger</h2>
-        <p className="panel-lead">
-          Everyone sees the same rows. Edit or delete any entry to keep the org
-          books current.
-        </p>
-        <RepLedger
-          rows={reputations}
-          crewmates={crewmates}
-          catalog={catalog}
-        />
-      </section>
+      </div>
 
       <footer className="site-footer">
-        Faction catalog: Star Citizen Wiki `/api/factions` + mission kind map
-        from `/api/missions`. Seed fallback ships offline.
+        Faction catalog: Star Citizen Wiki factions and missions. A seed
+        fallback ships offline.
       </footer>
     </div>
   );

@@ -20,7 +20,7 @@ try {
   const name = `Pilot-${suffix}`;
 
   await page.goto(`${base}/rep`, { waitUntil: "networkidle", timeout: 180_000 });
-  await page.getByRole("heading", { name: "Faction reputation" }).waitFor();
+  await page.getByRole("heading", { name: "Reputation", level: 1 }).waitFor();
 
   const roster = page.locator("#roster form");
   await roster.locator('input[name="name"]').fill(name);

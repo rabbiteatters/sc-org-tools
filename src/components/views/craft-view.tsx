@@ -2,6 +2,8 @@ import { BlueprintEditor } from "@/components/blueprint-editor";
 import { CraftHistory } from "@/components/craft-history";
 import { CraftPlanner } from "@/components/craft-planner";
 import { InventoryPanel } from "@/components/inventory-panel";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type { Blueprint, CraftCompletion } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
@@ -39,67 +41,70 @@ export function CraftView({
     <div className="app-shell">
       <SiteNav active="craft" />
 
-      <header className="hero hero-compact">
-        <p className="eyebrow">Organization suite</p>
-        <h1 className="brand">Blueprints & Wikelo</h1>
-        <p className="hero-copy">
-          Pick a blueprint or Wikelo mission, set a quantity, see what the org
-          hold already covers, then mark crafts complete to deduct materials.
-        </p>
-        <div className="cta-row">
-          <a className="btn-primary" href="#planner">
-            Plan a craft
-          </a>
-          <a className="btn-ghost" href="#inventory">
-            Check inventory
-          </a>
+      <PageHeader
+        title="Crafting"
+        description="Pick a blueprint or Wikelo mission, set a quantity, see what org stock already covers, then mark crafts complete to deduct materials."
+        actions={
+          <>
+            <a className="btn-primary" href="#planner">
+              Plan a craft
+            </a>
+            <a className="btn-secondary" href="#inventory">
+              View inventory
+            </a>
+          </>
+        }
+      />
+
+      <div className="page-grid">
+        <div className="page-col">
+          <Panel
+            id="inventory"
+            headingId="inv-heading"
+            title="Inventory"
+            description="Mining runs (mined or picked up) minus materials spent on completed crafts."
+          >
+            <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
+          </Panel>
         </div>
-      </header>
 
-      <section id="inventory" className="panel" aria-labelledby="inv-heading">
-        <h2 id="inv-heading">Shared inventory</h2>
-        <p className="panel-lead">
-          Available stock is mining runs (mined or picked up) minus materials spent on completed
-          crafts.
-        </p>
-        <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
-      </section>
+        <div className="page-col">
+          <Panel
+            id="planner"
+            headingId="plan-heading"
+            title="Craft planner"
+            description="Live recipes from Star Citizen Wiki (crafting blueprints and Wikelo mission turn-ins). Local recipes merge in."
+          >
+            <CraftPlanner
+              catalog={catalog}
+              availableByMaterial={availableByMaterial}
+            />
+          </Panel>
 
-      <section id="planner" className="panel" aria-labelledby="plan-heading">
-        <h2 id="plan-heading">Craft planner</h2>
-        <p className="panel-lead">
-          Live recipes from Star Citizen Wiki (crafting blueprints + Wikelo
-          mission turn-ins). Local customs still merge in.
-        </p>
-        <CraftPlanner
-          catalog={catalog}
-          availableByMaterial={availableByMaterial}
-        />
-      </section>
+          <Panel
+            headingId="history-heading"
+            title="Completed crafts"
+            description="Undoing a craft returns its materials to inventory."
+          >
+            <CraftHistory crafts={crafts} />
+          </Panel>
 
-      <section className="panel" aria-labelledby="history-heading">
-        <h2 id="history-heading">Completed crafts</h2>
-        <p className="panel-lead">
-          Undoing a craft returns its materials to available inventory.
-        </p>
-        <CraftHistory crafts={crafts} />
-      </section>
-
-      <section className="panel" aria-labelledby="catalog-heading">
-        <h2 id="catalog-heading">Local custom recipes</h2>
-        <p className="panel-lead">
-          Add org-specific recipes on top of the Wiki catalog. Seed rows remain
-          as offline fallback only.
-        </p>
-        <BlueprintEditor
-          blueprints={localBlueprints}
-          materials={minables.materials}
-        />
-      </section>
+          <Panel
+            headingId="catalog-heading"
+            title="Local recipes"
+            description="Add org-specific recipes on top of the Wiki catalog. Seed rows remain as offline fallback only."
+          >
+            <BlueprintEditor
+              blueprints={localBlueprints}
+              materials={minables.materials}
+            />
+          </Panel>
+        </div>
+      </div>
 
       <footer className="site-footer">
-        Inventory is shared with the mining tracker. Data sources: UEX
-        (minables) + Star Citizen Wiki (blueprints & Wikelo).
+        Inventory is shared with Mining. Data sources: UEX (minables) and Star
+        Citizen Wiki (blueprints and Wikelo).
       </footer>
     </div>
   );

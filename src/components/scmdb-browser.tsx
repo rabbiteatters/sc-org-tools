@@ -457,7 +457,7 @@ export function ScmdbBrowser({
           {listItems.length > visibleCount ? (
             <button
               type="button"
-              className="btn-ghost scmdb-more"
+              className="btn-secondary scmdb-more"
               onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
             >
               Show more ({listItems.length - visibleCount} remaining)
@@ -744,7 +744,7 @@ function MissionDetail({
       {crewmatesEmpty ? (
         <p className="empty-state compact">
           No crewmates on the roster yet — add them on{" "}
-          <a href="/rep">Faction rep</a>.
+          <a href="/rep">Reputation</a>.
         </p>
       ) : mission.repRequirementUnknown ? (
         <p className="empty-state compact">
@@ -755,11 +755,11 @@ function MissionDetail({
       ) : !mission.factionId ? (
         <p className="empty-state compact">
           No faction is linked on Wiki for this mission, so crew eligibility
-          cannot be scored from `/rep`.
+          cannot be scored from the Reputation ledger.
         </p>
       ) : (
         <>
-          <p className="panel-lead" style={{ marginBottom: "0.75rem" }}>
+          <p className="help-text">
             {eligible.length} eligible · {short.length} short ·{" "}
             {missing.length} no standing · {unknown.length} unknown
           </p>
@@ -863,19 +863,19 @@ function BlueprintDetail({
       </div>
 
       <h4>Materials (org inventory)</h4>
-      <p className="panel-lead" style={{ marginBottom: "0.75rem" }}>
+      <p className="help-text">
         {orgCanCraft
           ? "Org stock covers one craft."
           : needs.length === 0
             ? "No materials listed."
             : "Org stock is short for one craft."}{" "}
-        Inventory is shared — same math as `/craft`.
+        Inventory is shared — same math as Crafting.
       </p>
       {needs.length === 0 ? (
         <p className="empty-state compact">No ingredient rows.</p>
       ) : (
-        <div className="needs-table-wrap">
-          <table className="needs-table">
+        <div className="data-table-wrap">
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Material</th>
@@ -918,13 +918,13 @@ function BlueprintDetail({
         </p>
       ) : crewmatesEmpty ? (
         <p className="empty-state compact">
-          No crewmates yet — add roster + rep on <a href="/rep">Faction rep</a>{" "}
+          No crewmates yet — add roster + rep on <a href="/rep">Reputation</a>{" "}
           to score unlock gates.
         </p>
       ) : (
         <>
-          <p className="panel-lead" style={{ marginBottom: "0.75rem" }}>
-            Crew scored against related unlocking missions from `/rep`.
+          <p className="help-text">
+            Crew scored against related unlocking missions from the Reputation ledger.
           </p>
           <ul className="summary-table">
             {(unlockInfo?.anyEligible ?? []).map((row) => (

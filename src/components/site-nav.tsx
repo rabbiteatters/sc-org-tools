@@ -1,39 +1,36 @@
 import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
 
+const LINKS = [
+  { key: "mining", href: "/", label: "Mining" },
+  { key: "craft", href: "/craft", label: "Crafting" },
+  { key: "catalog", href: "/catalog", label: "Catalog" },
+  { key: "rep", href: "/rep", label: "Reputation" },
+] as const;
+
 export function SiteNav({
   active,
 }: {
-  active: "mining" | "craft" | "rep" | "catalog";
+  active: (typeof LINKS)[number]["key"];
 }) {
   return (
-    <nav className="site-nav" aria-label="Primary">
-      <Link
-        href="/"
-        className={active === "mining" ? "nav-link active" : "nav-link"}
-      >
-        Mining tracker
+    <header className="site-header">
+      <Link href="/" className="site-brand">
+        SC Org Tools
       </Link>
-      <Link
-        href="/craft"
-        className={active === "craft" ? "nav-link active" : "nav-link"}
-      >
-        Blueprints & Wikelo
-      </Link>
-      <Link
-        href="/catalog"
-        className={active === "catalog" ? "nav-link active" : "nav-link"}
-      >
-        Catalog
-      </Link>
-      <Link
-        href="/rep"
-        className={active === "rep" ? "nav-link active" : "nav-link"}
-      >
-        Faction rep
-      </Link>
-      <span className="nav-spacer" aria-hidden="true" />
+      <nav className="site-nav" aria-label="Primary">
+        {LINKS.map((link) => (
+          <Link
+            key={link.key}
+            href={link.href}
+            className={active === link.key ? "nav-link active" : "nav-link"}
+            aria-current={active === link.key ? "page" : undefined}
+          >
+            {link.label}
+          </Link>
+        ))}
+      </nav>
       <ThemeToggle />
-    </nav>
+    </header>
   );
 }
