@@ -38,24 +38,37 @@ try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
-  await page.locator("#runs").getByText("Quantainium (Raw)").first().waitFor();
+  await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
+  const rare = await page.getByTestId("rare-plus-stat").innerText();
+  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
+  if (!(rareTotal > 0) || !/rare\s*[\d.]+/i.test(rare) || !/legendary\s*12/i.test(rare)) {
+    throw new Error(`Unexpected rare+ stat: ${rare}`);
+  }
+  await page.getByTestId("rare-plus-stat").getByText("Show materials").click();
+  await page.getByTestId("rare-plus-stat").getByText("Quantainium (Raw)").waitFor();
+  step("rare-plus-stat");
   step("mining-seeded");
 
-  const form = page.locator("#add-run form");
+  const openTab = (name) =>
+    page.getByRole("tab", { name, exact: true }).click();
+  await openTab("Add entry");
+  const form = page.locator("#add-entry form");
   await form.getByPlaceholder("Quantanium").fill("Preview Test Ore");
   await form.locator('input[name="quantity"]').fill("33");
   await form.locator('input[name="quality"]').fill("770");
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
+  await openTab("View entry list");
   await page
-    .locator("#runs")
+    .locator("#entry-list")
     .getByRole("heading", { name: "Preview Test Ore" })
     .first()
     .waitFor({ timeout: 10_000 });
   step("mining-add");
 
   await page.reload({ waitUntil: "networkidle" });
+  await openTab("View entry list");
   await page
-    .locator("#runs")
+    .locator("#entry-list")
     .getByRole("heading", { name: "Preview Test Ore" })
     .first()
     .waitFor({ timeout: 10_000 });
@@ -138,7 +151,7 @@ try {
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
   await page
-    .locator("#runs")
+    .locator("#entry-list")
     .getByRole("heading", { name: "Preview Test Ore" })
     .waitFor({ state: "detached", timeout: 10_000 });
   step("reset-demo");

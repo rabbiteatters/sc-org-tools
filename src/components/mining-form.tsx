@@ -58,6 +58,7 @@ export function MiningForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [added, setAdded] = useState(false);
   const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
   const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
   const [quality, setQuality] = useState(
@@ -91,6 +92,7 @@ export function MiningForm({
 
   function handleSubmit(formData: FormData) {
     setError(null);
+    setAdded(false);
     formData.set("source", source);
     if (
       source === "picked_up" &&
@@ -114,6 +116,7 @@ export function MiningForm({
         setError(result.error);
         return;
       }
+      if (!entry) setAdded(true);
       onDone?.();
       router.refresh();
     });
@@ -237,6 +240,11 @@ export function MiningForm({
       </div>
 
       {error ? <p className="form-error">{error}</p> : null}
+      {added ? (
+        <p className="form-success" role="status">
+          Entry added. <a href="#entry-list">View entry list</a>
+        </p>
+      ) : null}
 
       <div className="form-actions">
         <button
@@ -253,7 +261,7 @@ export function MiningForm({
             ? "Saving…"
             : entry
               ? "Save changes"
-              : "Add mining run"}
+              : "Add entry"}
         </button>
         {entry && onDone ? (
           <button

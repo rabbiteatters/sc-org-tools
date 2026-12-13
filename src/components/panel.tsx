@@ -8,6 +8,8 @@ type PanelProps = {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Cap the width for single-panel views such as forms and lists. */
+  narrow?: boolean;
   children: ReactNode;
 };
 
@@ -17,10 +19,15 @@ export function Panel({
   title,
   description,
   actions,
+  narrow,
   children,
 }: PanelProps) {
   return (
-    <section id={id} className="panel" aria-labelledby={headingId}>
+    <section
+      id={id}
+      className={narrow ? "panel panel-narrow" : "panel"}
+      aria-labelledby={headingId}
+    >
       <div className="panel-header">
         <div>
           <h2 id={headingId}>{title}</h2>

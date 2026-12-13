@@ -13,6 +13,8 @@ const prefix = process.env.PREFIX ?? "page";
 const themes = (process.env.THEMES ?? "dark").split(",");
 const pages = [
   ["mining", "/"],
+  ["mining-add", "/#add-entry"],
+  ["mining-storage", "/#storage"],
   ["craft", "/craft"],
   ["catalog", "/catalog"],
   ["rep", "/rep"],
@@ -35,7 +37,7 @@ for (const theme of themes) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     for (const [name, route] of pages) {
-      await page.goto(`${base}${route === "/" ? "/" : route + "/"}`, {
+      await page.goto(`${base}${route.startsWith("/#") || route === "/" ? route : route + "/"}`, {
         waitUntil: "networkidle",
         timeout: 120_000,
       });

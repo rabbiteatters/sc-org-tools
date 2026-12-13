@@ -8,7 +8,7 @@ const page = await browser.newPage({
 });
 
 async function logHaul({ material, type, quantity, quality }) {
-  const form = page.locator("#add-run form");
+  const form = page.locator("#add-entry form");
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(material);
@@ -16,26 +16,31 @@ async function logHaul({ material, type, quantity, quality }) {
     .locator(".material-selector-option", { hasText: material })
     .first()
     .click();
+  await page.locator("#add-entry h2").click();
   await form.locator('input[name="quantity"]').fill(String(quantity));
   await form.locator('input[name="quality"]').fill(String(quality));
   const typeVal = await form.locator('input[name="materialType"]').inputValue();
   if (!typeVal) {
     await form.locator('input[name="materialType"]').fill(type);
   }
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
   await page
-    .locator("#runs")
-    .getByRole("heading", { name: new RegExp(material.replace(/[()]/g, "\\$&")) })
+    .locator("#entry-list")
+    .getByRole("heading", {
+      name: new RegExp(material.replace(/[()]/g, "\\$&")),
+      includeHidden: true,
+    })
     .first()
-    .waitFor({ timeout: 20_000 });
+    .waitFor({ state: "attached", timeout: 20_000 });
 }
 
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
+  await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
   // Raw filter
-  await page.locator("#add-run .form-filter-btn", { hasText: /^Raw \(/ }).click();
-  await page.locator("#add-run .material-selector-control input >> nth=0").click();
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^Raw \(/ }).click();
+  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const rawOnly = await page
     .locator(".material-selector-option .form-badge-raw")
@@ -53,8 +58,8 @@ try {
   }
 
   // Gems filter
-  await page.locator("#add-run .form-filter-btn", { hasText: /^Gems \(/ }).click();
-  await page.locator("#add-run .material-selector-control input >> nth=0").click();
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^Gems \(/ }).click();
+  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const gemOnly = await page
     .locator(".material-selector-option .form-badge-gem")
@@ -67,11 +72,11 @@ try {
   }
 
   // Legendary rarity (with All category)
-  await page.locator("#add-run .form-filter-btn", { hasText: /^All \(/ }).first().click();
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^All \(/ }).first().click();
   await page
-    .locator("#add-run .form-filter-btn", { hasText: /^Legendary \(/ })
+    .locator("#add-entry .form-filter-btn", { hasText: /^Legendary \(/ })
     .click();
-  await page.locator("#add-run .material-selector-control input >> nth=0").click();
+  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const legendaryBadges = await page
     .locator(".material-selector-option .rarity-badge-legendary")
@@ -81,7 +86,7 @@ try {
   }
 
   await page
-    .locator("#add-run .form-filter-btn", { hasText: /^All rarities/ })
+    .locator("#add-entry .form-filter-btn", { hasText: /^All rarities/ })
     .click();
 
   await logHaul({
@@ -103,6 +108,7 @@ try {
     quality: 874,
   });
 
+  await page.getByRole("tab", { name: "View storage" }).click();
   const inventoryText = await page
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })

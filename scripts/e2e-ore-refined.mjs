@@ -8,7 +8,7 @@ const page = await browser.newPage({
 });
 
 async function logHaul({ material, type, quantity, quality }) {
-  const form = page.locator("#add-run form");
+  const form = page.locator("#add-entry form");
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(material);
@@ -23,20 +23,24 @@ async function logHaul({ material, type, quantity, quality }) {
   if (!typeVal) {
     await form.locator('input[name="materialType"]').fill(type);
   }
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
   await page
-    .locator("#runs")
-    .getByRole("heading", { name: new RegExp(material.replace(/[()]/g, "\\$&")) })
+    .locator("#entry-list")
+    .getByRole("heading", {
+      name: new RegExp(material.replace(/[()]/g, "\\$&")),
+      includeHidden: true,
+    })
     .first()
-    .waitFor({ timeout: 20_000 });
+    .waitFor({ state: "attached", timeout: 20_000 });
 }
 
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
+  await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
   // Selector filters
-  await page.locator("#add-run .form-filter-btn", { hasText: /^Ore \(/ }).click();
-  await page.locator("#add-run .material-selector-control input >> nth=0").click();
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^Ore \(/ }).click();
+  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const oreOnly = await page.locator(".material-selector-option .form-badge-ore").count();
   const refinedInOre = await page
@@ -47,7 +51,7 @@ try {
   }
 
   await page
-    .locator("#add-run .form-filter-btn", { hasText: /^All \(/ })
+    .locator("#add-entry .form-filter-btn", { hasText: /^All \(/ })
     .click();
 
   await logHaul({
@@ -63,6 +67,7 @@ try {
     quality: 1000,
   });
 
+  await page.getByRole("tab", { name: "View storage" }).click();
   const stock = page.locator("#stock-heading").locator("..");
   await stock.getByText("Aluminum (Ore)").first().waitFor({ timeout: 15_000 });
   await stock.getByText(/^Aluminum$/).first().waitFor({ timeout: 15_000 }).catch(async () => {

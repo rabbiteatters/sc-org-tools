@@ -6,7 +6,8 @@ const page = await browser.newPage();
 
 try {
   await page.goto(base, { waitUntil: "networkidle" });
-  const form = page.locator("#add-run form");
+  await page.getByRole("tab", { name: "Add entry", exact: true }).click();
+  const form = page.locator("#add-entry form");
   const material = form.getByPlaceholder("Quantanium");
   await material.click();
   await material.fill("Quantainium");
@@ -21,9 +22,13 @@ try {
   await form
     .getByPlaceholder("Ship, rock details")
     .fill("Automated mining check");
-  await form.getByRole("button", { name: "Add mining run" }).click();
+  await form.getByRole("button", { name: "Add entry" }).click();
+  await page.getByRole("tab", { name: "View entry list" }).click();
+  if (!page.url().endsWith("#entry-list")) {
+    throw new Error(`Hash not synced after tab click: ${page.url()}`);
+  }
   await page
-    .locator("#runs")
+    .locator("#entry-list")
     .getByRole("heading", { name: "Quantainium" })
     .first()
     .waitFor({ timeout: 15000 });
@@ -33,6 +38,16 @@ try {
   }
   if (!body.includes("By material")) {
     throw new Error("Material summary missing");
+  }
+  const rare = await page.getByTestId("rare-plus-stat").innerText();
+  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
+  if (!(rareTotal >= 12.5) || !/legendary/i.test(rare) || !/epic/i.test(rare)) {
+    throw new Error(`Rare+ stat should count Quantainium stock: ${rare}`);
+  }
+  await page.goto(`${base}/#storage`, { waitUntil: "networkidle" });
+  await page.locator("#stock-heading").waitFor({ state: "visible" });
+  if (await page.locator("#add-entry").isVisible()) {
+    throw new Error("Only the Storage section should show for /#storage");
   }
   console.log(JSON.stringify({ ok: true, step: "mining-create" }));
 } finally {
