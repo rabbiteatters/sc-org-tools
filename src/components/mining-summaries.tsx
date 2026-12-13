@@ -35,6 +35,12 @@ function MaterialRow({ row }: { row: MaterialSummary }) {
         ) : (
           "no 0–1000 quality recorded"
         )}
+        {row.picked_up_count > 0 ? (
+          <>
+            {" "}
+            · {row.picked_up_count} picked up
+          </>
+        ) : null}
         {row.legacy_count > 0 ? (
           <>
             {" "}
@@ -85,6 +91,9 @@ export function MiningSummaries({
               <span className="summary-stat">
                 {formatQty(row.total_quantity)} total · {row.entry_count}{" "}
                 {row.entry_count === 1 ? "run" : "runs"}
+                {row.picked_up_quantity > 0
+                  ? ` · ${formatQty(row.picked_up_quantity)} picked up`
+                  : ""}
               </span>
             </li>
           ))}

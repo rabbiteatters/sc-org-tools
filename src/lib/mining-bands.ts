@@ -12,14 +12,20 @@ export function entryBand(entry: Pick<MiningEntry, "ore_quality">): number {
 
 /** Totals per quality band, highest band first, legacy entries last. */
 export function summarizeByBand(
-  entries: Pick<MiningEntry, "ore_quality" | "quantity">[],
+  entries: Pick<MiningEntry, "ore_quality" | "quantity" | "source">[],
 ): QualityBandSummary[] {
   const rows = new Map<number, QualityBandSummary>();
   for (const entry of entries) {
     const band = entryBand(entry);
-    const row = rows.get(band) ?? { band, entry_count: 0, total_quantity: 0 };
+    const row = rows.get(band) ?? {
+      band,
+      entry_count: 0,
+      total_quantity: 0,
+      picked_up_quantity: 0,
+    };
     row.entry_count += 1;
     row.total_quantity += entry.quantity;
+    if (entry.source === "picked_up") row.picked_up_quantity += entry.quantity;
     rows.set(band, row);
   }
   const ordered = [...QUALITY_BANDS]
@@ -35,19 +41,30 @@ export type MaterialQualityStock = {
   /** Exact in-game quality values logged in this band, ascending. */
   qualities: number[];
   quantity: number;
+  /** Part of `quantity` that was picked up rather than mined. */
+  pickedUpQuantity: number;
 };
 
-/** Mined quantity per quality band for each material (keyed by lowercase name). */
+/** Mined and picked-up quantity per quality band for each material (keyed by lowercase name). */
 export function stockByMaterialBand(
-  entries: Pick<MiningEntry, "material_name" | "ore_quality" | "quantity">[],
+  entries: Pick<
+    MiningEntry,
+    "material_name" | "ore_quality" | "quantity" | "source"
+  >[],
 ): Record<string, MaterialQualityStock[]> {
   const byMaterial = new Map<string, Map<number, MaterialQualityStock>>();
   for (const entry of entries) {
     const key = entry.material_name.toLowerCase();
     const bands = byMaterial.get(key) ?? new Map<number, MaterialQualityStock>();
     const band = entryBand(entry);
-    const row = bands.get(band) ?? { band, qualities: [], quantity: 0 };
+    const row = bands.get(band) ?? {
+      band,
+      qualities: [],
+      quantity: 0,
+      pickedUpQuantity: 0,
+    };
     row.quantity += entry.quantity;
+    if (entry.source === "picked_up") row.pickedUpQuantity += entry.quantity;
     if (
       entry.ore_quality != null &&
       !row.qualities.includes(entry.ore_quality)

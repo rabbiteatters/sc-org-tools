@@ -20,6 +20,7 @@ function readStored(): PreviewState | null {
         ...entry,
         ore_quality: entry.ore_quality ?? null,
         quality: entry.quality ?? null,
+        source: entry.source === "picked_up" ? "picked_up" : "mined",
       })),
     };
   } catch {

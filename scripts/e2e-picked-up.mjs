@@ -1,0 +1,134 @@
+/**
+ * Browser check for picked up (looted) items: Mined / Picked up source toggle,
+ * one-click quality 0 and 500, Picked up tag in the ledger, summaries and
+ * inventory. Works against the real app and the static preview.
+ * Usage: BASE_URL=http://127.0.0.1:3200 node scripts/e2e-picked-up.mjs
+ *        BASE_URL=http://127.0.0.1:3201/sc-org-tools node scripts/e2e-picked-up.mjs
+ */
+import { chromium } from "playwright";
+
+const base = process.env.BASE_URL ?? "http://127.0.0.1:3200";
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 1000 },
+  colorScheme: "dark",
+});
+
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+
+try {
+  await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
+  const form = page.locator("#add-run form");
+
+  const materialInput = form.locator(".material-selector-control input >> nth=0");
+  await materialInput.click();
+  await materialInput.fill("Iron (Ore)");
+  await page
+    .locator(".material-selector-option", { hasText: "Iron (Ore)" })
+    .first()
+    .click();
+
+  assert(
+    (await form.locator(".source-toggle [role=radio]").count()) === 2,
+    "source toggle should offer Mined and Picked up",
+  );
+  assert(
+    (await form.locator(".source-toggle [aria-checked=true]").innerText()) ===
+      "Mined",
+    "Mined should be the default source",
+  );
+  assert(
+    (await form.locator(".band-chip-row .band-chip").count()) === 8,
+    "mined mode shows the 8 per-ore band chips",
+  );
+
+  await form.getByRole("radio", { name: "Picked up" }).click();
+  assert(
+    (await form.locator(".band-chip-row").count()) === 0,
+    "picked up mode must hide the per-ore band chips",
+  );
+  const choices = await form.locator(".picked-up-choice").allInnerTexts();
+  assert(choices.length === 2, `expected 2 quality choices, got ${choices.length}`);
+  assert(
+    /0/.test(choices[0]) && /500/.test(choices[1]),
+    `choices: ${choices.join("|")}`,
+  );
+
+  await form.locator('input[name="quantity"]').fill("7");
+  assert(
+    await form.getByRole("button", { name: "Add mining run" }).isDisabled(),
+    "submit stays disabled until 0 or 500 is chosen",
+  );
+
+  await form.locator('.picked-up-choice[data-quality="500"]').click();
+  assert(
+    (await form.locator('input[name="quality"]').inputValue()) === "500",
+    "500 choice should set quality 500",
+  );
+  const tags = page.locator("#runs .entry-row .source-tag");
+  const before = await tags.count();
+  await form.getByRole("button", { name: "Add mining run" }).click();
+  await page.waitForFunction(
+    (n) => document.querySelectorAll("#runs .entry-row .source-tag").length > n,
+    before,
+    { timeout: 20_000 },
+  );
+
+  await form.getByRole("radio", { name: "Picked up" }).click();
+  await form.locator('.picked-up-choice[data-quality="0"]').click();
+  await form.locator('input[name="quantity"]').fill("4");
+  await form.getByRole("button", { name: "Add mining run" }).click();
+  await page.waitForFunction(
+    (n) => document.querySelectorAll("#runs .entry-row .source-tag").length > n,
+    before + 1,
+    { timeout: 20_000 },
+  );
+
+  const pickedRows = page.locator("#runs .entry-row", {
+    has: page.locator(".source-tag"),
+  });
+  const rowTexts = await pickedRows.allInnerTexts();
+  assert(
+    rowTexts.some((t) => /B2/.test(t) && /500/.test(t)),
+    "quality 500 row should show band B2 and 500",
+  );
+  assert(
+    rowTexts.some((t) => /B1/.test(t) && /\b0\b/.test(t)),
+    "quality 0 row should show band B1 and 0",
+  );
+  assert(
+    (await pickedRows
+      .locator(".band-badge.band-tone-2")
+      .count()) >= 1 &&
+      (await pickedRows.locator(".band-badge.band-tone-1").count()) >= 1,
+    "picked up rows keep their band colours",
+  );
+
+  const stock = await page
+    .locator('section[aria-labelledby="stock-heading"]')
+    .innerText();
+  assert(/picked up/i.test(stock), "inventory should mention picked up stock");
+  const summary = await page
+    .locator('section[aria-labelledby="summary-heading"]')
+    .innerText();
+  assert(/picked up/i.test(summary), "summary should mention picked up runs");
+
+  await pickedRows.first().getByRole("button", { name: "Edit" }).click();
+  const edit = page.locator("#runs .entry-row form");
+  assert(
+    (await edit.locator(".source-toggle [aria-checked=true]").innerText()) ===
+      "Picked up",
+    "edit form should keep the Picked up source",
+  );
+  assert(
+    (await edit.locator(".picked-up-choice").count()) === 2,
+    "edit form should show the 0 / 500 choices",
+  );
+  await edit.getByRole("button", { name: "Cancel" }).click();
+
+  console.log("e2e-picked-up: ok");
+} finally {
+  await browser.close();
+}

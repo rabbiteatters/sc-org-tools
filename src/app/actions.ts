@@ -7,6 +7,7 @@ import {
   updateMiningEntry,
   type MiningInput,
 } from "@/lib/mining";
+import type { MiningSource } from "@/lib/mining-types";
 
 export type ActionResult =
   | { ok: true }
@@ -14,12 +15,14 @@ export type ActionResult =
 
 function readForm(formData: FormData): MiningInput {
   const quantity = Number(formData.get("quantity"));
-  const oreQuality = Number(formData.get("quality"));
+  const qualityText = String(formData.get("quality") ?? "").trim();
+  const oreQuality = qualityText === "" ? Number.NaN : Number(qualityText);
   return {
     materialName: String(formData.get("materialName") ?? ""),
     materialType: String(formData.get("materialType") ?? ""),
     quantity,
     oreQuality,
+    source: String(formData.get("source") ?? "mined") as MiningSource,
     location: String(formData.get("location") ?? ""),
     sessionName: String(formData.get("sessionName") ?? ""),
     notes: String(formData.get("notes") ?? ""),

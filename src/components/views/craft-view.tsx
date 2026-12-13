@@ -59,7 +59,7 @@ export function CraftView({
       <section id="inventory" className="panel" aria-labelledby="inv-heading">
         <h2 id="inv-heading">Shared inventory</h2>
         <p className="panel-lead">
-          Available stock is mined hauls minus materials spent on completed
+          Available stock is mining runs (mined or picked up) minus materials spent on completed
           crafts.
         </p>
         <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
