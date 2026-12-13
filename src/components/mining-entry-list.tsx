@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteMiningEntryAction } from "@/app/actions";
 import { MaterialBadges } from "@/components/form-split";
+import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { MiningForm } from "./mining-form";
@@ -27,9 +28,11 @@ function formatQty(value: number): string {
 export function MiningEntryList({
   entries,
   minables,
+  locations,
 }: {
   entries: MiningEntry[];
   minables: MinablesPayload;
+  locations: LocationOption[];
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function MiningEntryList({
             <MiningForm
               entry={entry}
               minables={minables}
+              locations={locations}
               onDone={() => setEditingId(null)}
             />
           ) : (

@@ -11,6 +11,8 @@ import {
   MaterialSelector,
   MinablesStatusBanner,
 } from "@/components/material-selector";
+import { LocationSelector } from "@/components/location-selector";
+import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 
@@ -18,6 +20,7 @@ type MiningFormProps = {
   entry?: MiningEntry;
   onDone?: () => void;
   minables: MinablesPayload;
+  locations: LocationOption[];
 };
 
 function toLocalInputValue(iso: string | undefined): string {
@@ -33,12 +36,18 @@ function toLocalInputValue(iso: string | undefined): string {
   return local.toISOString().slice(0, 16);
 }
 
-export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
+export function MiningForm({
+  entry,
+  onDone,
+  minables,
+  locations,
+}: MiningFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
   const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
+  const [location, setLocation] = useState(entry?.location ?? "");
 
   function handleMaterialChange(name: string, material?: MinableMaterial) {
     setMaterialName(name);
@@ -51,6 +60,7 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
     setError(null);
     formData.set("materialName", materialName);
     formData.set("materialType", materialType);
+    formData.set("location", location);
     const minedAt = String(formData.get("minedAt") ?? "").trim();
     if (minedAt) {
       formData.set("minedAt", new Date(minedAt).toISOString());
@@ -125,11 +135,11 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
 
         <label className="field">
           <span>Location</span>
-          <input
-            name="location"
-            defaultValue={entry?.location ?? ""}
-            placeholder="Lyria / Aaron Halo"
-            autoComplete="off"
+          <LocationSelector
+            value={location}
+            onChange={setLocation}
+            locations={locations}
+            placeholder="Search Lyria, Port Tressler, Pyro…"
           />
         </label>
 
