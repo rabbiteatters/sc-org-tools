@@ -1,100 +1,31 @@
-import { InventoryPanel } from "@/components/inventory-panel";
-import { MiningEntryList } from "@/components/mining-entry-list";
-import { MiningForm } from "@/components/mining-form";
-import { MiningSummaries } from "@/components/mining-summaries";
-import { SiteNav } from "@/components/site-nav";
+import { MiningView } from "@/components/views/mining-view";
 import { listInventory } from "@/lib/inventory";
+import { getLocations } from "@/lib/locations";
 import { getMinables } from "@/lib/minables";
 import { getOreQuality } from "@/lib/ore-quality";
-import { stockByMaterialBand, summarizeByBand } from "@/lib/mining-bands";
-import {
-  listMiningEntries,
-  summarizeByMaterial,
-} from "@/lib/mining";
+import { listMiningEntries, summarizeByMaterial } from "@/lib/mining";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [entries, byMaterial, inventory, minables, oreQuality] =
+  const [entries, byMaterial, inventory, minables, oreQuality, locationsPayload] =
     await Promise.all([
       listMiningEntries(),
       summarizeByMaterial(),
       listInventory(),
       getMinables(),
       getOreQuality(),
+      getLocations(),
     ]);
-  const byBand = summarizeByBand(entries);
-  const stockByMaterial = stockByMaterialBand(entries);
 
   return (
-    <div className="app-shell">
-      <SiteNav active="mining" />
-
-      <header className="hero">
-        <p className="eyebrow">Organization suite</p>
-        <h1 className="brand">SC Org Tools</h1>
-        <p className="hero-copy">
-          Log mined raw, refined, and gem materials with in-game quality,
-          quantity, and session context — then read haul summaries by
-          category, rarity, and quality band.
-        </p>
-        <div className="cta-row">
-          <a className="btn-primary" href="#log-haul">
-            Log a haul
-          </a>
-          <a className="btn-ghost" href="#ledger">
-            View ledger
-          </a>
-        </div>
-      </header>
-
-      <section id="log-haul" className="panel" aria-labelledby="log-heading">
-        <h2 id="log-heading">Mining log</h2>
-        <p className="panel-lead">
-          Capture each rock or cargo pull. Quality is the in-game value
-          (0–1000); the game sorts it into 8 bands, and each ore resolves every
-          band to its own value. Materials come from UEX extractables, split
-          into Raw, Refined, and Gems, with mining rarity tiers. Quality
-          tables: SCMDB and Dumper&apos;s Repo game-data extracts.
-        </p>
-        <MiningForm minables={minables} oreQuality={oreQuality} />
-      </section>
-
-      <section className="panel" aria-labelledby="summary-heading">
-        <h2 id="summary-heading">Yield summary</h2>
-        <p className="panel-lead">
-          Totals refresh as you add, edit, or delete entries.
-        </p>
-        {byMaterial.length === 0 ? (
-          <p className="empty-state">Summaries appear after your first haul.</p>
-        ) : (
-          <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
-        )}
-      </section>
-
-      <section className="panel" aria-labelledby="stock-heading">
-        <h2 id="stock-heading">Org inventory</h2>
-        <p className="panel-lead">
-          Shared with Blueprints & Wikelo — crafts deduct from this stock.
-        </p>
-        <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
-      </section>
-
-      <section id="ledger" className="panel" aria-labelledby="ledger-heading">
-        <h2 id="ledger-heading">Haul ledger</h2>
-        <p className="panel-lead">
-          Newest first. Edit or delete any entry to keep the org books clean.
-        </p>
-        <MiningEntryList
-          entries={entries}
-          minables={minables}
-          oreQuality={oreQuality}
-        />
-      </section>
-
-      <footer className="site-footer">
-        First tool in the SC Org Tools suite — mining yield tracking.
-      </footer>
-    </div>
+    <MiningView
+      entries={entries}
+      byMaterial={byMaterial}
+      inventory={inventory}
+      minables={minables}
+      oreQuality={oreQuality}
+      locations={locationsPayload.locations}
+    />
   );
 }

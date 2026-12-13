@@ -1,10 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import { deleteMiningEntryAction } from "@/app/actions";
 import { MaterialBadges } from "@/components/form-split";
 import { BandBadge, BandChip } from "@/components/quality-band";
+import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
 import { entryBand, LEGACY_BAND } from "@/lib/mining-bands";
 import type { MiningEntry } from "@/lib/mining-types";
@@ -38,10 +39,12 @@ export function MiningEntryList({
   entries,
   minables,
   oreQuality,
+  locations,
 }: {
   entries: MiningEntry[];
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
+  locations: LocationOption[];
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -111,6 +114,7 @@ export function MiningEntryList({
             entry={entry}
             minables={minables}
             oreQuality={oreQuality}
+            locations={locations}
             onDone={() => setEditingId(null)}
           />
         ) : (

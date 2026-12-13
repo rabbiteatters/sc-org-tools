@@ -1,0 +1,152 @@
+/**
+ * Smoke test for the static preview (no DB, no server).
+ *
+ *   npm run build:preview && npm run preview        # terminal 1
+ *   node scripts/e2e-preview.mjs                    # terminal 2
+ *
+ * BASE_URL defaults to the local preview server; point it at the live Pages
+ * URL to test the deployed site. SCREENSHOT_PATH saves a mining-page capture.
+ */
+import { chromium } from "playwright";
+
+const base = (
+  process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools"
+).replace(/\/$/, "");
+const origin = new URL(base).origin;
+const screenshotPath = process.env.SCREENSHOT_PATH;
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 1000 },
+  colorScheme: "dark",
+});
+
+const offenders = [];
+page.on("request", (request) => {
+  const url = new URL(request.url());
+  if (url.origin !== origin || url.pathname.includes("/api/")) {
+    if (url.protocol.startsWith("http")) offenders.push(request.url());
+  }
+});
+page.on("pageerror", (error) => offenders.push(`pageerror: ${error.message}`));
+
+function step(name) {
+  console.log(JSON.stringify({ ok: true, step: name }));
+}
+
+try {
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
+  await page.getByText("data stays in your browser").first().waitFor();
+  await page.getByRole("heading", { name: "SC Org Tools" }).waitFor();
+  await page.locator("#ledger").getByText("Quantainium (Raw)").first().waitFor();
+  step("mining-seeded");
+
+  const form = page.locator("#log-haul form");
+  await form.getByPlaceholder("Quantanium").fill("Preview Test Ore");
+  await form.locator('input[name="quantity"]').fill("33");
+  await form.locator('input[name="quality"]').fill("770");
+  await form.getByRole("button", { name: "Log haul" }).click();
+  await page
+    .locator("#ledger")
+    .getByRole("heading", { name: "Preview Test Ore" })
+    .first()
+    .waitFor({ timeout: 10_000 });
+  step("mining-add");
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page
+    .locator("#ledger")
+    .getByRole("heading", { name: "Preview Test Ore" })
+    .first()
+    .waitFor({ timeout: 10_000 });
+  step("mining-persisted-in-localstorage");
+
+  if (screenshotPath) {
+    await page.screenshot({ path: screenshotPath, fullPage: false });
+    step("screenshot");
+  }
+
+  await page.getByRole("link", { name: "Blueprints & Wikelo" }).click();
+  await page.getByRole("heading", { name: "Craft planner" }).waitFor();
+  await page.waitForURL(/\/craft\/?$/);
+  const combo = page.getByRole("combobox").first();
+  await combo.waitFor();
+  await combo.click();
+  await page.waitForTimeout(300);
+  await combo.fill("Org Starter");
+  await page.getByRole("option", { name: /Org Starter Cargo Kit/ }).first().click();
+  await page.locator('input[type="number"]').first().fill("1");
+  const mark = page.getByRole("button", { name: "Mark crafted / complete" });
+  await page.waitForFunction(() => {
+    const btn = [...document.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Mark crafted"),
+    );
+    return btn && !btn.disabled;
+  });
+  await mark.click();
+  await page
+    .locator(".entry-list")
+    .getByRole("heading", { name: "Org Starter Cargo Kit" })
+    .first()
+    .waitFor({ timeout: 10_000 });
+  step("craft-complete-deducts");
+
+  await page.getByRole("link", { name: "Faction rep" }).click();
+  await page.getByRole("heading", { name: "Faction reputation" }).waitFor();
+  const name = `Pilot-${Date.now().toString().slice(-5)}`;
+  const roster = page.locator("#roster form");
+  await roster.locator('input[name="name"]').fill(name);
+  await roster.getByRole("button", { name: "Add crewmate" }).click();
+  await page
+    .locator("#roster")
+    .getByRole("heading", { name })
+    .waitFor({ timeout: 10_000 });
+  step("rep-add-crewmate");
+
+  const update = page.locator("#update-rep form");
+  const crewSelect = update.locator("select").nth(0);
+  const crewLabels = await crewSelect.locator("option").allTextContents();
+  await crewSelect.selectOption({
+    label: crewLabels.find((label) => label.includes(name)).trim(),
+  });
+  const factionSelect = update.locator("select").nth(1);
+  const factionLabels = await factionSelect.locator("option").allTextContents();
+  if (factionLabels.length < 20) {
+    throw new Error(`Only ${factionLabels.length} factions loaded`);
+  }
+  await factionSelect.selectOption({
+    label: factionLabels.find((label) => /ArcCorp/i.test(label)).trim(),
+  });
+  await update.locator('input[type="number"]').fill("6500");
+  await update.getByRole("button", { name: /Save reputation|Update reputation/ }).click();
+  await page
+    .locator("#ledger")
+    .getByRole("heading", { name })
+    .first()
+    .waitFor({ timeout: 10_000 });
+  step("rep-add-standing");
+
+  await page.getByRole("link", { name: "Catalog" }).click();
+  await page.getByRole("heading", { name: "Catalog browser" }).waitFor();
+  const firstMission = page.locator(".scmdb-list .scmdb-card").first();
+  await firstMission.waitFor({ timeout: 30_000 });
+  await firstMission.click();
+  await page.getByRole("heading", { name: /Crew who can run this/i }).waitFor();
+  step("catalog-browse");
+
+  await page.getByRole("link", { name: "Mining tracker" }).click();
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await page.getByRole("button", { name: "Confirm reset" }).click();
+  await page
+    .locator("#ledger")
+    .getByRole("heading", { name: "Preview Test Ore" })
+    .waitFor({ state: "detached", timeout: 10_000 });
+  step("reset-demo");
+
+  if (offenders.length > 0) {
+    throw new Error(`Unexpected network/errors:\n${offenders.join("\n")}`);
+  }
+  console.log(JSON.stringify({ ok: true, step: "no-server-requests" }));
+} finally {
+  await browser.close();
+}

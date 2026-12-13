@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import {
   addMiningEntryAction,
@@ -11,6 +11,8 @@ import {
   MaterialSelector,
   MinablesStatusBanner,
 } from "@/components/material-selector";
+import { LocationSelector } from "@/components/location-selector";
+import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
@@ -22,6 +24,7 @@ type MiningFormProps = {
   onDone?: () => void;
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
+  locations: LocationOption[];
 };
 
 function toLocalInputValue(iso: string | undefined): string {
@@ -42,6 +45,7 @@ export function MiningForm({
   onDone,
   minables,
   oreQuality,
+  locations,
 }: MiningFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -55,6 +59,7 @@ export function MiningForm({
     () => findOre(oreQuality.ores, materialName),
     [oreQuality.ores, materialName],
   );
+  const [location, setLocation] = useState(entry?.location ?? "");
 
   function handleMaterialChange(name: string, material?: MinableMaterial) {
     setMaterialName(name);
@@ -67,6 +72,7 @@ export function MiningForm({
     setError(null);
     formData.set("materialName", materialName);
     formData.set("materialType", materialType);
+    formData.set("location", location);
     const minedAt = String(formData.get("minedAt") ?? "").trim();
     if (minedAt) {
       formData.set("minedAt", new Date(minedAt).toISOString());
@@ -137,11 +143,11 @@ export function MiningForm({
 
         <label className="field">
           <span>Location</span>
-          <input
-            name="location"
-            defaultValue={entry?.location ?? ""}
-            placeholder="Lyria / Aaron Halo"
-            autoComplete="off"
+          <LocationSelector
+            value={location}
+            onChange={setLocation}
+            locations={locations}
+            placeholder="Search Lyria, Port Tressler, Pyro…"
           />
         </label>
 
