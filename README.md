@@ -53,7 +53,7 @@ The full app is a Next.js app with server actions and a database (PGlite locally
 
 ## Static preview (GitHub Pages)
 
-A database-free, server-free demo of the same UI is published at **https://charles-lhyu.github.io/sc-org-tools/**.
+A database-free, server-free demo of the same UI is published at **https://rabbiteatters.github.io/sc-org-tools/**.
 
 In preview mode (`NEXT_PUBLIC_PREVIEW=1`) the app is a Next.js static export. Data lives in your browser's `localStorage` (seeded with sample crewmates, hauls, a craft and rep standings), so you can add, edit and delete entries; nothing is sent anywhere. A banner on every page says so and has a **Reset demo** button. Catalogs (minables, blueprints, Wikelo missions, factions, Wiki missions) come from a trimmed snapshot in `preview/data/` instead of the `/api/*` routes.
 

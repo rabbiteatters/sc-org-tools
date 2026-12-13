@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { resetPreviewState } from "./store";
 
-const REPO_URL = "https://github.com/charles-lhyu/sc-org-tools";
+const REPO_URL = "https://github.com/rabbiteatters/sc-org-tools";
 
 export function PreviewBanner() {
   const [confirming, setConfirming] = useState(false);
