@@ -1949,3 +1949,81 @@ a {
   min-width: 0;
 }
 
+
+.mining-summary {
+  margin: 0 0 var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mining-summary .stat-strip {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.stock-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.stock-group {
+  min-width: 0;
+}
+
+.stock-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stock-group-count {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-table {
+  width: 100%;
+}
+
+.stock-table td,
+.stock-table th {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.stock-table th {
+  font-size: var(--text-xs);
+}
+
+.stock-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: middle;
+}
+
+@media (min-width: 900px) {
+  .stock-lists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

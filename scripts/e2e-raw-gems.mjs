@@ -119,6 +119,13 @@ try {
   if (!inventoryText.includes("Hadanite")) {
     throw new Error("Inventory missing Hadanite gem");
   }
+  const summaryGems = await page
+    .getByTestId("stock-lists")
+    .getByRole("region", { name: "Gems in storage" })
+    .innerText();
+  if (!summaryGems.includes("Hadanite")) {
+    throw new Error("Summary gem list missing Hadanite");
+  }
   for (const form of ["raw", "gem"]) {
     if ((await page.locator(`.storage-table .form-badge-${form}`).count()) === 0) {
       throw new Error(`Storage list missing ${form} badge`);

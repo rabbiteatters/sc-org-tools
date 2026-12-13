@@ -46,6 +46,27 @@ try {
   }
   step("rare-plus-stat");
 
+  const stockLists = page.getByTestId("stock-lists");
+  const refinedRows = await stockLists.getByRole("region", { name: "Refined in storage" }).locator("tbody tr").allInnerTexts();
+  const gemRows = await stockLists.getByRole("region", { name: "Gems in storage" }).locator("tbody tr").allInnerTexts();
+  const ouratite = refinedRows.find((text) => /Ouratite/.test(text));
+  const hadanite = gemRows.find((text) => /Hadanite/.test(text));
+  if (!ouratite || !/910/.test(ouratite) || !/5\.33/.test(ouratite)) {
+    throw new Error(`Refined summary row wrong: ${refinedRows.join(" | ")}`);
+  }
+  if (!hadanite || !/860/.test(hadanite) || !/\b5\b/.test(hadanite)) {
+    throw new Error(`Gem summary row wrong: ${gemRows.join(" | ")}`);
+  }
+  if (refinedRows.some((text) => /\(Raw\)|\(Ore\)/.test(text))) {
+    throw new Error("Raw materials must not appear in the refined list");
+  }
+  await page.getByRole("tab", { name: "View storage", exact: true }).click();
+  await stockLists.waitFor({ state: "visible" });
+  await page.getByRole("tab", { name: "Add entry", exact: true }).click();
+  await stockLists.waitFor({ state: "visible" });
+  await page.getByRole("tab", { name: "View entry list", exact: true }).click();
+  step("summary-stock-lists");
+
   await page.getByRole("tab", { name: "View storage", exact: true }).click();
   const storageRows = page.locator("#storage .storage-row");
   const firstRow = await storageRows.first().innerText();

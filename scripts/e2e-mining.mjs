@@ -50,6 +50,7 @@ try {
     throw new Error("Only the Storage section should show for /#storage");
   }
 
+  await page.getByTestId("stock-lists").waitFor({ state: "visible" });
   const rows = page.locator("#storage .storage-row");
   const rowTexts = await rows.allInnerTexts();
   if (!rowTexts.some((text) => /Quantainium/.test(text) && /legendary/i.test(text))) {
@@ -75,7 +76,7 @@ try {
   if ((await rows.count()) < 1 || (await rows.count()) > 3) {
     throw new Error("Search should narrow the list to Quantainium");
   }
-  const nameHeader = page.getByRole("columnheader", { name: /Material/ });
+  const nameHeader = page.getByTestId("storage-table").getByRole("columnheader", { name: /Material/ });
   await nameHeader.getByRole("button").click();
   if ((await nameHeader.getAttribute("aria-sort")) !== "ascending") {
     throw new Error("Clicking Material should sort by name ascending");

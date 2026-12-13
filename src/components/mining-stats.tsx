@@ -1,3 +1,4 @@
+import { StockLists } from "@/components/mining-stock-lists";
 import { BandBadge } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
 import {
@@ -48,6 +49,7 @@ export function MiningStats({
   const rare = rarePlusStock(inventory);
 
   return (
+    <div className="mining-summary">
     <dl className="stat-strip" aria-label="Mining totals">
       <div className="stat">
         <dt>Entries</dt>
@@ -92,5 +94,7 @@ export function MiningStats({
         </dd>
       </div>
     </dl>
+    <StockLists inventory={inventory} entries={entries} />
+    </div>
   );
 }
