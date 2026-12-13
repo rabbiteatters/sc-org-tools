@@ -7,11 +7,14 @@ import {
   bandTone,
   bandTrackGradient,
   clampQuality,
+  bandForQuality,
   formatBandRange,
   matchOreQuality,
   oreValueForBand,
   type OreQualityEntry,
 } from "@/lib/ore-quality-types";
+
+import { PICKED_UP_QUALITIES } from "@/lib/mining-types";
 
 type QualityInputProps = {
   value: string;
@@ -149,6 +152,50 @@ export function QualityInput({
             </span>
           </>
         ) : null}
+      </p>
+    </div>
+  );
+}
+
+export function PickedUpQualityInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="field field-span quality-field">
+      <span>Quality of the picked up item</span>
+      <input type="hidden" name="quality" value={value} required />
+      <div
+        className="picked-up-choices"
+        role="radiogroup"
+        aria-label="Picked up quality"
+      >
+        {PICKED_UP_QUALITIES.map((quality) => {
+          const band = bandForQuality(quality);
+          const active = value === String(quality);
+          return (
+            <button
+              key={quality}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={`band-chip picked-up-choice ${bandTone(band.band)}${active ? " active" : ""}`}
+              onClick={() => onChange(String(quality))}
+              data-quality={quality}
+            >
+              <span className="band-chip-label">{bandLabel(band.band)}</span>
+              <span className="band-chip-value">{quality}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="quality-hint" role="status">
+        {value === ""
+          ? "Pick the quality shown on the item: 0 or 500. Picked up items skip the per-ore band values."
+          : `Picked up at quality ${value}.`}
       </p>
     </div>
   );

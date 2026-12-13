@@ -36,6 +36,7 @@ export function summarizeByMaterial(state: PreviewState): MaterialSummary[] {
         min_quality: qualities.length ? Math.min(...qualities) : null,
         max_quality: qualities.length ? Math.max(...qualities) : null,
         legacy_count: entries.length - qualities.length,
+        picked_up_count: entries.filter((e) => e.source === "picked_up").length,
       };
     })
     .sort(

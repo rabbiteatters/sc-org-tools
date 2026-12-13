@@ -24,6 +24,8 @@ type HaulSeed = {
   quantity: number;
   /** Purity-style 0-100 score; seeded as quality x10 (0-1000) unless `legacy`. */
   quality: number;
+  /** Looted rather than mined; `quality` is then x10 of 0 or 50 (quality 0 or 500). */
+  pickedUp?: boolean;
   legacy?: boolean;
   location: string;
   session: string;
@@ -44,6 +46,7 @@ const HAULS: HaulSeed[] = [
   { material: "Hadanite", type: "Gem · Mineral", quantity: 5, quality: 86, location: "Aberdeen", session: "Gem hunt", daysAgo: 2 },
   { material: "Aslarite", type: "Refined · Mineral", quantity: 14, quality: 59, location: "Wala", session: "Gem hunt", daysAgo: 1 },
   { material: "Iron", type: "Refined · Metal", quantity: 16, quality: 74, location: "Daymar", session: "Surface run", daysAgo: 1 },
+  { material: "Gold (Ore)", type: "Raw · Metal", quantity: 3, quality: 50, pickedUp: true, location: "Port Tressler", session: "Wreck salvage", notes: "Looted from a crate.", daysAgo: 1 },
 ];
 
 const CREW: { name: string; callsign: string; notes: string }[] = [
@@ -94,6 +97,7 @@ export function buildSeed(now: number): PreviewState {
     quantity: haul.quantity,
     ore_quality: haul.legacy ? null : haul.quality * 10,
     quality: haul.legacy ? haul.quality : null,
+    source: haul.pickedUp ? "picked_up" : "mined",
     location: haul.location,
     session_name: haul.session,
     notes: haul.notes ?? null,

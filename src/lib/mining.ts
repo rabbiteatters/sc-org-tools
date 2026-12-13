@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "./db";
+import {
+  isPickedUpQuality,
+  PICKED_UP_QUALITIES,
+} from "./mining-types";
 import type {
   MaterialSummary,
   MiningEntry,
@@ -15,7 +19,7 @@ export type {
 } from "./mining-types";
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
 
-const ENTRY_COLUMNS = `id, material_name, material_type, quantity, ore_quality, quality,
+const ENTRY_COLUMNS = `id, material_name, material_type, quantity, ore_quality, quality, source,
             location, session_name, notes, mined_at, created_at, updated_at`;
 
 function cleanOptional(value: string | undefined): string | null {
@@ -38,10 +42,21 @@ function validateInput(input: MiningInput): MiningInput {
   ) {
     throw new Error(`Quality must be between 0 and ${QUALITY_MAX}.`);
   }
+  const source = input.source ?? "mined";
+  if (source !== "mined" && source !== "picked_up") {
+    throw new Error("Source must be mined or picked up.");
+  }
+  const oreQuality = Math.round(input.oreQuality);
+  if (source === "picked_up" && !isPickedUpQuality(oreQuality)) {
+    throw new Error(
+      `Picked up items have a quality of ${PICKED_UP_QUALITIES.join(" or ")}.`,
+    );
+  }
   return {
     ...input,
     materialName,
-    oreQuality: Math.round(input.oreQuality),
+    source,
+    oreQuality,
     materialType: cleanOptional(input.materialType) ?? undefined,
     location: cleanOptional(input.location) ?? undefined,
     sessionName: cleanOptional(input.sessionName) ?? undefined,
@@ -75,9 +90,9 @@ export async function createMiningEntry(
   const minedAt = data.minedAt?.trim() || new Date().toISOString();
   const rows = await sql<MiningEntry>(
     `insert into mining_entries (
-       id, material_name, material_type, quantity, ore_quality,
+       id, material_name, material_type, quantity, ore_quality, source,
        location, session_name, notes, mined_at
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz)
      returning ${ENTRY_COLUMNS}`,
     [
       id,
@@ -85,6 +100,7 @@ export async function createMiningEntry(
       data.materialType ?? null,
       data.quantity,
       data.oreQuality,
+      data.source ?? "mined",
       data.location ?? null,
       data.sessionName ?? null,
       data.notes ?? null,
@@ -106,10 +122,11 @@ export async function updateMiningEntry(
        material_type = $3,
        quantity = $4,
        ore_quality = $5,
-       location = $6,
-       session_name = $7,
-       notes = $8,
-       mined_at = $9::timestamptz,
+       source = $6,
+       location = $7,
+       session_name = $8,
+       notes = $9,
+       mined_at = $10::timestamptz,
        updated_at = now()
      where id = $1
      returning ${ENTRY_COLUMNS}`,
@@ -119,6 +136,7 @@ export async function updateMiningEntry(
       data.materialType ?? null,
       data.quantity,
       data.oreQuality,
+      data.source ?? "mined",
       data.location ?? null,
       data.sessionName ?? null,
       data.notes ?? null,
@@ -144,7 +162,8 @@ export async function summarizeByMaterial(): Promise<MaterialSummary[]> {
             avg(ore_quality)::float as avg_quality,
             min(ore_quality)::float as min_quality,
             max(ore_quality)::float as max_quality,
-            (count(*) filter (where ore_quality is null))::int as legacy_count
+            (count(*) filter (where ore_quality is null))::int as legacy_count,
+            (count(*) filter (where source = 'picked_up'))::int as picked_up_count
      from mining_entries
      group by material_name
      order by total_quantity desc, material_name asc`,

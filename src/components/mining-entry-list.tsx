@@ -131,6 +131,14 @@ export function MiningEntryList({
                     name={entry.material_name}
                     materialType={entry.material_type}
                   />
+                  {entry.source === "picked_up" ? (
+                    <span
+                      className="source-tag"
+                      title="Picked up rather than mined; picked up items have a quality of 0 or 500"
+                    >
+                      Picked up
+                    </span>
+                  ) : null}
                 </h3>
                 {entry.ore_quality != null ? (
                   <BandBadge quality={entry.ore_quality} />

@@ -1,4 +1,10 @@
-import type { MiningEntry, MiningInput } from "@/lib/mining-types";
+import {
+  isPickedUpQuality,
+  PICKED_UP_QUALITIES,
+  type MiningEntry,
+  type MiningInput,
+  type MiningSource,
+} from "@/lib/mining-types";
 import { QUALITY_MAX } from "@/lib/ore-quality-types";
 import { mutatePreviewState, newId } from "./store";
 
@@ -11,7 +17,10 @@ function readForm(formData: FormData): MiningInput {
     materialName: String(formData.get("materialName") ?? ""),
     materialType: String(formData.get("materialType") ?? ""),
     quantity: Number(formData.get("quantity")),
-    oreQuality: Number(formData.get("quality")),
+    oreQuality: String(formData.get("quality") ?? "").trim() === ""
+      ? Number.NaN
+      : Number(formData.get("quality")),
+    source: String(formData.get("source") ?? "mined") as MiningSource,
     location: String(formData.get("location") ?? ""),
     sessionName: String(formData.get("sessionName") ?? ""),
     notes: String(formData.get("notes") ?? ""),
@@ -37,7 +46,17 @@ function validate(input: MiningInput): MiningInput {
   ) {
     throw new Error(`Quality must be between 0 and ${QUALITY_MAX}.`);
   }
-  return { ...input, materialName, oreQuality: Math.round(input.oreQuality) };
+  const source = input.source ?? "mined";
+  if (source !== "mined" && source !== "picked_up") {
+    throw new Error("Source must be mined or picked up.");
+  }
+  const oreQuality = Math.round(input.oreQuality);
+  if (source === "picked_up" && !isPickedUpQuality(oreQuality)) {
+    throw new Error(
+      `Picked up items have a quality of ${PICKED_UP_QUALITIES.join(" or ")}.`,
+    );
+  }
+  return { ...input, materialName, source, oreQuality };
 }
 
 function fields(input: MiningInput) {
@@ -46,6 +65,7 @@ function fields(input: MiningInput) {
     material_type: cleanOptional(input.materialType),
     quantity: input.quantity,
     ore_quality: input.oreQuality,
+    source: input.source ?? "mined",
     location: cleanOptional(input.location),
     session_name: cleanOptional(input.sessionName),
     notes: cleanOptional(input.notes),

@@ -14,10 +14,18 @@ import {
 import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
-import type { MiningEntry } from "@/lib/mining-types";
+import {
+  MINING_SOURCES,
+  isPickedUpQuality,
+  type MiningEntry,
+  type MiningSource,
+} from "@/lib/mining-types";
 import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
 import { OreQualityStatusBanner } from "@/components/quality-band";
-import { QualityInput } from "@/components/quality-input";
+import {
+  PickedUpQualityInput,
+  QualityInput,
+} from "@/components/quality-input";
 
 type MiningFormProps = {
   entry?: MiningEntry;
@@ -55,6 +63,7 @@ export function MiningForm({
   const [quality, setQuality] = useState(
     entry?.ore_quality != null ? String(entry.ore_quality) : "",
   );
+  const [source, setSource] = useState<MiningSource>(entry?.source ?? "mined");
   const ore = useMemo(
     () => findOre(oreQuality.ores, materialName),
     [oreQuality.ores, materialName],
@@ -68,8 +77,28 @@ export function MiningForm({
     }
   }
 
+  function handleSourceChange(next: MiningSource) {
+    if (next === source) return;
+    setSource(next);
+    const current = Number(quality);
+    const keep =
+      quality.trim() !== "" &&
+      (next === "picked_up"
+        ? isPickedUpQuality(current)
+        : !isPickedUpQuality(current));
+    if (!keep) setQuality("");
+  }
+
   function handleSubmit(formData: FormData) {
     setError(null);
+    formData.set("source", source);
+    if (
+      source === "picked_up" &&
+      (quality.trim() === "" || !isPickedUpQuality(Number(quality)))
+    ) {
+      setError("Choose the picked up quality: 0 or 500.");
+      return;
+    }
     formData.set("materialName", materialName);
     formData.set("materialType", materialType);
     formData.set("location", location);
@@ -117,15 +146,41 @@ export function MiningForm({
           />
         </label>
 
-        <QualityInput
-          value={quality}
-          onChange={setQuality}
-          ore={ore}
-          materialName={materialName}
-          legacyPurity={
-            entry && entry.ore_quality == null ? entry.quality : null
-          }
-        />
+        <div className="field field-span">
+          <span>Source</span>
+          <div className="source-toggle" role="radiogroup" aria-label="Source">
+            {MINING_SOURCES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={source === option.value}
+                className={
+                  source === option.value
+                    ? "form-filter-btn active"
+                    : "form-filter-btn"
+                }
+                onClick={() => handleSourceChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {source === "picked_up" ? (
+          <PickedUpQualityInput value={quality} onChange={setQuality} />
+        ) : (
+          <QualityInput
+            value={quality}
+            onChange={setQuality}
+            ore={ore}
+            materialName={materialName}
+            legacyPurity={
+              entry && entry.ore_quality == null ? entry.quality : null
+            }
+          />
+        )}
 
         <label className="field">
           <span>Quantity (SCU / units)</span>
@@ -184,7 +239,16 @@ export function MiningForm({
       {error ? <p className="form-error">{error}</p> : null}
 
       <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={pending}>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={pending || (source === "picked_up" && quality === "")}
+          title={
+            source === "picked_up" && quality === ""
+              ? "Choose the picked up quality first: 0 or 500"
+              : undefined
+          }
+        >
           {pending
             ? "Saving…"
             : entry

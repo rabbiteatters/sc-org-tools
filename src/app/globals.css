@@ -1778,3 +1778,44 @@ html[data-theme="light"] {
 .band-tone-8.band-chip.active {
   box-shadow: 0 0 10px color-mix(in srgb, var(--band-8) 45%, transparent);
 }
+
+/* Picked up (looted) items */
+.source-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.source-toggle .form-filter-btn {
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+}
+
+.picked-up-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 9rem));
+  gap: 0.6rem;
+}
+
+.picked-up-choice {
+  padding: 0.65rem 0.5rem;
+}
+
+.picked-up-choice .band-chip-value {
+  font-size: 1.35rem;
+}
+
+.source-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45rem;
+  padding: 0.12rem 0.5rem;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

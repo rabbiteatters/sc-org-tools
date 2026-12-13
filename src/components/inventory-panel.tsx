@@ -24,12 +24,12 @@ function InventoryRowView({
         <MaterialBadges name={row.material_name} />
       </span>
       <span className="summary-stat">
-        available {formatQty(row.available_quantity)} · mined{" "}
+        available {formatQty(row.available_quantity)} · logged{" "}
         {formatQty(row.mined_quantity)} · used in crafts{" "}
         {formatQty(row.used_quantity)}
       </span>
       {stock.length > 0 ? (
-        <span className="inventory-bands" aria-label="Mined by quality band">
+        <span className="inventory-bands" aria-label="Stock by quality band">
           {stock.map((band) => (
             <span
               key={band.band}
@@ -49,6 +49,16 @@ function InventoryRowView({
               <span className="inventory-band-qty">
                 ×{formatQty(band.quantity)}
               </span>
+              {band.pickedUpQuantity > 0 ? (
+                <span
+                  className="source-tag"
+                  title="Includes items picked up rather than mined"
+                >
+                  {band.pickedUpQuantity === band.quantity
+                    ? "Picked up"
+                    : `Picked up ${formatQty(band.pickedUpQuantity)}`}
+                </span>
+              ) : null}
             </span>
           ))}
         </span>
