@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   addMiningEntryAction,
   updateMiningEntryAction,
@@ -13,11 +13,15 @@ import {
 } from "@/components/material-selector";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
+import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
+import { OreQualityStatusBanner } from "@/components/quality-band";
+import { QualityInput } from "@/components/quality-input";
 
 type MiningFormProps = {
   entry?: MiningEntry;
   onDone?: () => void;
   minables: MinablesPayload;
+  oreQuality: OreQualityPayload;
 };
 
 function toLocalInputValue(iso: string | undefined): string {
@@ -33,12 +37,24 @@ function toLocalInputValue(iso: string | undefined): string {
   return local.toISOString().slice(0, 16);
 }
 
-export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
+export function MiningForm({
+  entry,
+  onDone,
+  minables,
+  oreQuality,
+}: MiningFormProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
   const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
+  const [quality, setQuality] = useState(
+    entry?.ore_quality != null ? String(entry.ore_quality) : "",
+  );
+  const ore = useMemo(
+    () => findOre(oreQuality.ores, materialName),
+    [oreQuality.ores, materialName],
+  );
 
   function handleMaterialChange(name: string, material?: MinableMaterial) {
     setMaterialName(name);
@@ -71,6 +87,7 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
   return (
     <form action={handleSubmit} className="entry-form">
       <MinablesStatusBanner payload={minables} />
+      <OreQualityStatusBanner payload={oreQuality} />
       <div className="form-grid">
         <label className="field">
           <span>Material</span>
@@ -94,6 +111,16 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
           />
         </label>
 
+        <QualityInput
+          value={quality}
+          onChange={setQuality}
+          ore={ore}
+          materialName={materialName}
+          legacyPurity={
+            entry && entry.ore_quality == null ? entry.quality : null
+          }
+        />
+
         <label className="field">
           <span>Quantity (SCU / units)</span>
           <input
@@ -105,21 +132,6 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
             required
             defaultValue={entry?.quantity ?? ""}
             placeholder="12.5"
-          />
-        </label>
-
-        <label className="field">
-          <span>Quality / purity %</span>
-          <input
-            name="quality"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            min="0"
-            max="100"
-            required
-            defaultValue={entry?.quality ?? ""}
-            placeholder="87.4"
           />
         </label>
 
@@ -143,7 +155,7 @@ export function MiningForm({ entry, onDone, minables }: MiningFormProps) {
           />
         </label>
 
-        <label className="field field-span">
+        <label className="field">
           <span>Mined at</span>
           <input
             name="minedAt"

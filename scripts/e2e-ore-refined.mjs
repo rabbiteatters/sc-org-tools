@@ -54,13 +54,13 @@ try {
     material: "Aluminum (Ore)",
     type: "Ore · Metal",
     quantity: 8,
-    quality: 72,
+    quality: 710,
   });
   await logHaul({
     material: "Aluminum",
     type: "Refined · Metal",
     quantity: 5,
-    quality: 100,
+    quality: 1000,
   });
 
   const stock = page.locator("#stock-heading").locator("..");

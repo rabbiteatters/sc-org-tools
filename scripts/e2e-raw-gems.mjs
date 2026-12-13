@@ -88,19 +88,19 @@ try {
     material: "Aluminum (Ore)",
     type: "Raw · Metal",
     quantity: 8,
-    quality: 72,
+    quality: 710,
   });
   await logHaul({
     material: "Aluminum",
     type: "Refined · Metal",
     quantity: 5,
-    quality: 100,
+    quality: 1000,
   });
   await logHaul({
     material: "Hadanite",
     type: "Gem · Mineral",
     quantity: 3,
-    quality: 88,
+    quality: 874,
   });
 
   const inventoryText = await page

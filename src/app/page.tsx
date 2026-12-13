@@ -5,23 +5,26 @@ import { MiningSummaries } from "@/components/mining-summaries";
 import { SiteNav } from "@/components/site-nav";
 import { listInventory } from "@/lib/inventory";
 import { getMinables } from "@/lib/minables";
+import { getOreQuality } from "@/lib/ore-quality";
+import { stockByMaterialBand, summarizeByBand } from "@/lib/mining-bands";
 import {
   listMiningEntries,
   summarizeByMaterial,
-  summarizeByQuality,
 } from "@/lib/mining";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [entries, byMaterial, byQuality, inventory, minables] =
+  const [entries, byMaterial, inventory, minables, oreQuality] =
     await Promise.all([
       listMiningEntries(),
       summarizeByMaterial(),
-      summarizeByQuality(),
       listInventory(),
       getMinables(),
+      getOreQuality(),
     ]);
+  const byBand = summarizeByBand(entries);
+  const stockByMaterial = stockByMaterialBand(entries);
 
   return (
     <div className="app-shell">
@@ -31,9 +34,9 @@ export default async function Home() {
         <p className="eyebrow">Organization suite</p>
         <h1 className="brand">SC Org Tools</h1>
         <p className="hero-copy">
-          Log mined raw, refined, and gem materials with purity, quantity, and
-          session context — then read haul summaries by category, rarity, and
-          quality band.
+          Log mined raw, refined, and gem materials with in-game quality,
+          quantity, and session context — then read haul summaries by
+          category, rarity, and quality band.
         </p>
         <div className="cta-row">
           <a className="btn-primary" href="#log-haul">
@@ -48,11 +51,13 @@ export default async function Home() {
       <section id="log-haul" className="panel" aria-labelledby="log-heading">
         <h2 id="log-heading">Mining log</h2>
         <p className="panel-lead">
-          Capture each rock or cargo pull. Quality is purity percentage (0–100).
-          Materials come from UEX extractables, split into Raw, Refined, and
-          Gems, with mining rarity tiers.
+          Capture each rock or cargo pull. Quality is the in-game value
+          (0–1000); the game sorts it into 8 bands, and each ore resolves every
+          band to its own value. Materials come from UEX extractables, split
+          into Raw, Refined, and Gems, with mining rarity tiers. Quality
+          tables: SCMDB and Dumper&apos;s Repo game-data extracts.
         </p>
-        <MiningForm minables={minables} />
+        <MiningForm minables={minables} oreQuality={oreQuality} />
       </section>
 
       <section className="panel" aria-labelledby="summary-heading">
@@ -63,7 +68,7 @@ export default async function Home() {
         {byMaterial.length === 0 ? (
           <p className="empty-state">Summaries appear after your first haul.</p>
         ) : (
-          <MiningSummaries byMaterial={byMaterial} byQuality={byQuality} />
+          <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
         )}
       </section>
 
@@ -72,7 +77,7 @@ export default async function Home() {
         <p className="panel-lead">
           Shared with Blueprints & Wikelo — crafts deduct from this stock.
         </p>
-        <InventoryPanel rows={inventory} />
+        <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
       </section>
 
       <section id="ledger" className="panel" aria-labelledby="ledger-heading">
@@ -80,7 +85,11 @@ export default async function Home() {
         <p className="panel-lead">
           Newest first. Edit or delete any entry to keep the org books clean.
         </p>
-        <MiningEntryList entries={entries} minables={minables} />
+        <MiningEntryList
+          entries={entries}
+          minables={minables}
+          oreQuality={oreQuality}
+        />
       </section>
 
       <footer className="site-footer">

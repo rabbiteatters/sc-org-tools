@@ -10,7 +10,7 @@ try {
   await form.getByPlaceholder("Quantanium").fill("Quantanium");
   await form.getByPlaceholder("Inert / ore / gem").fill("volatile");
   await form.locator('input[name="quantity"]').fill("12.5");
-  await form.locator('input[name="quality"]').fill("91.2");
+  await form.locator('input[name="quality"]').fill("710");
   await form.getByPlaceholder("Lyria / Aaron Halo").fill("Lyria");
   await form.getByPlaceholder("Friday night run").fill("e2e-mining");
   await form
@@ -23,7 +23,7 @@ try {
     .first()
     .waitFor({ timeout: 15000 });
   const body = await page.locator("body").innerText();
-  if (!body.includes("Quantanium") || !body.includes("91.2")) {
+  if (!body.includes("Quantanium") || !body.includes("710")) {
     throw new Error("Mining entry did not appear after save");
   }
   if (!body.includes("By material")) {

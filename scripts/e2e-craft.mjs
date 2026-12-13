@@ -9,7 +9,7 @@ async function logHaul(material, quantity) {
   const form = page.locator("#log-haul form");
   await form.getByPlaceholder("Quantanium").fill(material);
   await form.locator('input[name="quantity"]').fill(String(quantity));
-  await form.locator('input[name="quality"]').fill("80");
+  await form.locator('input[name="quality"]').fill("800");
   await form.getByRole("button", { name: "Log haul" }).click();
   await page
     .locator("#ledger")
