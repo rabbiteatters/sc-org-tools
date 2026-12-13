@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/use-router";
 import { useState, useTransition } from "react";
 import { deleteMiningEntryAction } from "@/app/actions";
 import { MaterialBadges } from "@/components/form-split";

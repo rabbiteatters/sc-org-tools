@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/use-router";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { completeCraftAction } from "@/app/craft-actions";
 import { RecipeSelector } from "@/components/recipe-selector";
