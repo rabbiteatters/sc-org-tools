@@ -44,9 +44,36 @@ try {
   if (!(rareTotal > 0) || !/rare\s*[\d.]+/i.test(rare) || !/legendary\s*12/i.test(rare)) {
     throw new Error(`Unexpected rare+ stat: ${rare}`);
   }
-  await page.getByTestId("rare-plus-stat").getByText("Show materials").click();
-  await page.getByTestId("rare-plus-stat").getByText("Quantainium (Raw)").waitFor();
   step("rare-plus-stat");
+
+  await page.getByRole("tab", { name: "View storage", exact: true }).click();
+  const storageRows = page.locator("#storage .storage-row");
+  const firstRow = await storageRows.first().innerText();
+  if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {
+    throw new Error(`Storage should list Quantainium first (rarity desc): ${firstRow}`);
+  }
+  await page.getByRole("button", { name: "Rare+", exact: true }).click();
+  if ((await storageRows.count()) !== 5) {
+    throw new Error(`Rare+ should show 5 demo materials, got ${await storageRows.count()}`);
+  }
+  await storageRows.first().click();
+  const detail = page.getByTestId("storage-detail");
+  await detail.waitFor();
+  const detailText = await detail.innerText();
+  if (!/Quantainium/.test(detailText) || !/Entries \(/i.test(detailText) || !/Used in crafts/.test(detailText)) {
+    throw new Error(`Detail incomplete: ${detailText}`);
+  }
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByTestId("storage-detail").waitFor();
+  await page.getByRole("link", { name: "Add entry for this material" }).click();
+  const prefilled = await page
+    .locator('#add-entry input[type="hidden"][name="materialName"]')
+    .inputValue();
+  if (!/Quantainium/.test(prefilled)) {
+    throw new Error(`Add entry not prefilled: ${prefilled}`);
+  }
+  step("storage-list-detail");
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
   step("mining-seeded");
 
   const openTab = (name) =>

@@ -49,6 +49,58 @@ try {
   if (await page.locator("#add-entry").isVisible()) {
     throw new Error("Only the Storage section should show for /#storage");
   }
+
+  const rows = page.locator("#storage .storage-row");
+  const rowTexts = await rows.allInnerTexts();
+  if (!rowTexts.some((text) => /Quantainium/.test(text) && /legendary/i.test(text))) {
+    throw new Error(`Storage list missing Quantainium row: ${rowTexts.join(" | ")}`);
+  }
+  const rank = { legendary: 5, epic: 4, rare: 3, uncommon: 2, common: 1, unknown: 0 };
+  const rarities = await page
+    .locator("#storage .storage-row .rarity-badge")
+    .allInnerTexts();
+  const ranks = rarities.map((text) => rank[text.trim().toLowerCase()]);
+  if (ranks.some((value, i) => i > 0 && value > ranks[i - 1])) {
+    throw new Error(`Default sort should be rarity desc: ${rarities.join(",")}`);
+  }
+
+  await page.getByRole("button", { name: "Rare+", exact: true }).click();
+  for (const text of await page.locator("#storage .rarity-badge").allInnerTexts()) {
+    if (!/rare|epic|legendary/i.test(text)) {
+      throw new Error(`Rare+ filter let ${text} through`);
+    }
+  }
+  await page.getByRole("button", { name: "All", exact: true }).first().click();
+  await page.getByLabel("Search materials").fill("quantainium");
+  if ((await rows.count()) < 1 || (await rows.count()) > 3) {
+    throw new Error("Search should narrow the list to Quantainium");
+  }
+  const nameHeader = page.getByRole("columnheader", { name: /Material/ });
+  await nameHeader.getByRole("button").click();
+  if ((await nameHeader.getAttribute("aria-sort")) !== "ascending") {
+    throw new Error("Clicking Material should sort by name ascending");
+  }
+
+  await rows.first().click();
+  await page.getByTestId("storage-detail").waitFor();
+  if (!/^#storage\/Quantainium/.test(new URL(page.url()).hash)) {
+    throw new Error(`Detail hash not set: ${page.url()}`);
+  }
+  const detail = await page.getByTestId("storage-detail").innerText();
+  if (!/In storage/.test(detail) || !/Used in crafts/.test(detail) || !/710/.test(detail)) {
+    throw new Error(`Detail incomplete: ${detail}`);
+  }
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByTestId("storage-detail").waitFor();
+
+  await page.getByRole("link", { name: "Add entry for this material" }).click();
+  await page.locator("#add-entry").waitFor({ state: "visible" });
+  const prefilled = await page
+    .locator('#add-entry input[type="hidden"][name="materialName"]')
+    .inputValue();
+  if (!/Quantainium/.test(prefilled)) {
+    throw new Error(`Add entry not prefilled: ${prefilled}`);
+  }
   console.log(JSON.stringify({ ok: true, step: "mining-create" }));
 } finally {
   await browser.close();

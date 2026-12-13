@@ -112,10 +112,12 @@ try {
   );
 
   await openTab("View storage");
-  const stock = await page
-    .locator('section[aria-labelledby="stock-heading"]')
-    .innerText();
-  assert(/picked up/i.test(stock), "inventory should mention picked up stock");
+  await page
+    .locator("#storage .storage-link", { hasText: "Iron (Ore)" })
+    .first()
+    .click();
+  const stock = await page.getByTestId("storage-detail").innerText();
+  assert(/picked up/i.test(stock), "storage detail should mention picked up stock");
   await openTab("View entry list");
   const summary = await page
     .locator('section[aria-labelledby="summary-heading"]')

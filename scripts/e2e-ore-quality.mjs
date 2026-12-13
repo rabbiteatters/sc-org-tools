@@ -114,7 +114,10 @@ try {
   const invText = await page
     .locator('section[aria-labelledby="stock-heading"]')
     .innerText();
-  assert(/B4/.test(invText) && /B8/.test(invText), "inventory bands missing");
+  assert(/B\d/.test(invText), "storage list should show quality band chips");
+  await page.locator("#storage .storage-link").first().click();
+  const detailText = await page.getByTestId("storage-detail").innerText();
+  assert(/B\d/.test(detailText), "storage detail should show quality bands");
 
   if (screenshot) {
     await openTab("Add entry");

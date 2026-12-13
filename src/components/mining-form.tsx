@@ -1,5 +1,6 @@
 "use client";
 
+import { useMiningRoute } from "@/lib/mining-route";
 import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import {
@@ -70,6 +71,19 @@ export function MiningForm({
     [oreQuality.ores, materialName],
   );
   const [location, setLocation] = useState(entry?.location ?? "");
+  const route = useMiningRoute();
+  const prefill = !entry && route.tab === "add" ? route.arg : null;
+  const [appliedPrefill, setAppliedPrefill] = useState<string | null>(null);
+  if (prefill !== appliedPrefill && (prefill || appliedPrefill)) {
+    setAppliedPrefill(prefill);
+    if (prefill) {
+      const match = minables.materials.find(
+        (material) => material.name.toLowerCase() === prefill.toLowerCase(),
+      );
+      setMaterialName(match?.name ?? prefill);
+      if (match) setMaterialType(match.materialType);
+    }
+  }
 
   function handleMaterialChange(name: string, material?: MinableMaterial) {
     setMaterialName(name);

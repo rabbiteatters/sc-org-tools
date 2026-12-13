@@ -119,11 +119,10 @@ try {
   if (!inventoryText.includes("Hadanite")) {
     throw new Error("Inventory missing Hadanite gem");
   }
-  if (!inventoryText.includes("Raw") || !inventoryText.includes("Refined")) {
-    throw new Error("Inventory missing Raw/Refined badges");
-  }
-  if (!inventoryText.includes("Gem")) {
-    throw new Error("Inventory missing Gem badge");
+  for (const form of ["raw", "gem"]) {
+    if ((await page.locator(`.storage-table .form-badge-${form}`).count()) === 0) {
+      throw new Error(`Storage list missing ${form} badge`);
+    }
   }
 
   console.log(

@@ -14,35 +14,19 @@ function formatQty(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
-function RarityBadge({ rarity }: { rarity: MaterialRarity }) {
-  return (
-    <span className={`rarity-badge rarity-badge-${rarity}`}>
-      {rarityLabel(rarity)}
-    </span>
-  );
-}
-
 /** Current stock (logged minus crafted) of Rare, Epic and Legendary materials. */
 function rarePlusStock(inventory: InventoryRow[]) {
   const byRarity = new Map<MaterialRarity, number>(
     RARE_PLUS.map((rarity) => [rarity, 0]),
   );
-  const materials: { name: string; rarity: MaterialRarity; quantity: number }[] =
-    [];
   for (const row of inventory) {
     if (row.available_quantity <= 0) continue;
     const rarity = classifyMaterialRarity(row.material_name);
     if (!byRarity.has(rarity)) continue;
     byRarity.set(rarity, (byRarity.get(rarity) ?? 0) + row.available_quantity);
-    materials.push({
-      name: row.material_name,
-      rarity,
-      quantity: row.available_quantity,
-    });
   }
-  materials.sort((a, b) => b.quantity - a.quantity);
   const total = [...byRarity.values()].reduce((sum, qty) => sum + qty, 0);
-  return { total, byRarity, materials };
+  return { total, byRarity };
 }
 
 export function MiningStats({
@@ -93,35 +77,19 @@ export function MiningStats({
         title="Current stock: logged quantity minus materials used in crafts"
       >
         <dt>Rare and above in storage</dt>
-        <dd>
+        <dd className="stat-rare-head">
           {formatQty(rare.total)}
           <span className="stat-breakdown">
             {RARE_PLUS.map((rarity) => (
-              <span key={rarity} className="stat-breakdown-item">
-                <RarityBadge rarity={rarity} />
-                {formatQty(rare.byRarity.get(rarity) ?? 0)}
+              <span
+                key={rarity}
+                className={`stat-breakdown-item rarity-badge-${rarity}`}
+              >
+                {rarityLabel(rarity)} {formatQty(rare.byRarity.get(rarity) ?? 0)}
               </span>
             ))}
           </span>
         </dd>
-        {rare.materials.length > 0 ? (
-          <dd className="stat-details-row">
-            <details className="stat-details">
-              <summary>Show materials</summary>
-              <ul>
-                {rare.materials.map((material) => (
-                  <li key={material.name}>
-                    <span>{material.name}</span>
-                    <RarityBadge rarity={material.rarity} />
-                    <span className="stat-details-qty">
-                      {formatQty(material.quantity)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </dd>
-        ) : null}
       </div>
     </dl>
   );

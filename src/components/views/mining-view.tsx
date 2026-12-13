@@ -1,4 +1,3 @@
-import { InventoryPanel } from "@/components/inventory-panel";
 import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
 import { MiningStats } from "@/components/mining-stats";
@@ -7,10 +6,11 @@ import { MiningTabs } from "@/components/mining-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { StoragePanel } from "@/components/storage-panel";
 import type { InventoryRow } from "@/lib/inventory";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
-import { stockByMaterialBand, summarizeByBand } from "@/lib/mining-bands";
+import { summarizeByBand } from "@/lib/mining-bands";
 import type { MaterialSummary, MiningEntry } from "@/lib/mining-types";
 import type { OreQualityPayload } from "@/lib/ore-quality-types";
 
@@ -32,7 +32,6 @@ export function MiningView({
   locations,
 }: MiningViewProps) {
   const byBand = summarizeByBand(entries);
-  const stockByMaterial = stockByMaterialBand(entries);
   return (
     <div className="app-shell">
       <SiteNav active="mining" />
@@ -97,13 +96,9 @@ export function MiningView({
           <Panel
             headingId="stock-heading"
             title="Storage"
-            narrow
-            description="Material on hand across the org, by quality band. Crafting uses this stock."
+            description="Materials on hand across the org. Click a material for its quality bands and entries. Crafting uses this stock."
           >
-            <InventoryPanel
-              rows={inventory}
-              stockByMaterial={stockByMaterial}
-            />
+            <StoragePanel inventory={inventory} entries={entries} />
           </Panel>
         }
       />
