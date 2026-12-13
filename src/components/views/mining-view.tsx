@@ -30,80 +30,102 @@ export function MiningView({
   const byBand = summarizeByBand(entries);
   const stockByMaterial = stockByMaterialBand(entries);
   return (
-    <div className="app-shell">
+    <div className="app-shell app-shell-wide">
       <SiteNav active="mining" />
 
-      <header className="hero">
-        <p className="eyebrow">Organization suite</p>
-        <h1 className="brand">SC Org Tools</h1>
-        <p className="hero-copy">
-          Log mined raw, refined, and gem materials with in-game quality,
-          quantity, and session context — then read haul summaries by
-          category, rarity, and quality band.
-        </p>
+      <header className="hero hero-mining">
+        <div className="hero-mining-text">
+          <p className="eyebrow">Organization suite</p>
+          <h1 className="brand">SC Org Tools</h1>
+          <p className="hero-copy">
+            Add each mining run with its in-game quality, quantity and location.
+            Check totals by material and quality band, and see what the org has
+            in stock.
+          </p>
+        </div>
         <div className="cta-row">
-          <a className="btn-primary" href="#log-haul">
-            Log a haul
+          <a className="btn-primary" href="#add-run">
+            Add mining run
           </a>
-          <a className="btn-ghost" href="#ledger">
-            View ledger
+          <a className="btn-ghost" href="#inventory">
+            View inventory
+          </a>
+          <a className="btn-ghost" href="#runs">
+            View mining runs
           </a>
         </div>
       </header>
 
-      <section id="log-haul" className="panel" aria-labelledby="log-heading">
-        <h2 id="log-heading">Mining log</h2>
-        <p className="panel-lead">
-          Capture each rock or cargo pull. Quality is the in-game value
-          (0–1000); the game sorts it into 8 bands, and each ore resolves every
-          band to its own value. Materials come from UEX extractables, split
-          into Raw, Refined, and Gems, with mining rarity tiers. Quality
-          tables: SCMDB and Dumper&apos;s Repo game-data extracts. Location is
-          a searchable list of Stanton, Pyro, and Nyx places (custom text still
-          allowed).
-        </p>
-        <MiningForm
-          minables={minables}
-          oreQuality={oreQuality}
-          locations={locations}
-        />
-      </section>
+      <div className="mining-layout">
+        <section
+          id="add-run"
+          className="panel mining-add"
+          aria-labelledby="add-run-heading"
+        >
+          <h2 id="add-run-heading">Add mining run</h2>
+          <p className="panel-lead">
+            Pick the material and enter the in-game quality (0–1000). The game
+            sorts quality into 8 bands, and each ore has its own value for every
+            band.
+          </p>
+          <MiningForm
+            minables={minables}
+            oreQuality={oreQuality}
+            locations={locations}
+          />
+        </section>
 
-      <section className="panel" aria-labelledby="summary-heading">
-        <h2 id="summary-heading">Yield summary</h2>
-        <p className="panel-lead">
-          Totals refresh as you add, edit, or delete entries.
-        </p>
-        {byMaterial.length === 0 ? (
-          <p className="empty-state">Summaries appear after your first haul.</p>
-        ) : (
-          <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
-        )}
-      </section>
+        <section
+          id="inventory"
+          className="panel mining-inventory"
+          aria-labelledby="stock-heading"
+        >
+          <h2 id="stock-heading">Inventory</h2>
+          <p className="panel-lead">
+            Material on hand across the org, by quality band. Crafts in
+            Blueprints &amp; Wikelo use this stock.
+          </p>
+          <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
+        </section>
 
-      <section className="panel" aria-labelledby="stock-heading">
-        <h2 id="stock-heading">Org inventory</h2>
-        <p className="panel-lead">
-          Shared with Blueprints & Wikelo — crafts deduct from this stock.
-        </p>
-        <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
-      </section>
+        <div className="mining-main">
+          <section
+            id="summary"
+            className="panel"
+            aria-labelledby="summary-heading"
+          >
+            <h2 id="summary-heading">Summary</h2>
+            <p className="panel-lead">
+              Totals update as you add, edit or delete mining runs.
+            </p>
+            {byMaterial.length === 0 ? (
+              <p className="empty-state">
+                No summary yet. Add a mining run to see totals by material and
+                quality band.
+              </p>
+            ) : (
+              <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
+            )}
+          </section>
 
-      <section id="ledger" className="panel" aria-labelledby="ledger-heading">
-        <h2 id="ledger-heading">Haul ledger</h2>
-        <p className="panel-lead">
-          Newest first. Edit or delete any entry to keep the org books clean.
-        </p>
-        <MiningEntryList
-          entries={entries}
-          minables={minables}
-          oreQuality={oreQuality}
-          locations={locations}
-        />
-      </section>
+          <section id="runs" className="panel" aria-labelledby="runs-heading">
+            <h2 id="runs-heading">Mining runs</h2>
+            <p className="panel-lead">
+              Newest first. Edit or delete a run to correct the record.
+            </p>
+            <MiningEntryList
+              entries={entries}
+              minables={minables}
+              oreQuality={oreQuality}
+              locations={locations}
+            />
+          </section>
+        </div>
+      </div>
 
       <footer className="site-footer">
-        First tool in the SC Org Tools suite — mining yield tracking.
+        Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts. Part of
+        the SC Org Tools suite.
       </footer>
     </div>
   );

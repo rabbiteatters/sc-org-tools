@@ -38,16 +38,16 @@ try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "SC Org Tools" }).waitFor();
-  await page.locator("#ledger").getByText("Quantainium (Raw)").first().waitFor();
+  await page.locator("#runs").getByText("Quantainium (Raw)").first().waitFor();
   step("mining-seeded");
 
-  const form = page.locator("#log-haul form");
+  const form = page.locator("#add-run form");
   await form.getByPlaceholder("Quantanium").fill("Preview Test Ore");
   await form.locator('input[name="quantity"]').fill("33");
   await form.locator('input[name="quality"]').fill("770");
-  await form.getByRole("button", { name: "Log haul" }).click();
+  await form.getByRole("button", { name: "Add mining run" }).click();
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: "Preview Test Ore" })
     .first()
     .waitFor({ timeout: 10_000 });
@@ -55,7 +55,7 @@ try {
 
   await page.reload({ waitUntil: "networkidle" });
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: "Preview Test Ore" })
     .first()
     .waitFor({ timeout: 10_000 });
@@ -138,7 +138,7 @@ try {
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: "Preview Test Ore" })
     .waitFor({ state: "detached", timeout: 10_000 });
   step("reset-demo");

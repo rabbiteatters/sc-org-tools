@@ -14,6 +14,7 @@ import {
   bandLabel,
   formatBandRange,
   type OreQualityPayload,
+  bandTone,
 } from "@/lib/ore-quality-types";
 import { MiningForm } from "./mining-form";
 
@@ -83,7 +84,7 @@ export function MiningEntryList({
   }, [groupByBand, visible]);
 
   function handleDelete(id: string) {
-    if (!window.confirm("Delete this mining entry?")) return;
+    if (!window.confirm("Delete this mining run?")) return;
     setError(null);
     setPendingId(id);
     startTransition(async () => {
@@ -101,14 +102,17 @@ export function MiningEntryList({
   if (entries.length === 0) {
     return (
       <p className="empty-state">
-        No hauls logged yet. Record your first material above.
+        No mining runs yet. Use Add mining run to record your first one.
       </p>
     );
   }
 
   function renderEntry(entry: MiningEntry) {
     return (
-      <article key={entry.id} className="entry-row">
+      <article
+        key={entry.id}
+        className={`entry-row ${bandTone(entryBand(entry))}`}
+      >
         {editingId === entry.id ? (
           <MiningForm
             entry={entry}
@@ -132,8 +136,8 @@ export function MiningEntryList({
                   <BandBadge quality={entry.ore_quality} />
                 ) : (
                   <span
-                    className="band-badge band-badge-legacy"
-                    title="Logged as purity % before ore quality bands. Edit the entry to set the in-game quality."
+                    className={`band-badge band-badge-legacy ${bandTone(0)}`}
+                    title="Logged as purity % before ore quality bands. Edit this run to set the in-game quality."
                   >
                     Legacy
                     <span className="band-badge-value">
@@ -191,7 +195,7 @@ export function MiningEntryList({
             }
             onClick={() => setBandFilter("all")}
           >
-            All bands ({entries.length})
+            All runs ({entries.length})
           </button>
           {[...QUALITY_BANDS].reverse().map((band) => (
             <button
@@ -199,7 +203,7 @@ export function MiningEntryList({
               type="button"
               role="tab"
               aria-selected={bandFilter === band.band}
-              className={`form-filter-btn band-filter-btn band-filter-btn-${band.band}${
+              className={`form-filter-btn band-filter-btn ${bandTone(band.band)}${
                 bandFilter === band.band ? " active" : ""
               }`}
               title={`Quality ${formatBandRange(band)}`}
@@ -213,11 +217,9 @@ export function MiningEntryList({
               type="button"
               role="tab"
               aria-selected={bandFilter === LEGACY_BAND}
-              className={
-                bandFilter === LEGACY_BAND
-                  ? "form-filter-btn active"
-                  : "form-filter-btn"
-              }
+              className={`form-filter-btn band-filter-btn ${bandTone(0)}${
+                bandFilter === LEGACY_BAND ? " active" : ""
+              }`}
               onClick={() => setBandFilter(LEGACY_BAND)}
             >
               Legacy % ({bandCounts.get(LEGACY_BAND)})
@@ -237,15 +239,18 @@ export function MiningEntryList({
       {error ? <p className="form-error">{error}</p> : null}
 
       {visible.length === 0 ? (
-        <p className="empty-state">No entries in this band.</p>
+        <p className="empty-state">No mining runs in this band.</p>
       ) : groups ? (
         groups.map((group) => (
-          <section key={group.band} className="band-group">
+          <section
+            key={group.band}
+            className={`band-group ${bandTone(group.band)}`}
+          >
             <h3 className="band-group-title">
               <BandChip band={group.band} />
               <span className="band-group-range">
                 {group.band === LEGACY_BAND
-                  ? "purity % entries"
+                  ? "older runs logged as purity %"
                   : `quality ${formatBandRange(QUALITY_BANDS[group.band - 1])}`}
               </span>
               <span className="form-section-count">{group.rows.length}</span>

@@ -4,6 +4,8 @@ import {
   QUALITY_BANDS,
   QUALITY_MAX,
   bandLabel,
+  bandTone,
+  bandTrackGradient,
   clampQuality,
   formatBandRange,
   matchOreQuality,
@@ -51,7 +53,8 @@ export function QualityInput({
         />
         <input
           type="range"
-          className="quality-slider"
+          className={`quality-slider ${bandTone(match?.band.band)}`}
+          style={{ "--band-track": bandTrackGradient() } as React.CSSProperties}
           min="0"
           max={QUALITY_MAX}
           step="1"
@@ -61,7 +64,7 @@ export function QualityInput({
         />
         {match ? (
           <span
-            className={`band-badge band-badge-${match.band.band} band-badge-lg`}
+            className={`band-badge ${bandTone(match.band.band)} band-badge-lg`}
             data-testid="live-band"
           >
             <span className="band-badge-band">{bandLabel(match.band.band)}</span>
@@ -85,7 +88,7 @@ export function QualityInput({
             <button
               key={band.band}
               type="button"
-              className={`band-chip band-chip-${band.band}${active ? " active" : ""}`}
+              className={`band-chip ${bandTone(band.band)}${active ? " active" : ""}`}
               onClick={() => onChange(String(target))}
               title={
                 oreValue != null

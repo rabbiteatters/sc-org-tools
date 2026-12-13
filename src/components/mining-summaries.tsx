@@ -4,7 +4,11 @@ import { FormSplitList, MaterialBadges } from "@/components/form-split";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { LEGACY_BAND } from "@/lib/mining-bands";
 import type { MaterialSummary, QualityBandSummary } from "@/lib/mining-types";
-import { QUALITY_BANDS, formatBandRange } from "@/lib/ore-quality-types";
+import {
+  QUALITY_BANDS,
+  bandTone,
+  formatBandRange,
+} from "@/lib/ore-quality-types";
 
 function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
@@ -29,15 +33,15 @@ function MaterialRow({ row }: { row: MaterialSummary }) {
               : ""}
           </>
         ) : (
-          "no 0–1000 quality yet"
+          "no 0–1000 quality recorded"
         )}
         {row.legacy_count > 0 ? (
           <>
             {" "}
-            · {row.legacy_count} legacy {row.legacy_count === 1 ? "entry" : "entries"}
+            · {row.legacy_count} legacy % {row.legacy_count === 1 ? "run" : "runs"}
           </>
         ) : null}{" "}
-        · {row.entry_count} {row.entry_count === 1 ? "haul" : "hauls"}
+        · {row.entry_count} {row.entry_count === 1 ? "run" : "runs"}
       </span>
     </>
   );
@@ -69,7 +73,7 @@ export function MiningSummaries({
         <h2 id="by-quality">By quality band</h2>
         <ul className="summary-table">
           {byBand.map((row) => (
-            <li key={row.band}>
+            <li key={row.band} className={bandTone(row.band)}>
               <span className="summary-name">
                 <BandChip band={row.band} />{" "}
                 <span className="summary-band-range">
@@ -80,7 +84,7 @@ export function MiningSummaries({
               </span>
               <span className="summary-stat">
                 {formatQty(row.total_quantity)} total · {row.entry_count}{" "}
-                {row.entry_count === 1 ? "haul" : "hauls"}
+                {row.entry_count === 1 ? "run" : "runs"}
               </span>
             </li>
           ))}

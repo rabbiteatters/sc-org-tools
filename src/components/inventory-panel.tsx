@@ -4,6 +4,7 @@ import { FormSplitList, MaterialBadges } from "@/components/form-split";
 import { BandChip } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
 import type { MaterialQualityStock } from "@/lib/mining-bands";
+import { bandTone } from "@/lib/ore-quality-types";
 
 function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
@@ -32,11 +33,11 @@ function InventoryRowView({
           {stock.map((band) => (
             <span
               key={band.band}
-              className="inventory-band"
+              className={`inventory-band ${bandTone(band.band)}`}
               title={
                 band.qualities.length > 0
                   ? `Quality ${band.qualities.join(", ")}`
-                  : "Logged as purity %"
+                  : "Recorded as purity %"
               }
             >
               <BandChip band={band.band} />
@@ -67,7 +68,7 @@ export function InventoryPanel({
     <FormSplitList
       items={rows}
       getName={(row) => row.material_name}
-      emptyMessage="Inventory is empty. Log mined materials to stock the org hold."
+      emptyMessage="Inventory is empty. Add a mining run to stock it."
       renderItem={(row) => (
         <InventoryRowView
           row={row}

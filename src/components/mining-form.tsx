@@ -152,7 +152,7 @@ export function MiningForm({
         </label>
 
         <label className="field">
-          <span>Session</span>
+          <span>Session name</span>
           <input
             name="sessionName"
             defaultValue={entry?.session_name ?? ""}
@@ -162,7 +162,7 @@ export function MiningForm({
         </label>
 
         <label className="field">
-          <span>Mined at</span>
+          <span>Date and time</span>
           <input
             name="minedAt"
             type="datetime-local"
@@ -176,7 +176,7 @@ export function MiningForm({
             name="notes"
             rows={3}
             defaultValue={entry?.notes ?? ""}
-            placeholder="Rocks, ship loadout, market notes…"
+            placeholder="Ship, rock details, anything worth remembering…"
           />
         </label>
       </div>
@@ -188,8 +188,8 @@ export function MiningForm({
           {pending
             ? "Saving…"
             : entry
-              ? "Update entry"
-              : "Log haul"}
+              ? "Save changes"
+              : "Add mining run"}
         </button>
         {entry && onDone ? (
           <button

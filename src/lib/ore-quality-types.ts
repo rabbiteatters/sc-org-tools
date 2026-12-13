@@ -131,6 +131,23 @@ export function formatBandRange(band: QualityBand): string {
   return `${band.min}–${band.max}`;
 }
 
+/** CSS class that sets the shared band colour (--b); band 0/unknown is neutral. */
+export function bandTone(band: number | null | undefined): string {
+  return band != null && band >= 1 && band <= QUALITY_BAND_COUNT
+    ? `band-tone-${band}`
+    : "band-tone-legacy";
+}
+
+/** Slider track: the 8 band colours at their real cut-offs. */
+export function bandTrackGradient(): string {
+  const stops = QUALITY_BANDS.map((band) => {
+    const from = (band.min / QUALITY_MAX) * 100;
+    const to = ((band.max + 1) / QUALITY_MAX) * 100;
+    return `var(--band-${band.band}) ${from.toFixed(2)}% ${Math.min(to, 100).toFixed(2)}%`;
+  });
+  return `linear-gradient(90deg, ${stops.join(", ")})`;
+}
+
 export function bandLabel(band: number): string {
   return `B${band}`;
 }

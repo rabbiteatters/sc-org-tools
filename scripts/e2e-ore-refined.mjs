@@ -8,8 +8,8 @@ const page = await browser.newPage({
 });
 
 async function logHaul({ material, type, quantity, quality }) {
-  const form = page.locator("#log-haul form");
-  const input = form.locator(".material-selector-control input");
+  const form = page.locator("#add-run form");
+  const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(material);
   await page
@@ -23,9 +23,9 @@ async function logHaul({ material, type, quantity, quality }) {
   if (!typeVal) {
     await form.locator('input[name="materialType"]').fill(type);
   }
-  await form.getByRole("button", { name: "Log haul" }).click();
+  await form.getByRole("button", { name: "Add mining run" }).click();
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: new RegExp(material.replace(/[()]/g, "\\$&")) })
     .first()
     .waitFor({ timeout: 20_000 });
@@ -35,8 +35,8 @@ try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
 
   // Selector filters
-  await page.locator("#log-haul .form-filter-btn", { hasText: /^Ore \(/ }).click();
-  await page.locator("#log-haul .material-selector-control input").click();
+  await page.locator("#add-run .form-filter-btn", { hasText: /^Ore \(/ }).click();
+  await page.locator("#add-run .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const oreOnly = await page.locator(".material-selector-option .form-badge-ore").count();
   const refinedInOre = await page
@@ -47,7 +47,7 @@ try {
   }
 
   await page
-    .locator("#log-haul .form-filter-btn", { hasText: /^All \(/ })
+    .locator("#add-run .form-filter-btn", { hasText: /^All \(/ })
     .click();
 
   await logHaul({

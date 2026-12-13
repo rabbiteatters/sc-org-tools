@@ -3,6 +3,7 @@
 import {
   bandLabel,
   bandForQuality,
+  bandTone,
   formatBandRange,
   type OreQualityPayload,
 } from "@/lib/ore-quality-types";
@@ -18,7 +19,7 @@ export function BandBadge({
   const band = bandForQuality(quality);
   return (
     <span
-      className={`band-badge band-badge-${band.band} ${className}`.trim()}
+      className={`band-badge ${bandTone(band.band)} ${className}`.trim()}
       title={`Band ${band.band} (${formatBandRange(band)})`}
     >
       <span className="band-badge-band">{bandLabel(band.band)}</span>
@@ -30,10 +31,12 @@ export function BandBadge({
 /** Plain band chip (no quality value), also used for the legacy bucket (band 0). */
 export function BandChip({ band }: { band: number }) {
   if (band === 0) {
-    return <span className="band-badge band-badge-legacy">Legacy %</span>;
+    return <span className={`band-badge band-badge-legacy ${bandTone(0)}`}>
+        Legacy %
+      </span>;
   }
   return (
-    <span className={`band-badge band-badge-${band}`}>
+    <span className={`band-badge ${bandTone(band)}`}>
       <span className="band-badge-band">{bandLabel(band)}</span>
     </span>
   );

@@ -6,13 +6,13 @@ const page = await browser.newPage();
 
 async function logHaul(material, quantity) {
   await page.goto(base, { waitUntil: "networkidle" });
-  const form = page.locator("#log-haul form");
+  const form = page.locator("#add-run form");
   await form.getByPlaceholder("Quantanium").fill(material);
   await form.locator('input[name="quantity"]').fill(String(quantity));
   await form.locator('input[name="quality"]').fill("800");
-  await form.getByRole("button", { name: "Log haul" }).click();
+  await form.getByRole("button", { name: "Add mining run" }).click();
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: material })
     .first()
     .waitFor({ timeout: 15000 });

@@ -6,24 +6,29 @@ const page = await browser.newPage();
 
 try {
   await page.goto(base, { waitUntil: "networkidle" });
-  const form = page.locator("#log-haul form");
-  await form.getByPlaceholder("Quantanium").fill("Quantanium");
-  await form.getByPlaceholder("Inert / ore / gem").fill("volatile");
+  const form = page.locator("#add-run form");
+  const material = form.getByPlaceholder("Quantanium");
+  await material.click();
+  await material.fill("Quantainium");
+  await page.locator(".material-selector-option", { hasText: "Quantainium" }).first().click();
   await form.locator('input[name="quantity"]').fill("12.5");
   await form.locator('input[name="quality"]').fill("710");
-  await form.getByPlaceholder("Lyria / Aaron Halo").fill("Lyria");
+  const location = form.getByPlaceholder("Lyria");
+  await location.click();
+  await location.fill("Lyria");
+  await page.locator(".material-selector-option", { hasText: "Lyria" }).first().click();
   await form.getByPlaceholder("Friday night run").fill("e2e-mining");
   await form
-    .getByPlaceholder("Rocks, ship loadout, market notes…")
+    .getByPlaceholder("Ship, rock details")
     .fill("Automated mining check");
-  await form.getByRole("button", { name: "Log haul" }).click();
+  await form.getByRole("button", { name: "Add mining run" }).click();
   await page
-    .locator("#ledger")
-    .getByRole("heading", { name: "Quantanium" })
+    .locator("#runs")
+    .getByRole("heading", { name: "Quantainium" })
     .first()
     .waitFor({ timeout: 15000 });
   const body = await page.locator("body").innerText();
-  if (!body.includes("Quantanium") || !body.includes("710")) {
+  if (!body.includes("Quantainium") || !body.includes("710")) {
     throw new Error("Mining entry did not appear after save");
   }
   if (!body.includes("By material")) {
