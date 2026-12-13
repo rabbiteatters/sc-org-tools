@@ -8,8 +8,8 @@ const page = await browser.newPage({
 });
 
 async function logHaul({ material, type, quantity, quality }) {
-  const form = page.locator("#log-haul form");
-  const input = form.locator(".material-selector-control input");
+  const form = page.locator("#add-run form");
+  const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(material);
   await page
@@ -22,9 +22,9 @@ async function logHaul({ material, type, quantity, quality }) {
   if (!typeVal) {
     await form.locator('input[name="materialType"]').fill(type);
   }
-  await form.getByRole("button", { name: "Log haul" }).click();
+  await form.getByRole("button", { name: "Add mining run" }).click();
   await page
-    .locator("#ledger")
+    .locator("#runs")
     .getByRole("heading", { name: new RegExp(material.replace(/[()]/g, "\\$&")) })
     .first()
     .waitFor({ timeout: 20_000 });
@@ -34,8 +34,8 @@ try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
 
   // Raw filter
-  await page.locator("#log-haul .form-filter-btn", { hasText: /^Raw \(/ }).click();
-  await page.locator("#log-haul .material-selector-control input").click();
+  await page.locator("#add-run .form-filter-btn", { hasText: /^Raw \(/ }).click();
+  await page.locator("#add-run .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const rawOnly = await page
     .locator(".material-selector-option .form-badge-raw")
@@ -53,8 +53,8 @@ try {
   }
 
   // Gems filter
-  await page.locator("#log-haul .form-filter-btn", { hasText: /^Gems \(/ }).click();
-  await page.locator("#log-haul .material-selector-control input").click();
+  await page.locator("#add-run .form-filter-btn", { hasText: /^Gems \(/ }).click();
+  await page.locator("#add-run .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const gemOnly = await page
     .locator(".material-selector-option .form-badge-gem")
@@ -67,11 +67,11 @@ try {
   }
 
   // Legendary rarity (with All category)
-  await page.locator("#log-haul .form-filter-btn", { hasText: /^All \(/ }).first().click();
+  await page.locator("#add-run .form-filter-btn", { hasText: /^All \(/ }).first().click();
   await page
-    .locator("#log-haul .form-filter-btn", { hasText: /^Legendary \(/ })
+    .locator("#add-run .form-filter-btn", { hasText: /^Legendary \(/ })
     .click();
-  await page.locator("#log-haul .material-selector-control input").click();
+  await page.locator("#add-run .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
   const legendaryBadges = await page
     .locator(".material-selector-option .rarity-badge-legendary")
@@ -81,26 +81,26 @@ try {
   }
 
   await page
-    .locator("#log-haul .form-filter-btn", { hasText: /^All rarities/ })
+    .locator("#add-run .form-filter-btn", { hasText: /^All rarities/ })
     .click();
 
   await logHaul({
     material: "Aluminum (Ore)",
     type: "Raw · Metal",
     quantity: 8,
-    quality: 72,
+    quality: 710,
   });
   await logHaul({
     material: "Aluminum",
     type: "Refined · Metal",
     quantity: 5,
-    quality: 100,
+    quality: 1000,
   });
   await logHaul({
     material: "Hadanite",
     type: "Gem · Mineral",
     quantity: 3,
-    quality: 88,
+    quality: 874,
   });
 
   const inventoryText = await page

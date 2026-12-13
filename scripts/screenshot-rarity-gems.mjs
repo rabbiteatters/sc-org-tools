@@ -13,7 +13,7 @@ const page = await browser.newPage({
 });
 await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
 await page.waitForSelector(".form-filter-btn", { timeout: 30_000 });
-await page.click("#log-haul .material-selector-control input");
+await page.click("#add-run .material-selector-control input >> nth=0");
 await page.waitForSelector(".material-selector-menu", { timeout: 10_000 });
 const shot = path.join(outDir, "rarity-gems.png");
 await page.screenshot({ path: shot, fullPage: false });

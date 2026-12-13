@@ -3,17 +3,19 @@ import { listLocalBlueprints, listCraftCompletions } from "@/lib/blueprints";
 import { getCraftCatalog } from "@/lib/craft-catalog";
 import { listInventory } from "@/lib/inventory";
 import { getMinables } from "@/lib/minables";
+import { listMiningEntries } from "@/lib/mining";
 
 export const dynamic = "force-dynamic";
 
 export default async function CraftPage() {
-  const [catalog, inventory, crafts, localBlueprints, minables] =
+  const [catalog, inventory, crafts, localBlueprints, minables, entries] =
     await Promise.all([
       getCraftCatalog(),
       listInventory(),
       listCraftCompletions(),
       listLocalBlueprints(),
       getMinables(),
+      listMiningEntries(),
     ]);
 
   return (
@@ -23,6 +25,7 @@ export default async function CraftPage() {
       crafts={crafts}
       localBlueprints={localBlueprints}
       minables={minables}
+      entries={entries}
     />
   );
 }

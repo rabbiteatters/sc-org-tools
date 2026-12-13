@@ -4,16 +4,19 @@ import type {
   MaterialSummary,
   MiningEntry,
   MiningInput,
-  QualitySummary,
 } from "./mining-types";
+import { QUALITY_MAX } from "./ore-quality-types";
 
 export type {
   MaterialSummary,
   MiningEntry,
   MiningInput,
-  QualitySummary,
+  QualityBandSummary,
 } from "./mining-types";
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
+
+const ENTRY_COLUMNS = `id, material_name, material_type, quantity, ore_quality, quality,
+            location, session_name, notes, mined_at, created_at, updated_at`;
 
 function cleanOptional(value: string | undefined): string | null {
   const trimmed = value?.trim() ?? "";
@@ -29,15 +32,16 @@ function validateInput(input: MiningInput): MiningInput {
     throw new Error("Quantity must be greater than zero.");
   }
   if (
-    !Number.isFinite(input.quality) ||
-    input.quality < 0 ||
-    input.quality > 100
+    !Number.isFinite(input.oreQuality) ||
+    input.oreQuality < 0 ||
+    input.oreQuality > QUALITY_MAX
   ) {
-    throw new Error("Quality must be between 0 and 100.");
+    throw new Error(`Quality must be between 0 and ${QUALITY_MAX}.`);
   }
   return {
     ...input,
     materialName,
+    oreQuality: Math.round(input.oreQuality),
     materialType: cleanOptional(input.materialType) ?? undefined,
     location: cleanOptional(input.location) ?? undefined,
     sessionName: cleanOptional(input.sessionName) ?? undefined,
@@ -47,8 +51,7 @@ function validateInput(input: MiningInput): MiningInput {
 
 export async function listMiningEntries(): Promise<MiningEntry[]> {
   return sql<MiningEntry>(
-    `select id, material_name, material_type, quantity, quality,
-            location, session_name, notes, mined_at, created_at, updated_at
+    `select ${ENTRY_COLUMNS}
      from mining_entries
      order by mined_at desc, created_at desc`,
   );
@@ -56,8 +59,7 @@ export async function listMiningEntries(): Promise<MiningEntry[]> {
 
 export async function getMiningEntry(id: string): Promise<MiningEntry | null> {
   const rows = await sql<MiningEntry>(
-    `select id, material_name, material_type, quantity, quality,
-            location, session_name, notes, mined_at, created_at, updated_at
+    `select ${ENTRY_COLUMNS}
      from mining_entries
      where id = $1`,
     [id],
@@ -73,17 +75,16 @@ export async function createMiningEntry(
   const minedAt = data.minedAt?.trim() || new Date().toISOString();
   const rows = await sql<MiningEntry>(
     `insert into mining_entries (
-       id, material_name, material_type, quantity, quality,
+       id, material_name, material_type, quantity, ore_quality,
        location, session_name, notes, mined_at
      ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
-     returning id, material_name, material_type, quantity, quality,
-               location, session_name, notes, mined_at, created_at, updated_at`,
+     returning ${ENTRY_COLUMNS}`,
     [
       id,
       data.materialName,
       data.materialType ?? null,
       data.quantity,
-      data.quality,
+      data.oreQuality,
       data.location ?? null,
       data.sessionName ?? null,
       data.notes ?? null,
@@ -104,21 +105,20 @@ export async function updateMiningEntry(
        material_name = $2,
        material_type = $3,
        quantity = $4,
-       quality = $5,
+       ore_quality = $5,
        location = $6,
        session_name = $7,
        notes = $8,
        mined_at = $9::timestamptz,
        updated_at = now()
      where id = $1
-     returning id, material_name, material_type, quantity, quality,
-               location, session_name, notes, mined_at, created_at, updated_at`,
+     returning ${ENTRY_COLUMNS}`,
     [
       id,
       data.materialName,
       data.materialType ?? null,
       data.quantity,
-      data.quality,
+      data.oreQuality,
       data.location ?? null,
       data.sessionName ?? null,
       data.notes ?? null,
@@ -141,28 +141,12 @@ export async function summarizeByMaterial(): Promise<MaterialSummary[]> {
     `select material_name,
             count(*)::int as entry_count,
             coalesce(sum(quantity), 0)::float as total_quantity,
-            coalesce(avg(quality), 0)::float as avg_quality,
-            coalesce(min(quality), 0)::float as min_quality,
-            coalesce(max(quality), 0)::float as max_quality
+            avg(ore_quality)::float as avg_quality,
+            min(ore_quality)::float as min_quality,
+            max(ore_quality)::float as max_quality,
+            (count(*) filter (where ore_quality is null))::int as legacy_count
      from mining_entries
      group by material_name
      order by total_quantity desc, material_name asc`,
-  );
-}
-
-export async function summarizeByQuality(): Promise<QualitySummary[]> {
-  return sql<QualitySummary>(
-    `select case
-              when quality >= 90 then '90–100%'
-              when quality >= 75 then '75–89%'
-              when quality >= 50 then '50–74%'
-              when quality >= 25 then '25–49%'
-              else '0–24%'
-            end as quality_band,
-            count(*)::int as entry_count,
-            coalesce(sum(quantity), 0)::float as total_quantity
-     from mining_entries
-     group by 1
-     order by min(quality) desc`,
   );
 }

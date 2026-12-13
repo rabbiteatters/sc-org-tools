@@ -3,7 +3,6 @@ import type { CrewmateReputation, Crewmate } from "@/lib/faction-types";
 import type {
   MaterialSummary,
   MiningEntry,
-  QualitySummary,
 } from "@/lib/mining-types";
 import type { PreviewState } from "./types";
 
@@ -24,14 +23,19 @@ export function summarizeByMaterial(state: PreviewState): MaterialSummary[] {
   }
   return [...groups.entries()]
     .map(([material_name, entries]) => {
-      const qualities = entries.map((e) => e.quality);
+      const qualities = entries
+        .map((e) => e.ore_quality)
+        .filter((q): q is number => q != null);
       return {
         material_name,
         entry_count: entries.length,
         total_quantity: entries.reduce((sum, e) => sum + e.quantity, 0),
-        avg_quality: qualities.reduce((sum, q) => sum + q, 0) / qualities.length,
-        min_quality: Math.min(...qualities),
-        max_quality: Math.max(...qualities),
+        avg_quality: qualities.length
+          ? qualities.reduce((sum, q) => sum + q, 0) / qualities.length
+          : null,
+        min_quality: qualities.length ? Math.min(...qualities) : null,
+        max_quality: qualities.length ? Math.max(...qualities) : null,
+        legacy_count: entries.length - qualities.length,
       };
     })
     .sort(
@@ -39,28 +43,6 @@ export function summarizeByMaterial(state: PreviewState): MaterialSummary[] {
         b.total_quantity - a.total_quantity ||
         a.material_name.localeCompare(b.material_name),
     );
-}
-
-const BANDS: { label: string; min: number }[] = [
-  { label: "90–100%", min: 90 },
-  { label: "75–89%", min: 75 },
-  { label: "50–74%", min: 50 },
-  { label: "25–49%", min: 25 },
-  { label: "0–24%", min: 0 },
-];
-
-export function summarizeByQuality(state: PreviewState): QualitySummary[] {
-  return BANDS.map((band, index) => {
-    const upper = index === 0 ? Infinity : BANDS[index - 1].min;
-    const entries = state.mining.filter(
-      (e) => e.quality >= band.min && e.quality < upper,
-    );
-    return {
-      quality_band: band.label,
-      entry_count: entries.length,
-      total_quantity: entries.reduce((sum, e) => sum + e.quantity, 0),
-    };
-  }).filter((row) => row.entry_count > 0);
 }
 
 export function listInventory(state: PreviewState): InventoryRow[] {

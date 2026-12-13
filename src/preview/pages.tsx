@@ -16,8 +16,8 @@ import {
   sortedCrewmates,
   sortedMining,
   summarizeByMaterial,
-  summarizeByQuality,
 } from "./queries";
+import { PREVIEW_ORE_QUALITY } from "./ore-quality";
 import type { PreviewState } from "./types";
 import { usePreviewState } from "./use-preview-state";
 
@@ -55,7 +55,6 @@ function useDerived(state: PreviewState) {
     () => ({
       entries: sortedMining(state),
       byMaterial: summarizeByMaterial(state),
-      byQuality: summarizeByQuality(state),
       inventory: listInventory(state),
       crewmates: sortedCrewmates(state),
       reputations: joinedReputations(state),
@@ -88,9 +87,9 @@ export function PreviewMiningPage() {
     <MiningView
       entries={derived.entries}
       byMaterial={derived.byMaterial}
-      byQuality={derived.byQuality}
       inventory={derived.inventory}
       minables={minables.data}
+      oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
     />
   );
@@ -127,6 +126,7 @@ export function PreviewCraftPage() {
       crafts={derived.crafts}
       localBlueprints={derived.localBlueprints}
       minables={minables.data}
+      entries={derived.entries}
     />
   );
 }

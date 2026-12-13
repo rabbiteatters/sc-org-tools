@@ -13,7 +13,15 @@ function readStored(): PreviewState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PreviewState>;
     if (parsed.version !== 1) return null;
-    return { ...emptyState(), ...parsed } as PreviewState;
+    const merged = { ...emptyState(), ...parsed } as PreviewState;
+    return {
+      ...merged,
+      mining: merged.mining.map((entry) => ({
+        ...entry,
+        ore_quality: entry.ore_quality ?? null,
+        quality: entry.quality ?? null,
+      })),
+    };
   } catch {
     return null;
   }

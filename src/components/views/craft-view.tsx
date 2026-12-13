@@ -7,6 +7,8 @@ import type { Blueprint, CraftCompletion } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import type { InventoryRow } from "@/lib/inventory";
 import type { MinablesPayload } from "@/lib/minable-types";
+import { stockByMaterialBand } from "@/lib/mining-bands";
+import type { MiningEntry } from "@/lib/mining-types";
 
 type CraftViewProps = {
   catalog: CraftCatalogPayload;
@@ -14,6 +16,7 @@ type CraftViewProps = {
   crafts: CraftCompletion[];
   localBlueprints: Blueprint[];
   minables: MinablesPayload;
+  entries: MiningEntry[];
 };
 
 export function CraftView({
@@ -22,7 +25,9 @@ export function CraftView({
   crafts,
   localBlueprints,
   minables,
+  entries,
 }: CraftViewProps) {
+  const stockByMaterial = stockByMaterialBand(entries);
   const availableByMaterial = Object.fromEntries(
     inventory.map((row) => [
       row.material_name.toLowerCase(),
@@ -57,7 +62,7 @@ export function CraftView({
           Available stock is mined hauls minus materials spent on completed
           crafts.
         </p>
-        <InventoryPanel rows={inventory} />
+        <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
       </section>
 
       <section id="planner" className="panel" aria-labelledby="plan-heading">

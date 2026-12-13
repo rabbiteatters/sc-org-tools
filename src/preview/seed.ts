@@ -22,7 +22,9 @@ type HaulSeed = {
   material: string;
   type: string;
   quantity: number;
+  /** Purity-style 0-100 score; seeded as quality x10 (0-1000) unless `legacy`. */
   quality: number;
+  legacy?: boolean;
   location: string;
   session: string;
   notes?: string;
@@ -34,7 +36,7 @@ const HAULS: HaulSeed[] = [
   { material: "Tungsten", type: "Refined · Metal", quantity: 24, quality: 77, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9 },
   { material: "Ouratite", type: "Raw · Minteral", quantity: 6, quality: 91, location: "Yela belt", session: "Yela sprint", notes: "Lucky cluster near Grim HEX.", daysAgo: 7 },
   { material: "Agricium", type: "Refined · Metal", quantity: 18, quality: 68, location: "Daymar", session: "Surface run", daysAgo: 6 },
-  { material: "Copper", type: "Refined · Metal", quantity: 22, quality: 54, location: "Daymar", session: "Surface run", daysAgo: 6 },
+  { material: "Copper", type: "Refined · Metal", quantity: 22, quality: 54, legacy: true, location: "Daymar", session: "Surface run", daysAgo: 6 },
   { material: "Titanium", type: "Refined · Metal", quantity: 15, quality: 63, location: "Cellin", session: "Moon hop", daysAgo: 5 },
   { material: "Taranite", type: "Refined · Mineral", quantity: 9, quality: 88, location: "Pyro belt", session: "Pyro scout", daysAgo: 4 },
   { material: "Quantainium (Raw)", type: "Raw · Mineral", quantity: 12, quality: 95, location: "Pyro belt", session: "Pyro scout", notes: "Hauled before it destabilised.", daysAgo: 4 },
@@ -90,7 +92,8 @@ export function buildSeed(now: number): PreviewState {
     material_name: haul.material,
     material_type: haul.type,
     quantity: haul.quantity,
-    quality: haul.quality,
+    ore_quality: haul.legacy ? null : haul.quality * 10,
+    quality: haul.legacy ? haul.quality : null,
     location: haul.location,
     session_name: haul.session,
     notes: haul.notes ?? null,

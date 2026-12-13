@@ -17,7 +17,7 @@ async function sql(text, params = []) {
 const id = randomUUID();
 await sql(
   `insert into mining_entries (
-     id, material_name, material_type, quantity, quality,
+     id, material_name, material_type, quantity, ore_quality,
      location, session_name, notes, mined_at
    ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)`,
   [
@@ -25,7 +25,7 @@ await sql(
     "Quantanium",
     "volatile",
     8.5,
-    92.3,
+    921,
     "Lyria",
     "smoke-test",
     "PGlite path check",
@@ -34,11 +34,11 @@ await sql(
 );
 
 const listed = await sql(
-  `select material_name, quantity, quality from mining_entries where id = $1`,
+  `select material_name, quantity, ore_quality from mining_entries where id = $1`,
   [id],
 );
 const summary = await sql(
-  `select material_name, sum(quantity)::float as total_quantity, avg(quality)::float as avg_quality
+  `select material_name, sum(quantity)::float as total_quantity, avg(ore_quality)::float as avg_quality
    from mining_entries group by material_name`,
 );
 await sql(`update mining_entries set quantity = 9.1, updated_at = now() where id = $1`, [

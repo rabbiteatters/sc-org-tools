@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "@/lib/use-router";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   addMiningEntryAction,
   updateMiningEntryAction,
@@ -15,11 +15,15 @@ import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
+import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
+import { OreQualityStatusBanner } from "@/components/quality-band";
+import { QualityInput } from "@/components/quality-input";
 
 type MiningFormProps = {
   entry?: MiningEntry;
   onDone?: () => void;
   minables: MinablesPayload;
+  oreQuality: OreQualityPayload;
   locations: LocationOption[];
 };
 
@@ -40,6 +44,7 @@ export function MiningForm({
   entry,
   onDone,
   minables,
+  oreQuality,
   locations,
 }: MiningFormProps) {
   const router = useRouter();
@@ -47,6 +52,13 @@ export function MiningForm({
   const [error, setError] = useState<string | null>(null);
   const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
   const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
+  const [quality, setQuality] = useState(
+    entry?.ore_quality != null ? String(entry.ore_quality) : "",
+  );
+  const ore = useMemo(
+    () => findOre(oreQuality.ores, materialName),
+    [oreQuality.ores, materialName],
+  );
   const [location, setLocation] = useState(entry?.location ?? "");
 
   function handleMaterialChange(name: string, material?: MinableMaterial) {
@@ -81,6 +93,7 @@ export function MiningForm({
   return (
     <form action={handleSubmit} className="entry-form">
       <MinablesStatusBanner payload={minables} />
+      <OreQualityStatusBanner payload={oreQuality} />
       <div className="form-grid">
         <label className="field">
           <span>Material</span>
@@ -104,6 +117,16 @@ export function MiningForm({
           />
         </label>
 
+        <QualityInput
+          value={quality}
+          onChange={setQuality}
+          ore={ore}
+          materialName={materialName}
+          legacyPurity={
+            entry && entry.ore_quality == null ? entry.quality : null
+          }
+        />
+
         <label className="field">
           <span>Quantity (SCU / units)</span>
           <input
@@ -119,21 +142,6 @@ export function MiningForm({
         </label>
 
         <label className="field">
-          <span>Quality / purity %</span>
-          <input
-            name="quality"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            min="0"
-            max="100"
-            required
-            defaultValue={entry?.quality ?? ""}
-            placeholder="87.4"
-          />
-        </label>
-
-        <label className="field">
           <span>Location</span>
           <LocationSelector
             value={location}
@@ -144,7 +152,7 @@ export function MiningForm({
         </label>
 
         <label className="field">
-          <span>Session</span>
+          <span>Session name</span>
           <input
             name="sessionName"
             defaultValue={entry?.session_name ?? ""}
@@ -153,8 +161,8 @@ export function MiningForm({
           />
         </label>
 
-        <label className="field field-span">
-          <span>Mined at</span>
+        <label className="field">
+          <span>Date and time</span>
           <input
             name="minedAt"
             type="datetime-local"
@@ -168,7 +176,7 @@ export function MiningForm({
             name="notes"
             rows={3}
             defaultValue={entry?.notes ?? ""}
-            placeholder="Rocks, ship loadout, market notes…"
+            placeholder="Ship, rock details, anything worth remembering…"
           />
         </label>
       </div>
@@ -180,8 +188,8 @@ export function MiningForm({
           {pending
             ? "Saving…"
             : entry
-              ? "Update entry"
-              : "Log haul"}
+              ? "Save changes"
+              : "Add mining run"}
         </button>
         {entry && onDone ? (
           <button

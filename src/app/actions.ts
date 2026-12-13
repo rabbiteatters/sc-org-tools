@@ -14,12 +14,12 @@ export type ActionResult =
 
 function readForm(formData: FormData): MiningInput {
   const quantity = Number(formData.get("quantity"));
-  const quality = Number(formData.get("quality"));
+  const oreQuality = Number(formData.get("quality"));
   return {
     materialName: String(formData.get("materialName") ?? ""),
     materialType: String(formData.get("materialType") ?? ""),
     quantity,
-    quality,
+    oreQuality,
     location: String(formData.get("location") ?? ""),
     sessionName: String(formData.get("sessionName") ?? ""),
     notes: String(formData.get("notes") ?? ""),

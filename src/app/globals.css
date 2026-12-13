@@ -1302,6 +1302,315 @@ html[data-theme="light"] .btn-primary {
   }
 }
 
+/*
+ * Ore quality band scale (1-8), shared by every band surface: form badge,
+ * slider, per-ore chips, ledger badges, filter, group headers, summaries and
+ * inventory. Muted brick red (B1) heating to bright gold (B8). Colour is
+ * never the only cue: every surface also prints the band number (B1-B8).
+ * --b is the tint/border colour and also the text colour (readable on the
+ * panel background in both themes).
+ */
+:root {
+  --band-1: #d98878;
+  --band-2: #e48c63;
+  --band-3: #eb9a52;
+  --band-4: #efad45;
+  --band-5: #ecc03a;
+  --band-6: #eed03f;
+  --band-7: #f4e060;
+  --band-8: #ffeb8c;
+  --band-legacy: #93a0b2;
+}
+
+html[data-theme="light"] {
+  --band-1: #a8402d;
+  --band-2: #b0501f;
+  --band-3: #a65a12;
+  --band-4: #956508;
+  --band-5: #856f05;
+  --band-6: #7a7004;
+  --band-7: #716800;
+  --band-8: #6b5c00;
+  --band-legacy: #566375;
+}
+
+.band-badge {
+  --b: var(--band-legacy);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--b) 45%, transparent);
+  background: color-mix(in srgb, var(--b) 16%, transparent);
+  color: var(--b);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.band-badge-band {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.band-badge-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.band-badge-lg {
+  font-size: 1.05rem;
+  padding: 0.4rem 0.85rem;
+}
+
+.band-badge-empty,
+.band-badge-legacy {
+  --b: var(--band-legacy);
+}
+
+
+.quality-field {
+  gap: 0.55rem;
+}
+
+.quality-input-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.quality-slider {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.band-chip-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.band-chip {
+  --b: var(--band-legacy);
+  display: grid;
+  gap: 0.1rem;
+  justify-items: center;
+  padding: 0.4rem 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--b) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--b) 8%, transparent);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.band-chip:hover {
+  background: color-mix(in srgb, var(--b) 18%, transparent);
+}
+
+.band-chip.active {
+  border-color: var(--b);
+  background: color-mix(in srgb, var(--b) 26%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--b) 25%, transparent);
+}
+
+.band-chip-label {
+  color: var(--b);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.band-chip-value {
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+
+.field input.quality-slider {
+  --b: var(--band-legacy);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--band-track, var(--line));
+  cursor: pointer;
+}
+
+.quality-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  border: 3px solid var(--b);
+  background: var(--ink);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.quality-slider::-moz-range-thumb {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 3px solid var(--b);
+  background: var(--ink);
+}
+
+.quality-slider::-moz-range-track {
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--band-track, var(--line));
+}
+
+.band-filter-btn {
+  --b: var(--band-legacy);
+  color: var(--b);
+  border-color: color-mix(in srgb, var(--b) 40%, transparent);
+}
+
+.band-filter-btn:hover {
+  color: var(--b);
+  border-color: var(--b);
+}
+
+.band-filter-btn.active {
+  color: var(--b);
+  border-color: var(--b);
+  background: color-mix(in srgb, var(--b) 20%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--b) 22%, transparent);
+}
+
+.band-group {
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--b, var(--band-legacy));
+}
+
+.entry-row[class*="band-tone-"] {
+  box-shadow: inset 3px 0 0 var(--b);
+}
+
+.summary-table li[class*="band-tone-"] .summary-band-range {
+  color: var(--b);
+}
+
+.band-value {
+  color: var(--b);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.quality-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.quality-hint strong {
+  color: var(--ink);
+}
+
+.quality-legacy-note {
+  color: var(--ore-soft);
+}
+
+.band-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.band-filter-bar .form-filter-row {
+  margin-bottom: 0;
+}
+
+
+.band-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.band-group {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.band-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
+
+.band-group-range,
+.summary-band-range {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.summary-quality-line .band-badge {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.inventory-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.inventory-band {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.inventory-band .band-badge {
+  padding: 0.08rem 0.45rem;
+  font-size: 0.72rem;
+}
+
+.inventory-band-quality {
+  color: var(--b);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-band-qty {
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .quality-input-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .quality-slider {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .band-chip-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+}
+
 .form-badge-custom {
   color: var(--muted);
   border-color: var(--line);
@@ -1350,4 +1659,122 @@ html[data-theme="light"] .btn-primary {
 .preview-banner-actions {
   display: inline-flex;
   gap: 0.5rem;
+}
+
+/* Mining page: desktop multi-column layout */
+.app-shell-wide {
+  width: min(1560px, calc(100% - 2rem));
+}
+
+.hero-mining {
+  min-height: auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 1.25rem 2rem;
+  padding: 1.5rem 0 1.5rem;
+}
+
+.hero-mining .brand {
+  font-size: clamp(2.4rem, 6vw, 4.2rem);
+}
+
+.hero-mining .hero-copy {
+  max-width: 44rem;
+  margin-top: 0.75rem;
+}
+
+.hero-mining .eyebrow {
+  margin: 0;
+}
+
+.mining-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1.5rem;
+  align-items: start;
+}
+
+.mining-layout > .panel,
+.mining-main > .panel {
+  min-width: 0;
+}
+
+.mining-add {
+  container-type: inline-size;
+}
+
+.mining-main {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.mining-layout .panel-lead {
+  max-width: 70ch;
+}
+
+@container (max-width: 560px) {
+  .mining-add .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.entry-row > .entry-form {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1100px) {
+  .hero-mining {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mining-layout {
+    grid-template-columns: minmax(480px, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .mining-add,
+  .mining-inventory {
+    grid-column: 1;
+  }
+
+  .mining-main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .mining-layout > .panel {
+    margin-top: 1.25rem;
+  }
+
+  .mining-main > .panel:first-child {
+    margin-top: 1.25rem;
+  }
+
+  .mining-main .entry-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+@media (min-width: 1500px) {
+  .mining-layout {
+    grid-template-columns: minmax(540px, 5fr) minmax(0, 8fr);
+  }
+}
+
+/* Tone classes come last so they override each component's neutral default --b. */
+.band-tone-1 { --b: var(--band-1); }
+.band-tone-2 { --b: var(--band-2); }
+.band-tone-3 { --b: var(--band-3); }
+.band-tone-4 { --b: var(--band-4); }
+.band-tone-5 { --b: var(--band-5); }
+.band-tone-6 { --b: var(--band-6); }
+.band-tone-7 { --b: var(--band-7); }
+.band-tone-8 { --b: var(--band-8); }
+.band-tone-legacy { --b: var(--band-legacy); }
+
+.band-tone-8.band-badge,
+.band-tone-8.band-chip.active {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--band-8) 45%, transparent);
 }

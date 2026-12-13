@@ -1,4 +1,5 @@
 import type { MiningEntry, MiningInput } from "@/lib/mining-types";
+import { QUALITY_MAX } from "@/lib/ore-quality-types";
 import { mutatePreviewState, newId } from "./store";
 
 export type ActionResult =
@@ -10,7 +11,7 @@ function readForm(formData: FormData): MiningInput {
     materialName: String(formData.get("materialName") ?? ""),
     materialType: String(formData.get("materialType") ?? ""),
     quantity: Number(formData.get("quantity")),
-    quality: Number(formData.get("quality")),
+    oreQuality: Number(formData.get("quality")),
     location: String(formData.get("location") ?? ""),
     sessionName: String(formData.get("sessionName") ?? ""),
     notes: String(formData.get("notes") ?? ""),
@@ -30,13 +31,13 @@ function validate(input: MiningInput): MiningInput {
     throw new Error("Quantity must be greater than zero.");
   }
   if (
-    !Number.isFinite(input.quality) ||
-    input.quality < 0 ||
-    input.quality > 100
+    !Number.isFinite(input.oreQuality) ||
+    input.oreQuality < 0 ||
+    input.oreQuality > QUALITY_MAX
   ) {
-    throw new Error("Quality must be between 0 and 100.");
+    throw new Error(`Quality must be between 0 and ${QUALITY_MAX}.`);
   }
-  return { ...input, materialName };
+  return { ...input, materialName, oreQuality: Math.round(input.oreQuality) };
 }
 
 function fields(input: MiningInput) {
@@ -44,7 +45,7 @@ function fields(input: MiningInput) {
     material_name: input.materialName,
     material_type: cleanOptional(input.materialType),
     quantity: input.quantity,
-    quality: input.quality,
+    ore_quality: input.oreQuality,
     location: cleanOptional(input.location),
     session_name: cleanOptional(input.sessionName),
     notes: cleanOptional(input.notes),
@@ -68,6 +69,7 @@ export async function addMiningEntryAction(
     const entry: MiningEntry = {
       id: newId(),
       ...data,
+      quality: null,
       created_at: now,
       updated_at: now,
     };
