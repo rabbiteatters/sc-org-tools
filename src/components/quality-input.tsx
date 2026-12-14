@@ -28,6 +28,7 @@ type LotQualityProps = {
  */
 export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const parsed = value.trim() === "" ? null : Number(value);
@@ -58,8 +59,15 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
         }
       }}
     >
-      <div className="quality-selector-control">
+      <div
+        className="quality-selector-control"
+        onClick={() => {
+          setOpen(true);
+          inputRef.current?.focus();
+        }}
+      >
         <input
+          ref={inputRef}
           type="number"
           inputMode="numeric"
           step="1"
@@ -68,7 +76,6 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setOpen(true)}
-          onClick={() => setOpen(true)}
           placeholder="710"
           role="combobox"
           aria-expanded={open}
@@ -94,7 +101,10 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
           aria-label={`Quality bands for ${label}`}
           aria-expanded={open}
           tabIndex={-1}
-          onClick={() => setOpen((current) => !current)}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen((current) => !current);
+          }}
         >
           ▾
         </button>

@@ -94,6 +94,15 @@ try {
   await page.keyboard.press("Tab");
   assert((await form.locator(".quality-selector-menu").count()) === 0, "Tabbing away closes the band bar");
 
+  await page.keyboard.press("Escape");
+  const control = await form.locator(".quality-selector-control").first().boundingBox();
+  await page.mouse.click(control.x + control.width - 40, control.y + control.height / 2);
+  assert((await form.locator(".quality-selector-menu").count()) === 1, "Clicking anywhere on the quality field opens the band bar");
+  const qty = await form.getByTestId("lot-quantity").first().boundingBox();
+  const rowBox = await form.getByTestId("run-lot").first().boundingBox();
+  assert(rowBox.x + rowBox.width - (qty.x + qty.width) < 60, "SCU quantity stays at the right of the lot row");
+  await page.keyboard.press("Tab");
+
   const ironLive = await logHaul({
     material: "Iron (Ore)",
     quantity: 12,

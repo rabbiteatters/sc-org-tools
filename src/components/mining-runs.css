@@ -149,12 +149,19 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.lot-quality.quality-selector {
+  display: block;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
 .quality-selector {
   position: relative;
 }
 
 .quality-selector-control {
-  display: inline-flex;
+  display: flex;
+  cursor: pointer;
   align-items: center;
   gap: var(--space-2);
   padding-right: var(--space-1);
@@ -168,8 +175,10 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.quality-selector-control input[type="number"] {
-  width: 4.5rem;
+.lot-quality .quality-selector-control input[type="number"] {
+  flex: 1;
+  width: auto;
+  min-width: 3rem;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -219,6 +228,7 @@
 }
 
 .lot-qty {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -230,7 +240,6 @@
 }
 
 .lot-remove {
-  margin-left: auto;
   padding: 0.2rem 0.6rem;
 }
 
