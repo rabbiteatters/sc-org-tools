@@ -8,10 +8,11 @@ import { bandForQuality } from "@/lib/ore-quality-types";
 /**
  * Material search: plain words match the name or a rarity label, and range
  * terms filter by rarity, quality or band:
- *   rare+  >=rare  >epic  <rare  common-rare      rarity
+ *   rare+  >=rare  >epic  <rare  +rare  -epic  common-rare   rarity
  *   900+   >800    <=500  700-900                  highest quality (0-1000)
  *   b5+    >b4     <b6    b3-b6                    quality band (1-8)
- * "+" / ">=" mean at least, "-" / "<=" at most, ">" / "<" are exclusive.
+ * Trailing "+" / "-" and ">=" / "<=" are inclusive; a leading "+" / "-" is the
+ * same as ">" / "<" (exclusive), e.g. +rare = >rare, -900 = <900.
  */
 
 type RangeKind = "rarity" | "quality" | "band";
@@ -48,9 +49,10 @@ function parseTerm(word: string): RangeFilter | null {
     }
     return null;
   }
-  const single = /^(>=|<=|>|<)?([a-z0-9]+)([+-])?$/.exec(word);
+  const single = /^(>=|<=|>|<|\+|-)?([a-z0-9]+)([+-])?$/.exec(word);
   if (!single) return null;
-  const [, op, operandText, suffix] = single;
+  const [, rawOp, operandText, suffix] = single;
+  const op = rawOp === "+" ? ">" : rawOp === "-" ? "<" : rawOp;
   if ((!op && !suffix) || (op && suffix)) return null;
   const operand = parseOperand(operandText);
   if (!operand) return null;

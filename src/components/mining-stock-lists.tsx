@@ -477,7 +477,7 @@ export function StockLists({
           className="stock-search"
           data-testid="stock-search"
           placeholder="Search materials, rare+, >900…"
-          title="Ranges: rare+ epic- >rare common-rare · 900+ >800 <500 700-900 · b5+ >b4 b3-b6"
+          title="Ranges: rare+ epic- >rare +rare common-rare · 900+ >800 <500 -500 700-900 · b5+ >b4 b3-b6"
           aria-label="Filter dock materials"
           autoComplete="off"
           autoCapitalize="off"
