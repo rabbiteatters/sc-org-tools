@@ -31,14 +31,12 @@ type MaterialSelectorProps = {
   id?: string;
   allowCustom?: boolean;
   disabled?: boolean;
-  /** Ore or gem, when the form owns that choice; the dropdown then offers only these two. */
+  /** Ore or gem the dropdown starts filtered to; both can be toggled on. */
   kind?: MaterialKind;
   onKindChange?: (kind: MaterialKind) => void;
 };
 
 export type MaterialKind = "ore" | "gem";
-type KindFilter = "all" | MaterialKind;
-type RarityFilter = "all" | MaterialRarity;
 
 type Entry = MaterialGroup<MinableMaterial> & {
   rarity: MaterialRarity;
@@ -81,18 +79,27 @@ export function MaterialSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
-  const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
-  const [ownKind, setOwnKind] = useState<KindFilter>("all");
-  const kindFilter: KindFilter = kind ?? ownKind;
-  const chooseKind = (next: KindFilter) => {
-    setOwnKind(next);
-    if (next !== "all") onKindChange?.(next);
+  const [rarities, setRarities] = useState<MaterialRarity[]>([]);
+  const [kinds, setKinds] = useState<MaterialKind[]>(kind ? [kind] : []);
+
+  const toggleIn = <T,>(list: T[], item: T) =>
+    list.includes(item) ? list.filter((entry) => entry !== item) : [...list, item];
+
+  const chooseKinds = (next: MaterialKind[]) => {
+    setKinds(next);
+    if (next.length === 1) onKindChange?.(next[0]);
+    setHighlight(0);
+    setOpen(true);
+  };
+
+  const chooseRarities = (next: MaterialRarity[]) => {
+    setRarities(next);
     setHighlight(0);
     setOpen(true);
   };
 
   const inKind = (entry: Entry) =>
-    kindFilter === "all" || (kindFilter === "gem") === entry.isGem;
+    kinds.length === 0 || kinds.includes(entry.isGem ? "gem" : "ore");
 
   useEffect(() => {
     setQuery(value);
@@ -146,14 +153,14 @@ export function MaterialSelector({
     }
     return counts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, kindFilter]);
+  }, [entries, kinds]);
 
   const filtered = useMemo(() => {
     const q = normalize(query);
     return entries
       .filter((entry) => {
         if (!inKind(entry)) return false;
-        if (rarityFilter !== "all" && entry.rarity !== rarityFilter) return false;
+        if (rarities.length > 0 && !rarities.includes(entry.rarity)) return false;
         if (!q) return true;
         const hay = `${variantsOf(entry)
           .map((variant) => `${variant.name} ${variant.materialType}`)
@@ -162,7 +169,7 @@ export function MaterialSelector({
       })
       .slice(0, 120);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, query, rarityFilter, kindFilter]);
+  }, [entries, query, rarities, kinds]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -241,24 +248,34 @@ export function MaterialSelector({
 
   const kindCount = (wanted: MaterialKind) =>
     entries.filter((entry) => (wanted === "gem") === entry.isGem).length;
-  const kindOptions: [KindFilter, string][] = [
-    ...(kind ? [] : ([["all", `All (${entries.length})`]] as [KindFilter, string][])),
-    ["ore", `Ore (${kindCount("ore")})`],
-    ["gem", `Gem (${kindCount("gem")})`],
+  const kindOptions: [MaterialKind, string][] = [
+    ["ore", "Ore"],
+    ["gem", "Gem"],
   ];
 
   const typeTabs = (
-    <div className="selector-top" role="group" aria-label="Material type">
+    <div className="selector-top selector-top-even" role="group" aria-label="Material type">
+      <button
+        type="button"
+        className="category-chip"
+        aria-pressed={kinds.length === 0}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => chooseKinds([])}
+      >
+        <span>All</span>
+        <span className="category-count">{entries.length}</span>
+      </button>
       {kindOptions.map(([key, label]) => (
         <button
           key={key}
           type="button"
-          className={kindFilter === key ? "form-filter-btn active" : "form-filter-btn"}
-          aria-pressed={kindFilter === key}
+          className="category-chip"
+          aria-pressed={kinds.includes(key)}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => chooseKind(key)}
+          onClick={() => chooseKinds(toggleIn(kinds, key))}
         >
-          {label}
+          <span>{label}</span>
+          <span className="category-count">{kindCount(key)}</span>
         </button>
       ))}
     </div>
@@ -267,43 +284,34 @@ export function MaterialSelector({
   const sideFilters = (
     <div className="selector-side">
       <p className="selector-side-title">Rarity</p>
-      <div className="side-filter-list" role="group" aria-label="Rarity">
-        <button
-          type="button"
-          className={
-            rarityFilter === "all" ? "form-filter-btn active" : "form-filter-btn"
-          }
-          aria-pressed={rarityFilter === "all"}
+      <div className="side-check-list" role="group" aria-label="Rarity">
+        <label
+          className="category-option category-option-all"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setRarityFilter("all");
-            setHighlight(0);
-            setOpen(true);
-          }}
         >
-          All rarities
-        </button>
+          <input
+            type="checkbox"
+            checked={rarities.length === 0}
+            onChange={() => chooseRarities([])}
+          />
+          <span>All rarities</span>
+        </label>
         {RARITY_ORDER.filter(
           (r) => r !== "unknown" || rarityCounts.unknown > 0,
         ).map((rarity) => (
-          <button
+          <label
             key={rarity}
-            type="button"
-            className={
-              rarityFilter === rarity
-                ? `form-filter-btn rarity-btn rarity-btn-${rarity} active`
-                : `form-filter-btn rarity-btn rarity-btn-${rarity}`
-            }
-            aria-pressed={rarityFilter === rarity}
+            className={`category-option rarity-btn rarity-btn-${rarity}`}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setRarityFilter(rarity);
-              setHighlight(0);
-              setOpen(true);
-            }}
           >
-            {rarityLabel(rarity)} ({rarityCounts[rarity]})
-          </button>
+            <input
+              type="checkbox"
+              checked={rarities.includes(rarity)}
+              onChange={() => chooseRarities(toggleIn(rarities, rarity))}
+            />
+            <span>{rarityLabel(rarity)}</span>
+            <span className="category-count">{rarityCounts[rarity]}</span>
+          </label>
         ))}
       </div>
     </div>

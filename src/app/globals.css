@@ -1033,6 +1033,22 @@ a {
   border-bottom: 1px solid var(--border);
 }
 
+.selector-top-even {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+.selector-top-even .category-chip {
+  width: 100%;
+  justify-content: center;
+}
+
+.side-check-list {
+  display: grid;
+  gap: 2px;
+}
+
 .selector-side {
   display: grid;
   align-content: start;

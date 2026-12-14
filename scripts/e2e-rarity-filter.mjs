@@ -15,8 +15,8 @@ try {
   await scope.locator("[data-testid=run-material] .material-selector-control input").first().click();
   await page.waitForSelector(".material-selector-menu");
   const rarityRow = scope.locator('.selector-side [aria-label="Rarity"]');
-  const buttons = rarityRow.locator(".form-filter-btn");
-  const labels = (await buttons.allInnerTexts()).map((text) => text.trim());
+  const buttons = rarityRow.locator(".category-option");
+  const labels = (await buttons.allInnerTexts()).map((text) => text.trim().replace(/\s+(\d+)$/, " ($1)"));
   const counts = Object.fromEntries(
     labels.map((label) => [label.replace(/\s*\(\d+\)$/, ""), Number(label.match(/\((\d+)\)/)?.[1] ?? NaN)]),
   );
@@ -32,13 +32,15 @@ try {
   }
 
   const result = { counts, unknownCount };
-  const totalAll = await count(scope.locator(".selector-top .form-filter-btn", { hasText: /^Ore \(/ }));
+  const totalAll = Number(
+    (await scope.locator(".selector-top .category-chip", { hasText: /^Ore/ }).innerText()).match(/(\d+)\s*$/)?.[1],
+  );
   if (allRarityTotal !== totalAll) {
     throw new Error(`Rarity counts ${allRarityTotal} should add up to all materials ${totalAll}: ${labels.join(", ")}`);
   }
 
   if (unknownCount > 0) {
-    await rarityRow.locator(".form-filter-btn", { hasText: /^Unknown \(/ }).click();
+    await rarityRow.locator(".category-option", { hasText: /^Unknown/ }).click();
     const options = await visibleOptions();
     const shown = await options.count();
     const unknownBadges = await scope.locator(".material-selector-option .rarity-badge-unknown").count();
@@ -54,7 +56,15 @@ try {
     }
   }
 
-  await rarityRow.locator(".form-filter-btn", { hasText: /^All rarities/ }).click();
+  await rarityRow.locator(".category-option", { hasText: /^All rarities/ }).click();
+  await rarityRow.locator(".category-option", { hasText: /^Common/ }).click();
+  await rarityRow.locator(".category-option", { hasText: /^Legendary/ }).click();
+  const multi = await (await visibleOptions()).count();
+  result.commonPlusLegendary = multi;
+  if (multi !== counts.Common + counts.Legendary) {
+    throw new Error(`Common+Legendary should list ${counts.Common + counts.Legendary}, got ${multi}`);
+  }
+  await rarityRow.locator(".category-option", { hasText: /^All rarities/ }).click();
   const allShown = await (await visibleOptions()).count();
   result.allShown = allShown;
   if (errors.length) throw new Error(`Page errors: ${errors.join(" | ")}`);
