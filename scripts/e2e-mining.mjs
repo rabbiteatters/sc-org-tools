@@ -259,15 +259,15 @@ try {
   await page.keyboard.press("Escape");
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
-  if (at("material") !== 0 || at("rarity") !== 1 || at("unrefined") + 1 !== at("refined")) {
-    throw new Error(`Columns should read Material, Rarity, Unrefined, Refined, Highest quality: ${headers}`);
+  if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {
+    throw new Error(`Rarity belongs left of the name, not its own column: ${headers}`);
   }
   const chipFirst = await page.locator("#storage .storage-row").first().evaluate((row) => {
     const chip = row.querySelector(".rarity-chip");
     const link = row.querySelector(".storage-link");
-    return !!chip && !!link && link.closest("td").nextElementSibling === chip.closest("td");
+    return !!chip && !!link && !!(chip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) && chip.closest("td") === link.closest("td");
   });
-  if (!chipFirst) throw new Error("The rarity chip should sit in its own column right after the material name");
+  if (!chipFirst) throw new Error("The rarity chip should sit left of the material name, in the same cell");
   const spread = await page.getByTestId("storage-table").evaluate((table) => {
     const wrap = table.parentElement.getBoundingClientRect().width;
     const widths = [...table.querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width));
@@ -426,11 +426,11 @@ try {
       const link = row.querySelector(".storage-link");
       const chipBox = chip.getBoundingClientRect();
       const linkBox = link.getBoundingClientRect();
-      return link.closest("td").nextElementSibling === chip.closest("td");
+      return chip.closest("td") === link.closest("td") && (chipBox.right <= linkBox.left + 1 || chipBox.bottom <= linkBox.top + 1);
     }),
   }));
   if (phone.overflow) throw new Error("Storage list should not overflow at 390px");
-  if (!phone.chipFirst) throw new Error("The rarity chip should keep its own column at 390px");
+  if (!phone.chipFirst) throw new Error("The rarity chip should stay left of / above the name at 390px");
   const phoneLayout = await chipLayout(page);
   if (phoneLayout.widths.length !== 1 || phoneLayout.maxOff > 1.5 || phoneLayout.clipped || phoneLayout.cols.length !== 1) {
     throw new Error(`Rarity chips and quantity columns should stay uniform at 390px: ${JSON.stringify(phoneLayout)}`);

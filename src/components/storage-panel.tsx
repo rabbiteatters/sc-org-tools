@@ -708,7 +708,7 @@ export function StoragePanel({
     [visible, groupBy, locationsByMaterial, locationFilter, rarityDescending],
   );
   const columnCount =
-    3 +
+    2 +
     (stateFilter.length === 1 && stateFilter[0] === "refined" ? 0 : 1) +
     (stateFilter.length === 1 && stateFilter[0] === "raw" ? 0 : 1);
   const rawCount = visible.filter((row) => (row.rawQuantity ?? 0) > 0).length;
@@ -887,7 +887,6 @@ export function StoragePanel({
                     onSort={handleSort}
                     plain={dockSort != null}
                   />
-                  <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} className="mid" plain={dockSort != null} />
                   {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
                     <SortHeader
                       label={<>Unrefined <span className="th-count" data-testid="storage-count-raw" title={`${rawCount} ${rawCount === 1 ? "material" : "materials"}, ${formatQty(rawTotal)} SCU unrefined`}>{rawCount}</span></>}
@@ -934,6 +933,12 @@ export function StoragePanel({
                         }}
                       >
                         <td>
+                          <span
+                            className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
+                            title={`Rarity: ${rarityLabel(material.rarity)}`}
+                          >
+                            {rarityLabel(material.rarity)}
+                          </span>
                           <a className="storage-link" href={miningHref("storage", material.name)}>
                             {material.name}
                           </a>
@@ -942,14 +947,6 @@ export function StoragePanel({
                               ◆
                             </span>
                           ) : null}
-                        </td>
-                        <td className="mid">
-                          <span
-                            className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
-                            title={`Rarity: ${rarityLabel(material.rarity)}`}
-                          >
-                            {rarityLabel(material.rarity)}
-                          </span>
                         </td>
                         {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
                           <td className="num">
