@@ -4,6 +4,7 @@ import "./mining-runs.css";
 import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import { deleteMiningRunAction } from "@/app/actions";
+import { BandRange } from "@/components/band-range";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import {
   RefineDialog,
@@ -19,7 +20,6 @@ import { canRefine, groupRuns, isUnrefinedLot } from "@/lib/mining-run";
 import type { MiningEntry, MiningRun } from "@/lib/mining-types";
 import {
   QUALITY_BANDS,
-  bandLabel,
   formatBandRange,
   type OreQualityPayload,
   bandTone,
@@ -52,7 +52,23 @@ function formatQty(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
-type BandFilter = "all" | number;
+const LAST_BAND_INDEX = QUALITY_BANDS.length - 1;
+
+/** Band range as zero-based indexes (0 = B1); legacy lots are filtered on their own. */
+type BandFilter = { low: number; high: number; legacyOnly: boolean };
+
+const ALL_BANDS: BandFilter = { low: 0, high: LAST_BAND_INDEX, legacyOnly: false };
+
+function bandFilterIsAll(filter: BandFilter): boolean {
+  return !filter.legacyOnly && filter.low === 0 && filter.high === LAST_BAND_INDEX;
+}
+
+function bandMatches(filter: BandFilter, entry: MiningEntry): boolean {
+  if (bandFilterIsAll(filter)) return true;
+  const band = entryBand(entry);
+  if (filter.legacyOnly) return band === LEGACY_BAND;
+  return band !== LEGACY_BAND && band - 1 >= filter.low && band - 1 <= filter.high;
+}
 
 /** One run with only the lots that pass the current filters. */
 type VisibleRun = { run: MiningRun; lots: MiningEntry[] };
@@ -94,7 +110,7 @@ export function MiningEntryList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [bandFilter, setBandFilter] = useState<BandFilter>("all");
+  const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
   const [groupByBand, setGroupByBand] = useState(false);
   const [unrefinedOnly, setUnrefinedOnly] = useState(false);
   const [, startTransition] = useTransition();
@@ -120,7 +136,7 @@ export function MiningEntryList({
   const visible = useMemo<VisibleRun[]>(() => {
     const search = parseSearch(query);
     const matches = (entry: MiningEntry) =>
-      (bandFilter === "all" || entryBand(entry) === bandFilter) &&
+      bandMatches(bandFilter, entry) &&
       (!unrefinedOnly || isUnrefinedLot(entry)) &&
       (searchIsEmpty(search) ||
         matchesMaterialSearch(
@@ -338,46 +354,28 @@ export function MiningEntryList({
   return (
     <div className="entry-list">
       <div className="band-filter-bar">
-        <div
-          className="form-filter-row"
-          role="tablist"
-          aria-label="Filter ledger by quality band"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={bandFilter === "all"}
-            className={
-              bandFilter === "all" ? "form-filter-btn active" : "form-filter-btn"
-            }
-            onClick={() => setBandFilter("all")}
-          >
-            All entries ({runs.length})
-          </button>
-          {[...QUALITY_BANDS].reverse().map((band) => (
-            <button
-              key={band.band}
-              type="button"
-              role="tab"
-              aria-selected={bandFilter === band.band}
-              className={`form-filter-btn band-filter-btn ${bandTone(band.band)}${
-                bandFilter === band.band ? " active" : ""
-              }`}
-              title={`Lots at quality ${formatBandRange(band)}`}
-              onClick={() => setBandFilter(band.band)}
-            >
-              {bandLabel(band.band)} ({bandCounts.get(band.band) ?? 0})
-            </button>
-          ))}
+        <div className="band-filter-main">
+          <BandRange
+            counts={QUALITY_BANDS.map((band) => bandCounts.get(band.band) ?? 0)}
+            low={bandFilter.low}
+            high={bandFilter.high}
+            active={!bandFilter.legacyOnly}
+            summaryOverride={bandFilter.legacyOnly ? "Legacy %" : undefined}
+            onChange={(low, high) => setBandFilter({ low, high, legacyOnly: false })}
+          />
           {bandCounts.has(LEGACY_BAND) ? (
             <button
               type="button"
-              role="tab"
-              aria-selected={bandFilter === LEGACY_BAND}
+              aria-pressed={bandFilter.legacyOnly}
               className={`form-filter-btn band-filter-btn ${bandTone(0)}${
-                bandFilter === LEGACY_BAND ? " active" : ""
+                bandFilter.legacyOnly ? " active" : ""
               }`}
-              onClick={() => setBandFilter(LEGACY_BAND)}
+              data-testid="band-legacy"
+              onClick={() =>
+                setBandFilter(
+                  bandFilter.legacyOnly ? ALL_BANDS : { ...ALL_BANDS, legacyOnly: true },
+                )
+              }
             >
               Legacy % ({bandCounts.get(LEGACY_BAND)})
             </button>
@@ -420,7 +418,7 @@ export function MiningEntryList({
             ? "No entries match the search."
             : unrefinedOnly
               ? "Nothing unrefined to show."
-              : "No entries in this band."}
+              : "No entries in this band range."}
         </p>
       ) : groups ? (
         groups.map((group) => (

@@ -124,7 +124,7 @@ try {
   const ledgerText = await page.locator("#entry-list").innerText();
   assert(/B4/.test(ledgerText) && /B8/.test(ledgerText), "ledger bands missing");
 
-  await page.locator("#entry-list .band-filter-btn.band-tone-8").click();
+  await page.locator("#entry-list .band-filter-stop[data-band=\"8\"] .band-filter-tag").click();
   await page.waitForTimeout(400);
   const filtered = await page.locator("#entry-list .entry-row").count();
   assert(filtered >= 1, "band 8 filter returned nothing");
@@ -132,7 +132,7 @@ try {
     .locator("#entry-list .entry-row .band-badge.band-tone-4")
     .count();
   assert(stillB4 === 0, "band 8 filter still shows band 4 rows");
-  await page.locator("#entry-list .band-filter-bar .form-filter-btn").first().click();
+  await page.getByTestId("band-all").click();
 
   await page.locator("#entry-list .band-group-toggle input").check();
   await page.waitForTimeout(400);
