@@ -27,6 +27,19 @@ try {
   assert(box && heading && box.y < heading.y + heading.height + 20, "Info button sits in the header row");
   assert(box.x + box.width > panelBox.x + panelBox.width - 80, "Info button sits at the right edge of the panel");
 
+  // Top right, above the description, at desktop and phone widths.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const lead = await panel.locator(".panel-lead").first().boundingBox();
+    const btn = await button.boundingBox();
+    const head = await panel.getByRole("heading", { name: "Add entry" }).boundingBox();
+    const section = await panel.locator("section.panel").first().boundingBox();
+    assert(btn.y + btn.height <= lead.y + 1, `Info button is above the description at ${width}px`);
+    assert(btn.y < head.y + head.height, `Info button is on the title row at ${width}px`);
+    assert(btn.x + btn.width > section.x + section.width - 40, `Info button is at the right at ${width}px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
+
   await button.click();
   const card = panel.getByRole("dialog", { name: "Data sources" });
   await card.waitFor();
