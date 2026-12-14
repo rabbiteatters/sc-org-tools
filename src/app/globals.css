@@ -308,6 +308,19 @@ a {
   gap: var(--space-2) var(--space-4);
 }
 
+.panel-header-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.panel-header-title-row .panel-lead {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  max-width: none;
+}
+
 .help-text {
   margin: 0;
   color: var(--text-faint);
@@ -1917,9 +1930,111 @@ a {
 }
 
 .storage-toolbar {
-  display: grid;
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
+}
+
+.storage-toolbar {
+  gap: var(--space-3);
+}
+
+.storage-toolbar .category-dd {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 10rem;
+}
+
+.storage-toolbar .category-chip {
+  width: 100%;
+}
+
+.storage-toolbar .category-menu {
+  min-width: 100%;
+}
+
+/* One title width for every filter, so the values start at the same x. */
+.multi-dd-label {
+  flex: none;
+  width: 4rem;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.multi-dd-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.multi-dd .category-caret {
+  flex: none;
+  margin-left: auto;
+}
+
+.category-combo {
+  cursor: text;
+}
+
+.category-combo:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.category-combo[data-selected] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.category-combo-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  outline: none;
+  text-overflow: ellipsis;
+}
+
+.category-combo-input::placeholder {
+  color: var(--text);
+  opacity: 1;
+}
+
+.category-combo-input:focus::placeholder {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.category-combo-caret {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.category-option[data-active] {
+  background: var(--accent-soft);
+}
+
+.category-option b {
+  color: var(--accent);
+}
+
+.category-empty {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
 }
 
 .filter-group {
@@ -1949,6 +2064,130 @@ a {
 .detail-title .rarity-badge,
 .detail-title .form-badge {
   margin-left: 0;
+}
+
+/* Full-width table: Material takes a wider share, the other columns split the rest evenly. */
+.storage-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.storage-table th:first-child {
+  width: 34%;
+}
+
+.storage-table th.mid,
+.storage-table td.mid {
+  text-align: center;
+}
+
+.storage-table td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rarity tag in front of the material name; one fixed width and centered text keep every chip and name aligned. */
+.storage-table .rarity-badge.rarity-chip {
+  box-sizing: border-box;
+  width: 5rem;
+  margin: 0 var(--space-2) 0 0;
+  padding: 0 0.25rem;
+  justify-content: center;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.storage-table td:first-child .form-badge {
+  margin-left: var(--space-2);
+}
+
+/* Ungrouped lines: the name takes the room, quantity and quality sit together at the right edge. */
+.storage-table-lines th:first-child {
+  width: auto;
+}
+
+.storage-table-lines th.num:nth-child(2) {
+  width: 7rem;
+}
+
+.storage-table-lines th.num:nth-child(3) {
+  width: 8rem;
+}
+
+.storage-table-lines td.num,
+.storage-table-lines th.num {
+  text-align: right;
+}
+
+.storage-unit {
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+
+.th-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.2em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.storage-group-row th {
+  padding-top: var(--space-3);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.storage-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.storage-group-toggle:hover::before,
+.storage-group-toggle:focus-visible::before {
+  color: var(--text);
+}
+
+.storage-group-toggle::before {
+  content: "▾";
+  width: 1em;
+  color: var(--text-muted);
+}
+
+.storage-group-toggle[aria-expanded="false"]::before {
+  content: "▸";
+}
+
+.data-table-zebra tbody[data-grouped] tr.storage-row:nth-child(even):not(:hover):not([data-selected]) {
+  background: transparent;
+}
+
+.data-table-zebra tbody[data-grouped] tr.storage-row:nth-child(odd):not(:hover):not([data-selected]) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+/* Zebra rows from the text token, so contrast follows the active theme. */
+.data-table-zebra tbody tr:nth-child(even):not(:hover):not([data-selected]) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
 .data-table .num,
@@ -2113,6 +2352,14 @@ a {
   gap: var(--space-2);
 }
 
+.detail-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
 .detail-title {
   display: flex;
   flex-wrap: wrap;
@@ -2213,14 +2460,37 @@ a {
 }
 
 @media (max-width: 760px) {
+  .storage-table th:first-child {
+    width: 44%;
+  }
+
+  .storage-table.storage-table-lines th:first-child {
+    width: auto;
+  }
+
+  .storage-table-lines th.num:nth-child(2) {
+    width: 4.4rem;
+  }
+
+  .storage-table-lines th.num:nth-child(3) {
+    width: 4.6rem;
+  }
+
+  .storage-table-lines td,
+  .storage-table-lines th {
+    padding-inline: 0.2rem;
+  }
+
+  .storage-table td:first-child {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .storage-table td,
   .storage-table th {
     padding: var(--space-2) 0.12rem;
     white-space: normal;
-  }
-
-  .storage-table .th-extra {
-    display: none;
   }
 
   .storage-table .rarity-badge,
@@ -2229,6 +2499,59 @@ a {
     gap: 0.15rem;
     font-size: 0.65rem;
     letter-spacing: 0;
+  }
+
+  .storage-table .rarity-badge.rarity-chip {
+    display: inline-flex;
+    width: 3.2rem;
+    margin: 0 0.3rem 0 0;
+    padding: 0;
+    font-size: 0.5rem;
+    vertical-align: middle;
+  }
+
+  .storage-table td:first-child .storage-link {
+    display: inline-block;
+    max-width: calc(100% - 3.6rem);
+    vertical-align: middle;
+  }
+
+  .storage-table .storage-unit {
+    font-size: 0.5rem;
+  }
+
+  .storage-table td:first-child .form-badge {
+    margin-left: 0.25rem;
+    padding: 0 0.25rem;
+    font-size: 0.5rem;
+    line-height: 1.4;
+  }
+
+  .storage-table td.num {
+    white-space: nowrap;
+  }
+
+  .storage-table .th-count {
+    min-width: 1.2em;
+    padding: 0 0.25em;
+  }
+
+  .storage-meta {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .storage-meta .filter-label {
+    display: none;
+  }
+
+  .storage-meta .stock-seg-btn {
+    padding-inline: 0.2rem;
+    font-size: 0.6rem;
+  }
+
+  .storage-meta .stock-seg-dir {
+    padding-inline: 0.3rem;
   }
 
   .storage-table .storage-link,
@@ -2628,10 +2951,141 @@ a {
   gap: var(--space-2);
 }
 
+.stock-body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stock-body[hidden] {
+  display: none;
+}
+
+.stock-dock-minimized {
+  margin-bottom: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.stock-searchbar .stock-seg-btn {
+  align-self: stretch;
+}
+
+.stock-minimize-btn {
+  flex: none;
+  padding-inline: 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+}
+
 .stock-searchbar .stock-search {
   flex: 1;
   max-width: none;
   min-width: 0;
+}
+
+.stock-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-search-wrap .stock-search {
+  display: block;
+  width: 100%;
+}
+
+.suggest-menu {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.suggest-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggest-option[data-active] {
+  background: var(--accent-soft);
+}
+
+.suggest-chip {
+  flex: none;
+  min-width: 4.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--chip-tone, var(--accent)) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip-tone, var(--accent)) 16%, transparent);
+  color: color-mix(in srgb, var(--chip-tone, var(--accent)) 70%, var(--text));
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.suggest-chip[data-type="ore"] {
+  --chip-tone: hsl(30 80% 55%);
+}
+
+.suggest-chip[data-type="gem"] {
+  --chip-tone: hsl(290 65% 62%);
+}
+
+.suggest-chip[data-type="rarity"] {
+  --chip-tone: hsl(145 60% 48%);
+}
+
+.suggest-chip[data-type="location"] {
+  --chip-tone: hsl(205 75% 58%);
+}
+
+.suggest-chip[data-type="state"] {
+  --chip-tone: hsl(48 85% 50%);
+}
+
+.suggest-chip[data-type="type"] {
+  --chip-tone: hsl(175 60% 45%);
+}
+
+.suggest-chip[data-type="band"],
+.suggest-chip[data-type="quality"] {
+  --chip-tone: hsl(350 70% 60%);
+}
+
+.suggest-chip[data-type="logic"] {
+  --chip-tone: var(--text-muted);
+}
+
+.suggest-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest-hint {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
 }
 
 .stock-tools {
@@ -2653,26 +3107,24 @@ a {
 }
 
 .stock-band-ref {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr));
   gap: var(--space-1);
   margin: 0;
-  padding: 0 0 2px;
+  padding: 0;
   list-style: none;
   font-size: 0.6875rem;
   line-height: 1.2;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .stock-band-ref li {
-  flex: 0 0 auto;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.1rem 0.4rem;
+  gap: 0.05rem;
+  padding: 0.15rem 0.3rem;
   border: 1px solid color-mix(in srgb, var(--b) 40%, transparent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--b) 10%, transparent);
   white-space: nowrap;
 }
@@ -2804,6 +3256,42 @@ a {
 }
 
 @media (max-width: 640px) {
+  .storage-toolbar {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+
+  .storage-toolbar .category-dd {
+    position: relative;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .storage-toolbar .category-chip {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.7rem;
+  }
+
+  .storage-toolbar .multi-dd-label {
+    width: auto;
+  }
+
+  .storage-toolbar .category-menu {
+    right: auto;
+    min-width: 12rem;
+  }
+
+  .storage-toolbar .category-dd:nth-child(3) .category-menu {
+    right: 0;
+    left: auto;
+  }
+
+  .storage-toolbar .category-combo-input {
+    font-size: 0.7rem;
+  }
+
   .category-dd {
     position: static;
   }
@@ -2819,7 +3307,21 @@ a {
   gap: var(--space-2);
 }
 
-.storage-sort select {
+.storage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.storage-meta .help-text {
+  margin: 0;
+}
+
+.storage-sort select,
+.storage-location select {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: 6px;
@@ -2827,6 +3329,135 @@ a {
   color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
+}
+
+.rarity-filter-menu {
+  gap: var(--space-3);
+  min-width: 14rem;
+  padding: var(--space-3) var(--space-4);
+}
+
+.rarity-filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rarity-filter-hint {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.rarity-filter-all {
+  padding: 0.1rem var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.rarity-filter-all[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.rarity-filter-track {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 2rem;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.rarity-filter-rail,
+.rarity-filter-fill {
+  position: absolute;
+  left: calc(0.4rem - 1.5px);
+  width: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.rarity-filter-rail {
+  top: 10%;
+  bottom: 10%;
+  background: var(--border-strong);
+}
+
+.rarity-filter-fill {
+  background: var(--accent);
+}
+
+.rarity-filter-stop {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: inherit;
+}
+
+.rarity-filter-stop .rarity-badge.rarity-filter-tag {
+  box-sizing: border-box;
+  width: 5.5rem;
+  justify-content: center;
+  text-align: center;
+  margin: 0;
+  padding: 0.1rem 0;
+  font-size: 0.7rem;
+  opacity: 0.55;
+}
+
+.rarity-filter-stop.active .rarity-badge.rarity-filter-tag {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--tone);
+}
+
+.rarity-filter-dot {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
+.rarity-filter-stop.active .rarity-filter-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.rarity-filter-stop[data-end] .rarity-filter-dot {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rarity-filter-stop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (max-width: 640px) {
+  .rarity-filter-menu {
+    min-width: 0;
+  }
+
+  .rarity-filter-stop .rarity-badge.rarity-filter-tag {
+    letter-spacing: 0;
+  }
 }
 
 /* Info popup: small round button that opens a card of notes, anchored to its top-right corner. */

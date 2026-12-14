@@ -143,8 +143,8 @@ try {
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })
     .innerText();
-  if (!/Aluminum/.test(inventoryText) || !/Aluminum\s+COMMON\s+\d+(\.\d+)?\s+\d+(\.\d+)?\s+B\d/i.test(inventoryText)) {
-    throw new Error(`Inventory should show one Aluminum with both states: ${inventoryText}`);
+  if (!/Aluminum/.test(inventoryText) || !/COMMON\s*Aluminum\s*(RAW\s*)?B\d\s*\d+\s*\d+(\.\d+)?\s*SCU/i.test(inventoryText) || !/Aluminum\s*RAW/i.test(inventoryText)) {
+    throw new Error(`Inventory should list Aluminum per state and quality, with unrefined tagged Raw: ${inventoryText}`);
   }
   if (/Aluminum \(Ore\)/.test(inventoryText)) {
     throw new Error("Aluminum variants must not be listed separately");
@@ -159,7 +159,15 @@ try {
   if (summaryGems !== 1) {
     throw new Error("Summary gem list missing Hadanite");
   }
-  const storageHeaders = (await page.locator(".storage-table thead th").allInnerTexts()).join(" ").replace(/\s+/g, "");
+  const headersText = async () => (await page.locator(".storage-table thead th").allInnerTexts()).join(" ").replace(/\s+/g, "");
+  const lineHeaders = await headersText();
+  for (const label of ["Quantity", "Quality"]) {
+    if (!new RegExp(label, "i").test(lineHeaders)) {
+      throw new Error(`Ungrouped storage table missing ${label} column: ${lineHeaders}`);
+    }
+  }
+  await page.getByTestId("storage-group-name").click();
+  const storageHeaders = await headersText();
   for (const label of ["Unrefined", "Refined", "Highestquality"]) {
     if (!new RegExp(label, "i").test(storageHeaders)) {
       throw new Error(`Storage table missing ${label} column: ${storageHeaders}`);
