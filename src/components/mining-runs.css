@@ -217,6 +217,15 @@
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
+.quality-selector-inline .quality-selector-control {
+  cursor: text;
+}
+
+.quality-selector-inline-bar {
+  order: 10;
+  flex: 0 0 100%;
+}
+
 .quality-selector-menu .quality-hint {
   margin: 0;
 }

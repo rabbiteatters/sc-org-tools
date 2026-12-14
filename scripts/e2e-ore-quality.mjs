@@ -60,7 +60,6 @@ try {
   const form = page.locator("#add-entry form");
   await pickMaterial("Iron (Ore)");
   const bandValues = async () => {
-    await form.getByTestId("lot-quality").first().click();
     const values = await form
       .locator(".quality-selector-bar .band-chip")
       .evaluateAll((chips) => chips.map((chip) => chip.getAttribute("data-value")));
@@ -77,31 +76,37 @@ try {
     goldChips.join(",") === "264,553,644,786,864,916,959,1000",
     `Gold chips: ${goldChips}`,
   );
+  assert((await form.locator(".quality-selector-inline-bar").count()) === 1, "Wide rows show the band bar inline");
+  assert((await form.locator(".quality-selector-menu").count()) === 0, "No dropdown when the bar is inline");
+  assert((await form.locator(".quality-selector-caret").count()) === 0, "No caret when the bar is inline");
   await form.locator(".quality-selector-bar .band-chip[data-band='4']").first().click();
-  assert(
-    (await form.locator(".quality-selector-menu").count()) === 0,
-    "Picking a band closes the dropdown",
-  );
   assert(
     (await form.getByTestId("lot-quality").first().inputValue()) === "786",
     "Gold band 4 chip should set quality 786",
   );
-
-  await form.getByTestId("lot-quality").first().blur();
-  await form.getByTestId("lot-quality").first().focus();
-  assert((await form.locator(".quality-selector-menu").count()) === 1, "Focusing quality opens the band bar");
   assert((await form.locator("select").count()) === 0, "Quality and band are one control, no separate band select");
-  await page.keyboard.press("Tab");
-  assert((await form.locator(".quality-selector-menu").count()) === 0, "Tabbing away closes the band bar");
-
-  await page.keyboard.press("Escape");
-  const control = await form.locator(".quality-selector-control").first().boundingBox();
-  await page.mouse.click(control.x + control.width - 40, control.y + control.height / 2);
-  assert((await form.locator(".quality-selector-menu").count()) === 1, "Clicking anywhere on the quality field opens the band bar");
   const qty = await form.getByTestId("lot-quantity").first().boundingBox();
   const rowBox = await form.getByTestId("run-lot").first().boundingBox();
   assert(rowBox.x + rowBox.width - (qty.x + qty.width) < 60, "SCU quantity stays at the right of the lot row");
+
+  // Narrow rows fall back to the dropdown
+  await page.setViewportSize({ width: 480, height: 1000 });
+  await page.waitForSelector(".quality-selector-caret");
+  assert((await form.locator(".quality-selector-inline-bar").count()) === 0, "Narrow rows hide the inline bar");
+  await form.getByTestId("lot-quality").first().blur();
+  await form.getByTestId("lot-quality").first().focus();
+  assert((await form.locator(".quality-selector-menu").count()) === 1, "Focusing quality opens the band bar");
   await page.keyboard.press("Tab");
+  assert((await form.locator(".quality-selector-menu").count()) === 0, "Tabbing away closes the band bar");
+  await form.locator(".quality-selector-control").first().scrollIntoViewIfNeeded();
+  const control = await form.locator(".quality-selector-control").first().boundingBox();
+  await page.mouse.click(control.x + control.width - 40, control.y + control.height / 2);
+  assert((await form.locator(".quality-selector-menu").count()) === 1, "Clicking anywhere on the quality field opens the band bar");
+  await form.locator(".quality-selector-menu .band-chip[data-band='2']").click();
+  assert((await form.locator(".quality-selector-menu").count()) === 0, "Picking a band closes the dropdown");
+  assert((await form.getByTestId("lot-quality").first().inputValue()) === "553", "Gold band 2 chip sets 553");
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.waitForSelector(".quality-selector-inline-bar");
 
   const ironLive = await logHaul({
     material: "Iron (Ore)",

@@ -15,6 +15,9 @@ import {
 } from "@/lib/ore-quality-types";
 import { PICKED_UP_QUALITIES } from "@/lib/mining-types";
 
+/** Row width (px) at which the full band bar fits on its own line, so no dropdown is needed. */
+const INLINE_BAR_MIN_WIDTH = 480;
+
 type LotQualityProps = {
   value: string;
   onChange: (value: string) => void;
@@ -30,11 +33,22 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [inline, setInline] = useState(false);
   const menuId = useId();
   const parsed = value.trim() === "" ? null : Number(value);
   const quality = parsed != null && Number.isFinite(parsed) ? clampQuality(parsed) : null;
   const band = quality != null ? bandForQuality(quality) : null;
   const oreName = ore?.name ?? "this ore";
+
+  useEffect(() => {
+    const row = rootRef.current?.parentElement;
+    if (!row) return;
+    const measure = () => setInline(row.clientWidth >= INLINE_BAR_MIN_WIDTH);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -45,115 +59,130 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
+  const menuOpen = open && !inline;
+
+  const bar = (
+    <div className="quality-selector-bar band-chip-row">
+      {QUALITY_BANDS.map((entry) => {
+        const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
+        const target = oreValue ?? entry.min;
+        const active = band?.band === entry.band;
+        return (
+          <button
+            key={entry.band}
+            type="button"
+            className={`band-chip ${bandTone(entry.band)}${active ? " active" : ""}`}
+            tabIndex={-1}
+            data-band={entry.band}
+            data-value={target}
+            title={
+              oreValue != null
+                ? `${oreName} band ${entry.band}: quality ${formatBandRange(entry)} → ${oreValue}`
+                : `Band ${entry.band}: quality ${formatBandRange(entry)}`
+            }
+            onClick={() => {
+              onChange(String(target));
+              setOpen(false);
+            }}
+          >
+            <span className="band-chip-label">{bandLabel(entry.band)}</span>
+            <span className="band-chip-value">{oreValue ?? formatBandRange(entry)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div
-      className="lot-quality quality-selector"
-      ref={rootRef}
-      onBlur={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.stopPropagation();
-          setOpen(false);
-        }
-      }}
-    >
+    <>
       <div
-        className="quality-selector-control"
-        onClick={() => {
-          setOpen(true);
-          inputRef.current?.focus();
+        className={`lot-quality quality-selector${inline ? " quality-selector-inline" : ""}`}
+        ref={rootRef}
+        onBlur={(event) => {
+          if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.stopPropagation();
+            setOpen(false);
+          }
         }}
       >
-        <input
-          ref={inputRef}
-          type="number"
-          inputMode="numeric"
-          step="1"
-          min="0"
-          max={QUALITY_MAX}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onFocus={() => setOpen(true)}
-          placeholder="710"
-          role="combobox"
-          aria-expanded={open}
-          aria-haspopup="true"
-          aria-controls={open ? menuId : undefined}
-          aria-label={`Quality 0 to 1000 for ${label}`}
-          data-testid="lot-quality"
-        />
-        {band ? (
-          <span
-            className={`band-badge ${bandTone(band.band)}`}
-            data-testid="live-band"
-            title={`Band ${band.band} (${formatBandRange(band)})`}
-          >
-            <span className="band-badge-band">{bandLabel(band.band)}</span>
-          </span>
-        ) : (
-          <span className="band-badge band-badge-empty">B–</span>
-        )}
-        <button
-          type="button"
-          className="quality-selector-caret"
-          aria-label={`Quality bands for ${label}`}
-          aria-expanded={open}
-          tabIndex={-1}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((current) => !current);
+        <div
+          className="quality-selector-control"
+          onClick={() => {
+            setOpen(true);
+            inputRef.current?.focus();
           }}
         >
-          ▾
-        </button>
-      </div>
-      {open ? (
-        <div
-          className="quality-selector-menu"
-          id={menuId}
-          role="group"
-          aria-label={`Quality bands for ${oreName}`}
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <div className="quality-selector-bar band-chip-row">
-            {QUALITY_BANDS.map((entry) => {
-              const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
-              const target = oreValue ?? entry.min;
-              const active = band?.band === entry.band;
-              return (
-                <button
-                  key={entry.band}
-                  type="button"
-                  className={`band-chip ${bandTone(entry.band)}${active ? " active" : ""}`}
-                  tabIndex={-1}
-                  data-band={entry.band}
-                  data-value={target}
-                  title={
-                    oreValue != null
-                      ? `${oreName} band ${entry.band}: quality ${formatBandRange(entry)} → ${oreValue}`
-                      : `Band ${entry.band}: quality ${formatBandRange(entry)}`
-                  }
-                  onClick={() => {
-                    onChange(String(target));
-                    setOpen(false);
-                  }}
-                >
-                  <span className="band-chip-label">{bandLabel(entry.band)}</span>
-                  <span className="band-chip-value">{oreValue ?? formatBandRange(entry)}</span>
-                </button>
-              );
-            })}
+          <input
+            ref={inputRef}
+            type="number"
+            inputMode="numeric"
+            step="1"
+            min="0"
+            max={QUALITY_MAX}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onFocus={() => setOpen(true)}
+            placeholder="710"
+            role={inline ? undefined : "combobox"}
+            aria-expanded={inline ? undefined : menuOpen}
+            aria-haspopup={inline ? undefined : "true"}
+            aria-controls={menuOpen ? menuId : undefined}
+            aria-label={`Quality 0 to 1000 for ${label}`}
+            data-testid="lot-quality"
+          />
+          {band ? (
+            <span
+              className={`band-badge ${bandTone(band.band)}`}
+              data-testid="live-band"
+              title={`Band ${band.band} (${formatBandRange(band)})`}
+            >
+              <span className="band-badge-band">{bandLabel(band.band)}</span>
+            </span>
+          ) : (
+            <span className="band-badge band-badge-empty">B–</span>
+          )}
+          {inline ? null : (
+            <button
+              type="button"
+              className="quality-selector-caret"
+              aria-label={`Quality bands for ${label}`}
+              aria-expanded={menuOpen}
+              tabIndex={-1}
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpen((current) => !current);
+              }}
+            >
+              ▾
+            </button>
+          )}
+        </div>
+        {menuOpen ? (
+          <div
+            className="quality-selector-menu"
+            id={menuId}
+            role="group"
+            aria-label={`Quality bands for ${oreName}`}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            {bar}
+            <p className="quality-hint">
+              {ore
+                ? `${oreName}: each band shows its in-game quality value.`
+                : "Shared band cut-offs; pick a band or type the in-game quality."}
+            </p>
           </div>
-          <p className="quality-hint">
-            {ore
-              ? `${oreName}: each band shows its in-game quality value.`
-              : "Shared band cut-offs; pick a band or type the in-game quality."}
-          </p>
+        ) : null}
+      </div>
+      {inline ? (
+        <div className="quality-selector-inline-bar" role="group" aria-label={`Quality bands for ${oreName}`}>
+          {bar}
         </div>
       ) : null}
-    </div>
+    </>
   );
 }
 
