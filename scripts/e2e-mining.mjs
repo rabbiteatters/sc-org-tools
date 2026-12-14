@@ -18,7 +18,25 @@ const dragRarity = async (page, from, to) => {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
   await page.mouse.up();
 };
-const pickFilter = async (page, testId, labels) => {
+const chipLayout = (page) =>
+  page.locator("#storage .storage-row").evaluateAll((rows) => {
+    const chips = rows.map((row) => row.querySelector(".rarity-chip")).filter(Boolean);
+    const off = chips.map((chip) => {
+      const range = document.createRange();
+      range.selectNodeContents(chip);
+      const text = range.getBoundingClientRect();
+      const box = chip.getBoundingClientRect();
+      return Math.abs(text.left + text.width / 2 - (box.left + box.width / 2));
+    });
+    const cols = [...document.querySelectorAll("#storage .storage-table thead th.num")].map((th) => th.getBoundingClientRect().width);
+    return {
+      widths: [...new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().width * 10) / 10))],
+      maxOff: Math.max(...off),
+      clipped: chips.some((chip) => chip.scrollWidth > chip.clientWidth + 1),
+      cols: [...new Set(cols.map((width) => Math.round(width)))],
+      count: chips.length,
+    };
+  });const pickFilter = async (page, testId, labels) => {
   await page.getByTestId(testId).click();
   const menu = page.locator(".multi-dd[data-open] .category-menu");
   await menu.waitFor();
@@ -229,6 +247,10 @@ try {
     return !!chip && !!link && !!(chip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) && chip.closest("td") === link.closest("td");
   });
   if (!chipFirst) throw new Error("The rarity chip should sit in front of the material name");
+  const layout = await chipLayout(page);
+  if (layout.count < 3 || layout.widths.length !== 1 || layout.maxOff > 1.5 || layout.clipped || layout.cols.length !== 1) {
+    throw new Error(`Rarity chips should share one width with centered text, and quantity columns one width: ${JSON.stringify(layout)}`);
+  }
   const chipHeight = await page.locator("#storage .storage-row .rarity-chip").first().evaluate((chip) => chip.getBoundingClientRect().height);
   if (chipHeight > 18) throw new Error(`Rarity chip should be small, got ${chipHeight}px high`);
   if (at("highestquality") < 0 || at("avg") >= 0 || at("quantity") >= 0) {
@@ -363,6 +385,10 @@ try {
   }));
   if (phone.overflow) throw new Error("Storage list should not overflow at 390px");
   if (!phone.chipFirst) throw new Error("The rarity chip should stay in front of the name at 390px");
+  const phoneLayout = await chipLayout(page);
+  if (phoneLayout.widths.length !== 1 || phoneLayout.maxOff > 1.5 || phoneLayout.clipped || phoneLayout.cols.length !== 1) {
+    throw new Error(`Rarity chips and quantity columns should stay uniform at 390px: ${JSON.stringify(phoneLayout)}`);
+  }
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.waitForTimeout(600);

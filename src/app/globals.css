@@ -1756,14 +1756,23 @@ a {
   margin-left: 0;
 }
 
-/* Small rarity tag in front of a material name; fixed width keeps names aligned. */
+/* Small rarity tag in front of a material name; one fixed width keeps every chip and name aligned. */
 .storage-table .rarity-badge.rarity-chip {
-  min-width: 4.5rem;
+  box-sizing: border-box;
+  width: 5rem;
   margin: 0 var(--space-2) 0 0;
-  padding: 0 0.35rem;
+  padding: 0 0.25rem;
   justify-content: center;
   font-size: 0.625rem;
   line-height: 1.4;
+  text-align: center;
+}
+
+/* Quantity columns share one width, so the gap between them stays even. */
+.storage-table th.num,
+.storage-table td.num {
+  width: 7rem;
+  min-width: 7rem;
 }
 
 /* Zebra rows from the text token, so contrast follows the active theme. */
@@ -2052,9 +2061,16 @@ a {
   }
 
   .storage-table .rarity-badge.rarity-chip {
-    min-width: 3.4rem;
+    width: 3.9rem;
     margin-right: 0.25rem;
+    padding: 0;
     font-size: 0.55rem;
+  }
+
+  .storage-table th.num,
+  .storage-table td.num {
+    width: 3.4rem;
+    min-width: 0;
   }
 
   .storage-table .storage-link,
