@@ -86,6 +86,12 @@ try {
   if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
     throw new Error(`epic++ should show epic and legendary only: ${epicPlus}`);
   }
+  await page.getByLabel("Search materials").fill("gems");
+  const gemRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  if (gemRows.some((mark) => !mark)) throw new Error("gems should show only gem rows");
+  await page.getByLabel("Search materials").fill("ore");
+  const oreRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  if (oreRows.some((mark) => mark)) throw new Error("ore should hide gem rows");
   await page.getByLabel("Search materials").fill(">850");
   const highValues = await page.locator("#storage .storage-row .band-badge-value").allInnerTexts();
   if (highValues.length < 1 || highValues.some((text) => Number(text) <= 850)) {

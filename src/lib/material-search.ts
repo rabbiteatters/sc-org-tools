@@ -13,6 +13,7 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  *   b5+    >b4    <b6    b5++   b3-b6                         quality band (1-8)
  * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
  * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
+ * The exact words ore / gem (or ores / gems) filter by material type.
  * A "+" between two terms (or on its own) means "and": epic+900+ = epic + 900+ = epic 900+.
  */
 
@@ -22,7 +23,15 @@ type RangeFilter = { kind: RangeKind; min: number; max: number };
 
 type Operand = { kind: RangeKind; value: number };
 
-export type ParsedSearch = { words: string[]; ranges: RangeFilter[] };
+type MaterialKind = "ore" | "gem";
+
+export type ParsedSearch = { words: string[]; ranges: RangeFilter[]; kinds: MaterialKind[] };
+
+export function searchIsEmpty(search: ParsedSearch): boolean {
+  return !search.words.length && !search.ranges.length && !search.kinds.length;
+}
+
+const KIND_WORDS: Record<string, MaterialKind> = { ore: "ore", ores: "ore", gem: "gem", gems: "gem" };
 
 const RANKED: MaterialRarity[] = RARITY_ORDER.filter((rarity) => rarity !== "unknown");
 
@@ -77,8 +86,14 @@ function parseTerm(word: string): RangeFilter | null {
 export function parseSearch(query: string): ParsedSearch {
   const words: string[] = [];
   const ranges: RangeFilter[] = [];
+  const kinds: MaterialKind[] = [];
   for (const token of query.toLowerCase().split(/\s+/).filter(Boolean)) {
     if (token === "+") continue;
+    const kind = KIND_WORDS[token];
+    if (kind) {
+      if (!kinds.includes(kind)) kinds.push(kind);
+      continue;
+    }
     const whole = parseTerm(token);
     if (whole) {
       ranges.push(whole);
@@ -90,20 +105,21 @@ export function parseSearch(query: string): ParsedSearch {
       else words.push(part);
     }
   }
-  return { words, ranges };
+  return { words, ranges, kinds };
 }
 
 export function matchesMaterialSearch(
-  item: { name: string; rarity: MaterialRarity; quality: number | null },
+  item: { name: string; rarity: MaterialRarity; quality: number | null; isGem: boolean },
   search: ParsedSearch | string,
 ): boolean {
-  const { words, ranges } = typeof search === "string" ? parseSearch(search) : search;
+  const { words, ranges, kinds } = typeof search === "string" ? parseSearch(search) : search;
   const name = item.name.toLowerCase();
   const label = rarityLabel(item.rarity).toLowerCase();
   const wordsOk = words.every(
     (word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)),
   );
   if (!wordsOk) return false;
+  if (kinds.length && !kinds.includes(item.isGem ? "gem" : "ore")) return false;
   return ranges.every((range) => {
     if (range.kind === "rarity") {
       const rank = RANKED.indexOf(item.rarity);

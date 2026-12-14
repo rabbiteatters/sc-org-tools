@@ -108,6 +108,18 @@ try {
     ["epic+b5++", (c) => ["epic", "legendary"].includes(c.rarity) && c.quality >= 800],
     ["epic++ 900++", (c) => ["epic", "legendary"].includes(c.rarity) && c.quality >= 900],
   ];
+  const gemMarks = () =>
+    dock.locator("li.stock-cell").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  for (const [term, expectGem] of [["gems", true], ["gem", true], ["ore", false], ["ores", false]]) {
+    await search.fill(term);
+    const marks = await gemMarks();
+    if (marks.length < 1 || marks.some((mark) => mark !== expectGem)) {
+      fail(`"${term}" should list only ${expectGem ? "gems" : "ore"}`);
+    }
+  }
+  await search.fill("gems rare++");
+  const gemRare = await cellInfo();
+  if (gemRare.some((c) => !["rare", "epic", "legendary"].includes(c.rarity))) fail("gems + rarity range should combine");
   for (const [term, ok] of rangeCases) {
     await search.fill(term);
     const cellsNow = await cellInfo();
