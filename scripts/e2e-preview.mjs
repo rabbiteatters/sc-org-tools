@@ -34,6 +34,30 @@ function step(name) {
   console.log(JSON.stringify({ ok: true, step: name }));
 }
 
+const dragRarity = async (page, from, to) => {
+  const stop = (name) => page.getByTestId(`storage-filter-rarity-${name}`);
+  if (!(await stop(from).isVisible())) await page.getByTestId("storage-filter-rarity").click();
+  await page.mouse.move(0, 0);
+  const lower = (await stop(from).boundingBox()).y > (await stop(to).boundingBox()).y ? from : to;
+  await stop(lower).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const a = await stop(from).boundingBox();
+  const b = await stop(to).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+};
+const pickFilter = async (page, testId, labels) => {
+  await page.getByTestId(testId).click();
+  const menu = page.locator(".multi-dd[data-open] .category-menu");
+  await menu.waitFor();
+  for (const label of labels) {
+    await menu.locator(".category-option").filter({ hasText: new RegExp(`^${label}$`) }).locator("input").click();
+  }
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+};
 try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
@@ -212,6 +236,7 @@ try {
   if ((await readCells()).length !== 0) throw new Error("Search with no match should list nothing");
   await search.fill("");
   if ((await readCells()).length < 20) throw new Error("Clearing search should restore the list");
+  await search.press("Escape");
   const searchBox = await search.boundingBox();
   const listBox = await stockLists.getByTestId("stock-viewport").boundingBox();
   const modeBox = await modeGroup.boundingBox();
@@ -225,12 +250,17 @@ try {
   step("summary-stock-lists");
 
   await page.getByRole("tab", { name: "View storage", exact: true }).click();
-  const storageRows = page.locator("#storage .storage-row");
+  await page.getByRole("group", { name: "Sort storage list", exact: true }).getByRole("button", { name: "Rarity", exact: true }).click();
+  if ((await page.getByTestId("storage-sort-dir").getAttribute("title")) !== "Legendary first") {
+    await page.getByTestId("storage-sort-dir").click();
+  }
+  const storageRows = page.locator("#storage .storage-row:not([data-continued])");
+  await page.waitForFunction(() => document.querySelector("#storage .storage-row")?.textContent?.includes("Quantainium"), null, { timeout: 5000 }).catch(() => {});
   const firstRow = await storageRows.first().innerText();
   if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {
     throw new Error(`Storage should list Quantainium first (rarity desc): ${firstRow}`);
   }
-  await page.getByRole("button", { name: "Rare+", exact: true }).click();
+  await dragRarity(page, "common", "rare");
   if ((await storageRows.count()) !== 5) {
     throw new Error(`Rare+ should show 5 demo materials, got ${await storageRows.count()}`);
   }
