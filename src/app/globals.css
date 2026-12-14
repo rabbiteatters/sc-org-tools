@@ -1636,8 +1636,8 @@ a {
 }
 
 .storage-toolbar .category-dd {
-  flex: 0 0 17rem;
-  width: 17rem;
+  flex: 0 0 15rem;
+  width: 15rem;
 }
 
 .storage-toolbar .category-chip {
@@ -1648,9 +1648,12 @@ a {
   min-width: 100%;
 }
 
+/* One title width for every filter, so the values start at the same x. */
 .multi-dd-label {
   flex: none;
+  width: 4rem;
   color: var(--text-muted);
+  text-align: left;
 }
 
 .multi-dd-value {
@@ -1754,6 +1757,18 @@ a {
 .detail-title .rarity-badge,
 .detail-title .form-badge {
   margin-left: 0;
+}
+
+/* Shrink the table to its content so rows do not trail off into empty space. */
+.storage-table {
+  width: auto;
+  min-width: 32rem;
+  max-width: 100%;
+}
+
+.storage-table th:first-child,
+.storage-table td:first-child {
+  min-width: 15rem;
 }
 
 /* Small rarity tag in front of a material name; one fixed width keeps every chip and name aligned. */
@@ -2048,6 +2063,16 @@ a {
 }
 
 @media (max-width: 760px) {
+  .storage-table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .storage-table th:first-child,
+  .storage-table td:first-child {
+    min-width: 0;
+  }
+
   .storage-table td,
   .storage-table th {
     padding: var(--space-2) 0.12rem;

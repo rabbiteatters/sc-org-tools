@@ -214,11 +214,15 @@ try {
     items.map((item) => ({
       width: Math.round(item.getBoundingClientRect().width),
       left: Math.round(item.getBoundingClientRect().left),
+      valueX: Math.round(item.querySelector(".multi-dd-value, .category-combo-input").getBoundingClientRect().left - item.getBoundingClientRect().left),
       clipped: [...item.querySelectorAll(".multi-dd-value")].some((value) => value.scrollWidth > value.clientWidth),
     })),
   );
   if (filterBoxes.length < 3 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
     throw new Error(`Filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
+  }
+  if (new Set(filterBoxes.map((box) => box.valueX)).size !== 1) {
+    throw new Error(`Every filter title should take the same space before its value: ${JSON.stringify(filterBoxes)}`);
   }
   const gaps = filterBoxes.slice(1).map((box, index) => box.left - (filterBoxes[index].left + filterBoxes[index].width));
   if (new Set(gaps).size !== 1) throw new Error(`Filters should be evenly spaced: ${gaps}`);
@@ -255,6 +259,8 @@ try {
     return !!chip && !!link && !!(chip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) && chip.closest("td") === link.closest("td");
   });
   if (!chipFirst) throw new Error("The rarity chip should sit in front of the material name");
+  const tableWidth = await page.getByTestId("storage-table").evaluate((table) => table.getBoundingClientRect().width);
+  if (tableWidth > 700) throw new Error(`Storage table should hug its content, not stretch: ${tableWidth}px`);
   const layout = await chipLayout(page);
   if (layout.count < 3 || layout.widths.length !== 1 || layout.maxOff > 1.5 || layout.clipped || layout.cols.length !== 1 || layout.gap < 16) {
     throw new Error(`Rarity chips should share one width with centered text, and quantity columns one width: ${JSON.stringify(layout)}`);
