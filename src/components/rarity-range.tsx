@@ -17,6 +17,7 @@ type Handle = "low" | "high";
 /** Vertical range slider with two draggable handles snapping to labelled stops. */
 export function RarityRange({ stops, low, high, onChange, label = "Rarity range" }: RarityRangeProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ handle: Handle; anchor: number; free: boolean } | null>(null);
   const last = stops.length - 1;
   const clamp = (value: number) => Math.max(0, Math.min(last, value));
 
@@ -31,18 +32,24 @@ export function RarityRange({ stops, low, high, onChange, label = "Rarity range"
     else onChange(low, Math.max(index, low));
   };
 
-  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
+  const startDrag = (handle: Handle) => (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    // Stacked handles can be pulled either way; the other one stays put.
+    dragRef.current = { handle, anchor: handle === "low" ? high : low, free: low === high };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus();
   };
 
   const drag = (handle: Handle) => (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    move(handle, indexAt(event.clientY));
+    const index = indexAt(event.clientY);
+    const state = dragRef.current;
+    if (state?.free) onChange(Math.min(index, state.anchor), Math.max(index, state.anchor));
+    else move(handle, index);
   };
 
   const endDrag = (event: PointerEvent<HTMLDivElement>) => {
+    dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -62,6 +69,11 @@ export function RarityRange({ stops, low, high, onChange, label = "Rarity range"
               : 0;
     if (step === 0) return;
     event.preventDefault();
+    if (low === high) {
+      if (step < 0) onChange(clamp(low + step), high);
+      else onChange(low, clamp(high + step));
+      return;
+    }
     move(handle, clamp(current + step));
   };
 
@@ -99,7 +111,7 @@ export function RarityRange({ stops, low, high, onChange, label = "Rarity range"
               data-handle={handle}
               className="rarity-range-handle"
               style={{ top: `${percent(index)}%` }}
-              onPointerDown={startDrag}
+              onPointerDown={startDrag(handle)}
               onPointerMove={drag(handle)}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}

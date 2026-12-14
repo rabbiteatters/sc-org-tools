@@ -71,6 +71,30 @@ try {
   await low.press("End");
   assert((await range()).join("-") === "Legendary-Legendary", `Handles stop at each other: ${await range()}`);
 
+  // Stacked handles can be pulled either way, whichever is grabbed
+  const drag = async (handle, rows) => {
+    await handle.scrollIntoViewIfNeeded();
+    const rect = await handle.boundingBox();
+    const px = rect.x + rect.width / 2;
+    const py = rect.y + rect.height / 2;
+    await page.mouse.move(px, py);
+    await page.mouse.down();
+    await page.mouse.move(px, py + rows * 36, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag(high, -2);
+  assert((await range()).join("-") === "Rare-Legendary", `Stacked handle dragged up: ${await range()}`);
+  await low.press("End");
+  await drag(low, 1);
+  assert((await range()).join("-") === "Legendary-Legendary", `Stacked at the end stays put: ${await range()}`);
+  await low.press("Home");
+  await high.press("Home");
+  assert((await range()).join("-") === "Common-Common", `Both stacked at Common: ${await range()}`);
+  await drag(low, 3);
+  assert((await range()).join("-") === "Common-Epic", `Stacked handle dragged down: ${await range()}`);
+  await high.press("End");
+  await low.press("End");
+
   // Legendary only, unknown off
   if (unknownCount > 0) await unknownBox.click();
   const legendaryOnly = await shown();
