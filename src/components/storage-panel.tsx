@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
+import { MaterialSortControls } from "@/components/material-sort-controls";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
+import { compareMaterials } from "@/lib/material-sort";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
 import {
@@ -250,13 +252,23 @@ function SortHeader({
   sort,
   onSort,
   className,
+  plain,
 }: {
   label: ReactNode;
   sortKey: SortKey;
   sort: SortState;
   onSort: (key: SortKey) => void;
   className?: string;
+  /** Sorting lives elsewhere (the dock controls), so the header is just a label. */
+  plain?: boolean;
 }) {
+  if (plain) {
+    return (
+      <th scope="col" className={className}>
+        {label}
+      </th>
+    );
+  }
   const active = sort.key === sortKey;
   return (
     <th
@@ -531,6 +543,7 @@ export function StoragePanel({
   crewmates,
   category = NO_CATEGORIES,
   includeEmpty,
+  sortFromDock,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
@@ -543,6 +556,8 @@ export function StoragePanel({
   catalogNames?: string[];
   /** Set by the Storage page, which owns the "show empty" switch; hides the panel's own toggle. */
   includeEmpty?: boolean;
+  /** Order by the dock's Name / Rarity controls (shared state) instead of the local sort. */
+  sortFromDock?: boolean;
 }) {
   const allItems = catalogNames != null;
   const route = useMiningRoute();
@@ -552,6 +567,8 @@ export function StoragePanel({
     : null;
   const shared = useMiningSearch();
   const query = shared?.query ?? "";
+  const dockSort = sortFromDock && shared ? shared : null;
+  const dockOrder = dockSort?.sort;
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
   const [usedUpToggle, setShowUsedUp] = useState(allItems);
@@ -601,8 +618,16 @@ export function StoragePanel({
           search,
         ),
       )
-      .sort((a, b) => compareRows(a, b, sort));
-  }, [rows, query, rarityFilter, showUsedUp, sort, category]);
+      .sort((a, b) =>
+        dockOrder
+          ? compareMaterials(
+              { name: a.material.name, rarity: a.material.rarity },
+              { name: b.material.name, rarity: b.material.rarity },
+              dockOrder,
+            )
+          : compareRows(a, b, sort),
+      );
+  }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder]);
 
   const selected = selectedKey
     ? materials.find((m) => m.key === selectedKey)
@@ -720,6 +745,17 @@ export function StoragePanel({
               </button>
             ) : null}
           </div>
+          {dockSort ? (
+            <div className="storage-sort" data-testid="storage-sort-dock">
+              <span className="filter-label">Sort by</span>
+              <MaterialSortControls
+                sort={dockSort.sort}
+                onChange={dockSort.setSort}
+                label="Sort storage list"
+                dirTestId="storage-sort-dir"
+              />
+            </div>
+          ) : (
           <label className="storage-sort">
             <span className="filter-label">Sort by</span>
             <select
@@ -738,6 +774,7 @@ export function StoragePanel({
               ))}
             </select>
           </label>
+          )}
         </div>
 
         <p className="help-text" role="status" data-testid="storage-count">
@@ -753,18 +790,17 @@ export function StoragePanel({
           </p>
         ) : (
           <div className="data-table-wrap">
-            <table className="data-table storage-table" data-testid="storage-table">
+            <table className="data-table data-table-zebra storage-table" data-testid="storage-table">
               <thead>
                 <tr>
-                  <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} />
-                  <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} />
+                  <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} plain={dockSort != null} />
                   {stateFilter !== "refined" ? (
-                    <SortHeader label={<>Unref<span className="th-extra">ined</span></>} sortKey="raw" sort={sort} onSort={handleSort} className="num" />
+                    <SortHeader label={<>Unref<span className="th-extra">ined</span></>} sortKey="raw" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
                   ) : null}
                   {stateFilter !== "raw" ? (
-                    <SortHeader label={<>Ref<span className="th-extra">ined</span></>} sortKey="refined" sort={sort} onSort={handleSort} className="num" />
+                    <SortHeader label={<>Ref<span className="th-extra">ined</span></>} sortKey="refined" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
                   ) : null}
-                  <SortHeader label={<>Highest<span className="th-extra"> quality</span></>} sortKey="quality" sort={sort} onSort={handleSort} />
+                  <SortHeader label={<>Highest<span className="th-extra"> quality</span></>} sortKey="quality" sort={sort} onSort={handleSort} plain={dockSort != null} />
                 </tr>
               </thead>
               <tbody>
@@ -782,6 +818,12 @@ export function StoragePanel({
                       }}
                     >
                       <td>
+                        <span
+                          className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
+                          title={`Rarity: ${rarityLabel(material.rarity)}`}
+                        >
+                          {rarityLabel(material.rarity)}
+                        </span>
                         <a
                           className="storage-link"
                           href={miningHref("storage", material.name)}
@@ -793,11 +835,6 @@ export function StoragePanel({
                             ◆
                           </span>
                         ) : null}
-                      </td>
-                      <td>
-                        <span className={`rarity-badge rarity-badge-${material.rarity}`}>
-                          {rarityLabel(material.rarity)}
-                        </span>
                       </td>
                       {stateFilter !== "refined" ? (
                         <td className="num">

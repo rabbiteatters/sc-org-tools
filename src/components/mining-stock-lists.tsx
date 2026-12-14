@@ -18,6 +18,8 @@ import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { BandChip } from "@/components/quality-band";
+import { MaterialSortControls } from "@/components/material-sort-controls";
+import { compareMaterials, DEFAULT_MATERIAL_SORT, type MaterialSort } from "@/lib/material-sort";
 import { SEARCH_CONTEXT, useMiningSearch } from "@/components/mining-search";
 import { useMiningRoute } from "@/lib/mining-route";
 import { matchesMaterialSearch, parseSearch, searchIsEmpty } from "@/lib/material-search";
@@ -98,18 +100,10 @@ function shortLabels(names: string[]): Map<string, string> {
   return labels;
 }
 
-type SortKey = "name" | "rarity";
-type SortDir = "asc" | "desc";
-
 const MODE_OPTIONS: { key: StockMode; label: string }[] = [
   { key: "unrefined", label: "Unrefined" },
   { key: "refined", label: "Refined" },
   { key: "mixed", label: "Mixed" },
-];
-
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: "name", label: "Name" },
-  { key: "rarity", label: "Rarity" },
 ];
 
 function formatQty(value: number): string {
@@ -251,18 +245,8 @@ function pick(form: FormStock) {
   };
 }
 
-function sortRows(rows: StockRow[], key: SortKey, dir: SortDir): StockRow[] {
-  const sign = dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    if (key === "rarity") {
-      const byRarity = RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
-      if (a.rarity === "unknown" && b.rarity !== "unknown") return 1;
-      if (b.rarity === "unknown" && a.rarity !== "unknown") return -1;
-      if (byRarity !== 0) return sign * byRarity;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-    }
-    return sign * a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-  });
+function sortRows(rows: StockRow[], sort: MaterialSort): StockRow[] {
+  return [...rows].sort((a, b) => compareMaterials(a, b, sort));
 }
 
 function cellTitle(row: StockRow, mode: StockMode): string {
@@ -338,11 +322,11 @@ export function StockLists({
   onExpandedChange?: (expanded: boolean) => void;
   onCappedChange?: (capped: boolean) => void;
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>("name");
-  const [dir, setDir] = useState<SortDir>("asc");
-
   const [mode, setMode] = useState<StockMode>("mixed");
   const shared = useMiningSearch();
+  const [localSort, setLocalSort] = useState<MaterialSort>(DEFAULT_MATERIAL_SORT);
+  const sort = shared?.sort ?? localSort;
+  const setSort = shared?.setSort ?? setLocalSort;
   const [localQuery, setLocalQuery] = useState("");
   const query = shared?.query ?? localQuery;
   const setQuery = shared?.setQuery ?? setLocalQuery;
@@ -374,8 +358,8 @@ export function StockLists({
             search,
           ),
         );
-    return sortRows(matching, sortKey, dir);
-  }, [rows, sortKey, dir, query]);
+    return sortRows(matching, sort);
+  }, [rows, sort, query]);
   const completion = useMemo(() => {
     const needle = query.toLowerCase();
     if (noComplete || !needle.trim()) return "";
@@ -460,15 +444,6 @@ export function StockLists({
   }, [cap, onCappedChange]);
 
   const collapsed = cap != null && !expanded;
-  const dirLabel =
-    sortKey === "name"
-      ? dir === "asc"
-        ? "A to Z"
-        : "Z to A"
-      : dir === "asc"
-        ? "Common first"
-        : "Legendary first";
-
   return (
     <div
       className="stock-lists"
@@ -532,29 +507,12 @@ export function StockLists({
           </div>
         </div>
         <div className="stock-controls stock-tools">
-          <div className="stock-seg stock-seg-sort" role="group" aria-label="Sort dock">
-            {SORT_OPTIONS.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={sortKey === option.key}
-                className={sortKey === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
-                onClick={() => setSortKey(option.key)}
-              >
-                {option.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="stock-seg-btn stock-seg-dir"
-              data-testid="stock-sort-dir"
-              aria-label={`Order: ${dirLabel}. Click to reverse.`}
-              title={dirLabel}
-              onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
-            >
-              <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span>
-            </button>
-          </div>
+          <MaterialSortControls
+            sort={sort}
+            onChange={setSort}
+            label="Sort dock"
+            dirTestId="stock-sort-dir"
+          />
         </div>
       </div>
       {bandsOpen ? (

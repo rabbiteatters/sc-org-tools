@@ -79,7 +79,7 @@ export function MiningView({
             title="Storage"
             description="Org stock by material. Click one for bands and entries."
           >
-            <StoragePanel inventory={inventory} entries={entries} />
+            <StoragePanel inventory={inventory} entries={entries} sortFromDock />
           </Panel>
         }
       />

@@ -225,7 +225,12 @@ try {
   step("summary-stock-lists");
 
   await page.getByRole("tab", { name: "View storage", exact: true }).click();
+  await page.getByRole("group", { name: "Sort dock", exact: true }).getByRole("button", { name: "Rarity", exact: true }).click();
+  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Legendary first") {
+    await page.getByTestId("stock-sort-dir").click();
+  }
   const storageRows = page.locator("#storage .storage-row");
+  await page.waitForFunction(() => document.querySelector("#storage .storage-row")?.textContent?.includes("Quantainium"), null, { timeout: 5000 }).catch(() => {});
   const firstRow = await storageRows.first().innerText();
   if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {
     throw new Error(`Storage should list Quantainium first (rarity desc): ${firstRow}`);

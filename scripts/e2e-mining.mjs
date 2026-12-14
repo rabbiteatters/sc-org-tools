@@ -53,16 +53,56 @@ try {
     throw new Error(`Storage list missing Quantainium row: ${rowTexts.join(" | ")}`);
   }
   const rank = { legendary: 5, epic: 4, rare: 3, uncommon: 2, common: 1, unknown: 0 };
-  const rarities = await page
-    .locator("#storage .storage-row .rarity-badge")
-    .allInnerTexts();
-  const ranks = rarities.map((text) => rank[text.trim().toLowerCase()]);
-  if (ranks.some((value, i) => i > 0 && value > ranks[i - 1])) {
-    throw new Error(`Default sort should be rarity desc: ${rarities.join(",")}`);
+  const listNames = async () =>
+    (await page.locator("#storage .storage-row .storage-link").allInnerTexts()).map((t) => t.trim());
+  const defaultNames = await listNames();
+  const alpha = [...defaultNames].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  if (defaultNames.join("|") !== alpha.join("|")) {
+    throw new Error(`Default sort should match the dock (name A to Z): ${defaultNames.join(",")}`);
   }
 
+  // The list uses the dock sort: same Name / Rarity controls, one shared state.
+  const dockSort = page.getByRole("group", { name: "Sort dock", exact: true });
+  const listSort = page.getByRole("group", { name: "Sort storage list", exact: true });
+  const pressed = async (group, label) =>
+    (await group.getByRole("button", { name: label, exact: true }).getAttribute("aria-pressed")) === "true";
+  if (await page.getByTestId("storage-sort").count()) throw new Error("The list should not have its own sort dropdown");
+  if (!(await pressed(dockSort, "Name")) || !(await pressed(listSort, "Name"))) {
+    throw new Error("Dock and list should both start on Name");
+  }
+  await dockSort.getByRole("button", { name: "Rarity", exact: true }).click();
+  if (!(await pressed(listSort, "Rarity"))) throw new Error("Choosing Rarity in the dock should switch the list control too");
+  await page.getByTestId("stock-sort-dir").click();
+  const chipRanks = async () =>
+    (await page.locator("#storage .storage-row .rarity-chip").allInnerTexts()).map((t) => rank[t.trim().toLowerCase()]);
+  const byRarityDesc = await chipRanks();
+  if (byRarityDesc.some((value, i) => i > 0 && value > byRarityDesc[i - 1] && byRarityDesc[i - 1] !== 0 && value !== 0)) {
+    throw new Error(`Rarity, legendary first, expected: ${byRarityDesc}`);
+  }
+  if (byRarityDesc[0] !== 5) throw new Error(`Legendary should come first: ${byRarityDesc}`);
+  await listSort.getByTestId("storage-sort-dir").click();
+  const byRarityAsc = (await chipRanks()).filter((value) => value !== 0);
+  if (byRarityAsc.some((value, i) => i > 0 && value < byRarityAsc[i - 1])) {
+    throw new Error(`Rarity, common first, expected: ${byRarityAsc}`);
+  }
+  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Common first") {
+    throw new Error("Reversing the order in the list should reverse the dock too");
+  }
+  await listSort.getByRole("button", { name: "Name", exact: true }).click();
+  await page.getByTestId("stock-sort-dir").click();
+  await page.getByTestId("stock-sort-dir").click();
+  if (!(await pressed(dockSort, "Name"))) throw new Error("Choosing Name in the list should switch the dock too");
+  if ((await listNames()).join("|") !== defaultNames.join("|") && (await page.getByTestId("stock-sort-dir").getAttribute("title")) === "A to Z") {
+    throw new Error("Name A to Z should restore the default order");
+  }
+  await dockSort.getByRole("button", { name: "Rarity", exact: true }).click();
+  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Common first") {
+    throw new Error("Direction should carry over when the sort key changes");
+  }
+  await page.getByTestId("stock-sort-dir").click();
+
   await page.getByRole("button", { name: "Rare+", exact: true }).click();
-  for (const text of await page.locator("#storage .rarity-badge").allInnerTexts()) {
+  for (const text of await page.locator("#storage .rarity-chip").allInnerTexts()) {
     if (!/rare|epic|legendary/i.test(text)) {
       throw new Error(`Rare+ filter let ${text} through`);
     }
@@ -70,19 +110,27 @@ try {
   await page.getByRole("button", { name: "All", exact: true }).first().click();
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
-  if (at("rarity") < 0 || at("rarity") > at("unrefined") || at("unrefined") + 1 !== at("refined")) {
-    throw new Error(`Rarity should come before the split Unrefined / Refined quantities: ${headers}`);
+  if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {
+    throw new Error(`Rarity belongs in front of the name, not its own column: ${headers}`);
   }
+  const chipFirst = await page.locator("#storage .storage-row").first().evaluate((row) => {
+    const chip = row.querySelector(".rarity-chip");
+    const link = row.querySelector(".storage-link");
+    return !!chip && !!link && !!(chip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) && chip.closest("td") === link.closest("td");
+  });
+  if (!chipFirst) throw new Error("The rarity chip should sit in front of the material name");
+  const chipHeight = await page.locator("#storage .storage-row .rarity-chip").first().evaluate((chip) => chip.getBoundingClientRect().height);
+  if (chipHeight > 18) throw new Error(`Rarity chip should be small, got ${chipHeight}px high`);
   if (at("highestquality") < 0 || at("avg") >= 0 || at("quantity") >= 0) {
     throw new Error(`Storage should show Highest quality, not Avg quality or one Quantity: ${headers}`);
   }
   await page.getByTestId("stock-search").fill("legendary");
-  const legendaryRows = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  const legendaryRows = await page.locator("#storage .storage-row .rarity-chip").allInnerTexts();
   if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
     throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
   }
   await page.getByTestId("stock-search").fill("epic++");
-  const epicPlus = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  const epicPlus = await page.locator("#storage .storage-row .rarity-chip").allInnerTexts();
   if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
     throw new Error(`epic++ should show epic and legendary only: ${epicPlus}`);
   }
@@ -132,11 +180,79 @@ try {
   }
   await page.evaluate(() => { window.location.hash = "#storage"; });
   await page.locator("#storage").waitFor({ state: "visible" });
-  const nameHeader = page.getByTestId("storage-table").getByRole("columnheader", { name: /Material/ });
-  await nameHeader.getByRole("button").click();
-  if ((await nameHeader.getAttribute("aria-sort")) !== "ascending") {
-    throw new Error("Clicking Material should sort by name ascending");
+  if (await page.getByTestId("storage-table").locator("thead .sort-btn").count()) {
+    throw new Error("Column headers should not sort; the dock controls do");
   }
+
+  await page.getByTestId("stock-search").fill("");
+  const zebra = async (theme) => {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+    return page.evaluate(() => {
+      const paint = (css) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        return [ctx, css];
+      };
+      const resolve = (element) => {
+        const [ctx] = paint("");
+        const chain = [];
+        for (let node = element; node; node = node.parentElement) chain.unshift(getComputedStyle(node).backgroundColor);
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, 1, 1);
+        for (const bg of chain) {
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b];
+      };
+      const color = (css) => {
+        const [ctx] = paint("");
+        ctx.fillStyle = css;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b];
+      };
+      const lum = ([r, g, b]) => {
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+      const rows = [...document.querySelectorAll("#storage .storage-row")];
+      const odd = rows[0];
+      const even = rows[1];
+      const oddBg = resolve(odd);
+      const evenBg = resolve(even);
+      const text = (row) => color(getComputedStyle(row.querySelector(".storage-link")).color);
+      return {
+        rows: rows.length,
+        stripe: ratio(oddBg, evenBg),
+        textOdd: ratio(text(odd), oddBg),
+        textEven: ratio(text(even), evenBg),
+      };
+    });
+  };
+  for (const theme of ["dark", "light"]) {
+    const result = await zebra(theme);
+    if (result.rows < 4) throw new Error("Need several rows to check zebra striping");
+    if (result.stripe < 1.06) throw new Error(`Zebra rows should be easy to tell apart in ${theme}: ${JSON.stringify(result)}`);
+    if (result.textOdd < 4.5 || result.textEven < 4.5) throw new Error(`Row text needs 4.5:1 contrast in ${theme}: ${JSON.stringify(result)}`);
+  }
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    chipFirst: [...document.querySelectorAll("#storage .storage-row")].every((row) => {
+      const chip = row.querySelector(".rarity-chip");
+      const link = row.querySelector(".storage-link");
+      return chip.getBoundingClientRect().right <= link.getBoundingClientRect().left + 1;
+    }),
+  }));
+  if (phone.overflow) throw new Error("Storage list should not overflow at 390px");
+  if (!phone.chipFirst) throw new Error("The rarity chip should stay in front of the name at 390px");
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await rows.first().click();
   await page.getByTestId("storage-detail").waitFor();
