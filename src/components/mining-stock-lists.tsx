@@ -14,7 +14,14 @@ import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/materia
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
-import { bandForQuality, bandLabel, bandTone } from "@/lib/ore-quality-types";
+import { BandChip } from "@/components/quality-band";
+import {
+  bandForQuality,
+  bandLabel,
+  bandTone,
+  formatBandRange,
+  QUALITY_BANDS,
+} from "@/lib/ore-quality-types";
 
 type StockMode = "unrefined" | "refined" | "mixed";
 
@@ -330,6 +337,8 @@ export function StockLists({
 
   const [mode, setMode] = useState<StockMode>("mixed");
   const [query, setQuery] = useState("");
+  const [bandsOpen, setBandsOpen] = useState(false);
+  const bandsId = useId();
 
   const materials = useMemo(
     () => buildMaterials(minables, inventory, entries),
@@ -439,49 +448,53 @@ export function StockLists({
       />
       <div className="stock-toolbar">
         <div className="stock-controls">
-        <div className="filter-group" role="group" aria-label="Dock mode" data-testid="stock-mode">
-          <span className="filter-label">Show</span>
-          {MODE_OPTIONS.map((option) => (
+          <div className="stock-seg" role="group" aria-label="Dock mode" data-testid="stock-mode">
+            {MODE_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={mode === option.key}
+                className={mode === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
+                onClick={() => setMode(option.key)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <div className="stock-seg" role="group" aria-label="Sort dock">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={sortKey === option.key}
+                className={sortKey === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
+                onClick={() => setSortKey(option.key)}
+              >
+                {option.label}
+              </button>
+            ))}
             <button
-              key={option.key}
               type="button"
-              aria-pressed={mode === option.key}
-              className={
-                mode === option.key ? "form-filter-btn active" : "form-filter-btn"
-              }
-              onClick={() => setMode(option.key)}
+              className="stock-seg-btn stock-seg-dir"
+              data-testid="stock-sort-dir"
+              aria-label={`Order: ${dirLabel}. Click to reverse.`}
+              title={dirLabel}
+              onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
             >
-              {option.label}
+              <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span>
             </button>
-          ))}
-        </div>
-        <div className="filter-group" role="group" aria-label="Sort dock">
-          <span className="filter-label">Sort</span>
-          {SORT_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={sortKey === option.key}
-              className={
-                sortKey === option.key
-                  ? "form-filter-btn active"
-                  : "form-filter-btn"
-              }
-              onClick={() => setSortKey(option.key)}
-            >
-              {option.label}
-            </button>
-          ))}
+          </div>
           <button
             type="button"
-            className="form-filter-btn"
-            data-testid="stock-sort-dir"
-            aria-label={`Order: ${dirLabel}. Click to reverse.`}
-            onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
+            className={bandsOpen ? "stock-seg-btn stock-bands-btn active" : "stock-seg-btn stock-bands-btn"}
+            data-testid="stock-bands-toggle"
+            aria-expanded={bandsOpen}
+            aria-controls={bandsId}
+            title="Quality band reference"
+            onClick={() => setBandsOpen((open) => !open)}
           >
-            <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span> {dirLabel}
+            Bands <span aria-hidden="true">{bandsOpen ? "▴" : "▾"}</span>
           </button>
-        </div>
         </div>
         <span className="stock-count">
           {query.trim()
@@ -491,6 +504,21 @@ export function StockLists({
               : `${stockedCount}/${rows.length} in storage`}
         </span>
       </div>
+      {bandsOpen ? (
+        <ul
+          id={bandsId}
+          className="stock-band-ref"
+          data-testid="stock-band-ref"
+          aria-label="Quality bands"
+        >
+          {QUALITY_BANDS.map((band) => (
+            <li key={band.band}>
+              <BandChip band={band.band} />
+              <span className="stock-band-range">{formatBandRange(band)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div
         className={collapsed ? "stock-viewport stock-viewport-capped" : "stock-viewport"}
         style={collapsed && cap ? { maxHeight: cap.height } : undefined}

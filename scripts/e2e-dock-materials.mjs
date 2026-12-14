@@ -39,6 +39,18 @@ try {
   }
   await modeButton("Mixed").click();
 
+  const bandsToggle = dock.getByTestId("stock-bands-toggle");
+  if (await dock.getByTestId("stock-band-ref").count()) fail("Band reference should start closed");
+  if ((await bandsToggle.getAttribute("aria-expanded")) !== "false") fail("Bands toggle should start collapsed");
+  await bandsToggle.click();
+  const bandRef = dock.getByTestId("stock-band-ref");
+  const bandItems = await bandRef.locator("li").allInnerTexts();
+  if (bandItems.length !== 8 || !/B1[\s\S]*0–399/.test(bandItems[0]) || !/B8[\s\S]*999–1000/.test(bandItems[7])) {
+    fail(`Band reference wrong: ${JSON.stringify(bandItems)}`);
+  }
+  await bandsToggle.click();
+  if (await bandRef.count()) fail("Band reference should close again");
+
   const names = (rows) => rows.map((row) => row.name);
   const mixedNames = names(byMode.mixed);
   if (new Set(mixedNames).size !== mixedNames.length) fail("Duplicate materials in Mixed");
