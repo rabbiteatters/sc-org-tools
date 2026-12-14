@@ -12,7 +12,8 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  *   900+   >800    <=500  700-900                  highest quality (0-1000)
  *   b5+    >b4     <b6    b3-b6                    quality band (1-8)
  * Trailing "+" / "-" and ">=" / "<=" are inclusive; a leading "+" / "-" is the
- * same as ">" / "<" (exclusive), e.g. +rare = >rare, -900 = <900.
+ * same as ">" / "<" (exclusive), e.g. +rare = >rare, -900 = <900. A "+" between
+ * two terms (or on its own) means "and": epic+900+  =  epic + 900+  =  epic 900+.
  */
 
 type RangeKind = "rarity" | "quality" | "band";
@@ -76,10 +77,18 @@ function parseTerm(word: string): RangeFilter | null {
 export function parseSearch(query: string): ParsedSearch {
   const words: string[] = [];
   const ranges: RangeFilter[] = [];
-  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
-    const range = parseTerm(word);
-    if (range) ranges.push(range);
-    else words.push(word);
+  for (const token of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    if (token === "+") continue;
+    const whole = parseTerm(token);
+    if (whole) {
+      ranges.push(whole);
+      continue;
+    }
+    for (const part of token.split(/(?<=[^+])\+(?=[^+])/)) {
+      const range = parseTerm(part);
+      if (range) ranges.push(range);
+      else words.push(part);
+    }
   }
   return { words, ranges };
 }
