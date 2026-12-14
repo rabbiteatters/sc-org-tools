@@ -345,6 +345,15 @@ export function MiningForm({
         found.messages.push(`Choose a material for block ${index + 1}, or remove the empty one.`);
       }
       const name = label || `material ${index + 1}`;
+      if (label && entryForm) {
+        const available = formsFor(label);
+        if (!available.includes(entryForm)) {
+          found.materials.add(draft.key);
+          found.messages.push(
+            `${label} can only be ${formLabel(available[0] ?? entryForm).toLowerCase()}, but ${formLabel(entryForm).toLowerCase()} is selected. Switch the state or choose another material.`,
+          );
+        }
+      }
       for (const lot of draft.lots) {
         const quantity = Number(lot.quantity);
         if (lot.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0) {
@@ -546,7 +555,9 @@ export function MiningForm({
                   />
                 </div>
                 {entryForm && draft.material.trim() && !forms.includes(entryForm) ? (
-                  <span className="run-state-note">
+                  <span
+                    className={`run-state-note${showIssues(issues.materials, draft.key) ? " is-invalid" : ""}`}
+                  >
                     {formLabel(forms[0] ?? entryForm)} only
                   </span>
                 ) : null}

@@ -53,6 +53,22 @@ try {
   );
   assert((await blocks.nth(0).locator(".run-state-note").count()) === 0, "Aluminum has an unrefined form");
 
+  await form.getByTestId("lot-quantity").nth(0).fill("5");
+  await form.getByTestId("lot-quantity").nth(1).fill("5");
+  await form.getByRole("button", { name: "Add entry" }).click();
+  const dialog = page.getByTestId("form-error-dialog");
+  await dialog.waitFor({ state: "visible", timeout: 5000 });
+  assert(
+    /Hadanite can only be refined, but unrefined is selected/.test(await dialog.innerText()),
+    "Saving a refined-only material with Unrefined selected shows an error popup",
+  );
+  await dialog.getByRole("button").click();
+  assert(
+    (await blocks.nth(1).locator(".run-state-note.is-invalid").count()) === 1 &&
+      (await blocks.nth(1).locator('.material-selector-control input[aria-invalid="true"]').count()) === 1,
+    "The offending material is marked red",
+  );
+
   await radio("Refined").click();
   assert((await form.locator(".run-state-note").count()) === 0, "Back to refined: no notes");
 

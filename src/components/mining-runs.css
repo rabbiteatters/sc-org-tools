@@ -94,6 +94,11 @@
   white-space: nowrap;
 }
 
+.run-state-note.is-invalid {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .lot-state .form-filter-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
