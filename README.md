@@ -97,6 +97,14 @@ RSI responses are cached (5 minutes, 1 minute for not-found), requests time out 
 
 The static preview cannot do OAuth. `/account` and the nav chip show a clearly labelled demo member (`Demo_Pilot`, verified, org member) and the action buttons only show a "demo only" message.
 
+### Run it all on your own machine
+
+No hosting needed: the app, the database and Discord login can run locally.
+
+1. Copy `.env.local.example` to `.env.local` (gitignored) and fill in `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `ORG_SID`, plus a `SESSION_SECRET` (the example shows how to generate one). Until the Discord values are set, login stays off and the app is open as before.
+2. `npm run dev:local` serves on `http://127.0.0.1:3100`. Always browse via `127.0.0.1`, not `localhost`, so the redirect URI and cookies match.
+3. `PGLITE_DATA_DIR=./data/pglite` (set in the example) makes the embedded PGlite database persistent: linked handles, stock and everything else survive restarts. Applied migrations are tracked in `schema_migrations`, so new migrations apply on the next start. It is dev-only: it is ignored when `DATABASE_URL` is set and in production builds. To start fresh, stop the server and delete `data/pglite`. Only one dev server can use the directory at a time.
+
 ### Tests
 
 ```bash

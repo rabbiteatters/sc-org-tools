@@ -40,13 +40,14 @@ const server = spawn(
       ...process.env,
       NEXT_TELEMETRY_DISABLED: "1",
       DATABASE_URL: "",
+      PGLITE_DATA_DIR: "",
       DISCORD_CLIENT_ID: "test-client",
       DISCORD_CLIENT_SECRET: "test-secret",
       DISCORD_REDIRECT_URI: `${base}/api/auth/discord/callback`,
       SESSION_SECRET: "e2e-session-secret-e2e-session-secret",
       DISCORD_GUILD_ID: "guild-1",
       ORG_SID: "TESTORG",
-      ORG_RECHECK_COOLDOWN_SECONDS: "2",
+      ORG_RECHECK_COOLDOWN_SECONDS: "8",
       DISCORD_API_BASE: `${mock.url}/api/v10`,
       DISCORD_AUTHORIZE_URL: `${mock.url}/oauth2/authorize`,
       RSI_BASE_URL: mock.url,
@@ -123,7 +124,7 @@ async function openVentureCoreDetail(page) {
 }
 
 async function recheck(page) {
-  await sleep(2300);
+  await sleep(8300);
   await page.getByTestId("recheck-org").click();
 }
 
