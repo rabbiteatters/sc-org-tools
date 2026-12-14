@@ -145,6 +145,16 @@ try {
   assert((await allButton.getAttribute("aria-pressed")) === "true", "Full range counts as no filter");
   assert((await lotQualities(SESSIONS[0])).length === 8, "All eight lots listed with no filter");
 
+  const fits = async (width) => {
+    const list = await page.locator("#entry-list .entry-list").boundingBox();
+    const box = await filter.boundingBox();
+    assert(
+      Math.abs(box.width - list.width) <= 1 && box.x >= list.x - 1,
+      `Filter spans the list width at ${width}px (filter ${box.width}, list ${list.width})`,
+    );
+  };
+  await fits("desktop");
+
   // Mouse: drag the left handle from B1 to B5.
   await dragHandle(low, 4);
   await rangeIs("B5-B8", "Dragged min handle");
@@ -212,6 +222,7 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 0, `No horizontal overflow at 390px (got ${overflow})`);
   await low.scrollIntoViewIfNeeded();
+  await fits(390);
   const box = await filter.boundingBox();
   assert(box.x >= 0 && box.x + box.width <= 390, `Filter fits 390px (${box.x}..${box.x + box.width})`);
   const cdp = await context.newCDPSession(page);

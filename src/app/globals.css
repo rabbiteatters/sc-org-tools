@@ -1338,18 +1338,18 @@ a {
   margin-bottom: var(--space-3);
 }
 
+@media (min-width: 641px) {
+  .band-filter-bar .entry-toggles {
+    margin-left: auto;
+  }
+}
+
 .band-filter-bar .form-filter-row {
   margin-bottom: 0;
 }
 
 .band-filter-main {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  display: contents;
 }
 
 .band-dd-label {
@@ -1367,8 +1367,8 @@ a {
   --dot-row: 1.3rem;
   display: grid;
   gap: var(--space-2);
-  width: 34rem;
-  max-width: 100%;
+  flex: 1 1 100%;
+  width: 100%;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
