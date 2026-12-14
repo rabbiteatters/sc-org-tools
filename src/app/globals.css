@@ -1796,6 +1796,24 @@ a {
   margin-left: var(--space-2);
 }
 
+/* Ungrouped lines: the name takes the room, quantity and quality sit together at the right edge. */
+.storage-table-lines th:first-child {
+  width: auto;
+}
+
+.storage-table-lines th.num:nth-child(2) {
+  width: 8rem;
+}
+
+.storage-table-lines th.num:nth-child(3) {
+  width: 7rem;
+}
+
+.storage-table-lines td.num,
+.storage-table-lines th.num {
+  text-align: right;
+}
+
 .storage-unit {
   color: var(--text-muted);
   font-size: 0.75em;
@@ -2100,6 +2118,23 @@ a {
 @media (max-width: 760px) {
   .storage-table th:first-child {
     width: 44%;
+  }
+
+  .storage-table.storage-table-lines th:first-child {
+    width: auto;
+  }
+
+  .storage-table-lines th.num:nth-child(2) {
+    width: 4.6rem;
+  }
+
+  .storage-table-lines th.num:nth-child(3) {
+    width: 4.4rem;
+  }
+
+  .storage-table-lines td,
+  .storage-table-lines th {
+    padding-inline: 0.2rem;
   }
 
   .storage-table td:first-child {

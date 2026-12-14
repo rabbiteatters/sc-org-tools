@@ -942,7 +942,7 @@ export function StoragePanel({
           </p>
         ) : (
           <div className="data-table-wrap">
-            <table className="data-table data-table-zebra storage-table" data-testid="storage-table">
+            <table className={lineMode ? "data-table data-table-zebra storage-table storage-table-lines" : "data-table data-table-zebra storage-table"} data-testid="storage-table">
               <thead>
                 {lineMode ? (
                   <tr>
@@ -950,7 +950,7 @@ export function StoragePanel({
                       Material <span className="th-count" data-testid="storage-count" title={`${visible.length} ${visible.length === 1 ? "material" : "materials"}${allItems ? "" : " in storage"}`}>{visible.length}</span>
                     </th>
                     <th scope="col" className="num">Quantity</th>
-                    <th scope="col" className="mid">Quality</th>
+                    <th scope="col" className="num">Quality</th>
                   </tr>
                 ) : (
                 <tr>
@@ -1027,7 +1027,7 @@ export function StoragePanel({
                           {formatQty(line.quantity)}
                           <span className="storage-unit"> SCU</span>
                         </td>
-                        <td className="mid">
+                        <td className="num">
                           {line.quality != null ? <BandBadge quality={line.quality} /> : "–"}
                         </td>
                       </tr>
