@@ -1792,6 +1792,10 @@ a {
   text-align: center;
 }
 
+.storage-table td:first-child .form-badge {
+  margin-left: var(--space-2);
+}
+
 .storage-unit {
   color: var(--text-muted);
   font-size: 0.75em;
@@ -2135,6 +2139,13 @@ a {
 
   .storage-table .storage-unit {
     font-size: 0.5rem;
+  }
+
+  .storage-table td:first-child .form-badge {
+    margin-left: 0.25rem;
+    padding: 0 0.25rem;
+    font-size: 0.5rem;
+    line-height: 1.4;
   }
 
   .storage-table td.num {

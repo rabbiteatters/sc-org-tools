@@ -28,7 +28,7 @@ import {
   rarityLabel,
   type MaterialRarity,
 } from "@/lib/material-rarity";
-import { stockByMaterialBand } from "@/lib/mining-bands";
+import { entryBand, stockByMaterialBand } from "@/lib/mining-bands";
 import {
   miningHref,
   replaceMiningRoute,
@@ -67,6 +67,16 @@ type StorageRow = {
   rawQuantity: number | null;
   refinedQuantity: number | null;
   bestQuality: number | null;
+};
+
+/** One stock line of the ungrouped list: a material in one state at one quality band. */
+type StorageLine = {
+  key: string;
+  row: StorageRow;
+  form: MaterialForm;
+  /** Highest in-game quality logged in the band; null for stock that carries no quality. */
+  quality: number | null;
+  quantity: number;
 };
 
 type SortKey = "name" | "rarity" | "raw" | "refined" | "quality";
@@ -145,6 +155,56 @@ function groupRows(
     return a.label.localeCompare(b.label);
   });
   return list;
+}
+
+/**
+ * Splits each visible material into one line per state and quality band, from the logged entries.
+ * Usage is not recorded per band, so what has been used up is taken off the lowest bands first;
+ * stock with no logged quality (counted items) gets a line without a quality.
+ */
+function buildLines(rows: StorageRow[], entries: MiningEntry[], showUsedUp: boolean): StorageLine[] {
+  const bandsByVariant = new Map<string, Map<number, { quality: number | null; quantity: number }>>();
+  for (const entry of entries) {
+    const key = `${baseMaterialName(entry.material_name).toLowerCase()}|${classifyMaterialForm({ name: entry.material_name })}`;
+    const bands = bandsByVariant.get(key) ?? new Map();
+    const band = entryBand(entry);
+    const current = bands.get(band) ?? { quality: null, quantity: 0 };
+    current.quantity += entry.quantity;
+    if (entry.ore_quality != null) current.quality = Math.max(current.quality ?? 0, entry.ore_quality);
+    bands.set(band, current);
+    bandsByVariant.set(key, bands);
+  }
+  const lines: StorageLine[] = [];
+  for (const row of rows) {
+    const rowLines: StorageLine[] = [];
+    for (const variant of row.variants) {
+      const bands = [...(bandsByVariant.get(`${row.material.key}|${variant.form}`) ?? new Map()).entries()]
+        .map(([band, value]) => ({ band, ...value }))
+        .sort((a, b) => a.band - b.band);
+      const logged = bands.reduce((sum, band) => sum + band.quantity, 0);
+      let toRemove = Math.max(0, logged - variant.available);
+      const variantLines: StorageLine[] = [];
+      for (const band of bands) {
+        const take = Math.min(band.quantity, toRemove);
+        toRemove -= take;
+        const quantity = band.quantity - take;
+        if (quantity > 0.0001) {
+          variantLines.push({ key: `${row.material.key}|${variant.form}|${band.band}`, row, form: variant.form, quality: band.quality, quantity });
+        }
+      }
+      if (variant.available - logged > 0.0001) {
+        variantLines.push({ key: `${row.material.key}|${variant.form}|none`, row, form: variant.form, quality: null, quantity: variant.available - logged });
+      }
+      variantLines.sort((a, b) => (b.quality ?? -1) - (a.quality ?? -1));
+      rowLines.push(...variantLines);
+    }
+    if (rowLines.length === 0 && showUsedUp) {
+      const form = row.variants[0]?.form ?? "refined";
+      rowLines.push({ key: `${row.material.key}|${form}|empty`, row, form, quality: null, quantity: 0 });
+    }
+    lines.push(...rowLines);
+  }
+  return lines;
 }
 
 const SORT_OPTIONS: { value: string; label: string }[] = [
@@ -707,7 +767,12 @@ export function StoragePanel({
     () => groupRows(visible, groupBy, locationsByMaterial, locationFilter, rarityDescending),
     [visible, groupBy, locationsByMaterial, locationFilter, rarityDescending],
   );
-  const columnCount =
+  const lines = useMemo(
+    () => (groupBy === "none" ? buildLines(visible, entries, showUsedUp) : []),
+    [groupBy, visible, entries, showUsedUp],
+  );
+  const lineMode = groupBy === "none";
+  const columnCount = lineMode ? 3 :
     2 +
     (stateFilter.length === 1 && stateFilter[0] === "refined" ? 0 : 1) +
     (stateFilter.length === 1 && stateFilter[0] === "raw" ? 0 : 1);
@@ -879,6 +944,15 @@ export function StoragePanel({
           <div className="data-table-wrap">
             <table className="data-table data-table-zebra storage-table" data-testid="storage-table">
               <thead>
+                {lineMode ? (
+                  <tr>
+                    <th scope="col">
+                      Material <span className="th-count" data-testid="storage-count" title={`${visible.length} ${visible.length === 1 ? "material" : "materials"}${allItems ? "" : " in storage"}`}>{visible.length}</span>
+                    </th>
+                    <th scope="col" className="num">Quantity</th>
+                    <th scope="col" className="mid">Quality</th>
+                  </tr>
+                ) : (
                 <tr>
                   <SortHeader
                     label={<>Material <span className="th-count" data-testid="storage-count" title={`${visible.length} ${visible.length === 1 ? "material" : "materials"}${allItems ? "" : " in storage"}`}>{visible.length}</span></>}
@@ -909,16 +983,64 @@ export function StoragePanel({
                   ) : null}
                   <SortHeader label="Highest quality" sortKey="quality" sort={sort} onSort={handleSort} className="mid" plain={dockSort != null} />
                 </tr>
+                )}
               </thead>
-              {groups.map((group) => (
-                <tbody key={group.key} data-grouped={groupBy !== "none" || undefined} data-group={groupBy !== "none" ? group.key : undefined}>
-                  {groupBy !== "none" ? (
-                    <tr className="storage-group-row">
-                      <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
-                        {group.label} <span className="th-count">{group.rows.length}</span>
-                      </th>
-                    </tr>
-                  ) : null}
+              {lineMode ? (
+                <tbody>
+                  {lines.map((line, index) => {
+                    const { material } = line.row;
+                    return (
+                      <tr
+                        key={line.key}
+                        className="storage-row"
+                        data-continued={(index > 0 && lines[index - 1].row.material.key === material.key) || undefined}
+                        data-form={line.form}
+                        data-empty={line.quantity <= 0 || undefined}
+                        data-selected={selected?.key === material.key || undefined}
+                        onClick={(event) => {
+                          if ((event.target as HTMLElement).closest("a")) return;
+                          window.location.hash = miningHref("storage", material.name);
+                        }}
+                      >
+                        <td>
+                          <span
+                            className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
+                            title={`Rarity: ${rarityLabel(material.rarity)}`}
+                          >
+                            {rarityLabel(material.rarity)}
+                          </span>
+                          <a className="storage-link" href={miningHref("storage", material.name)}>
+                            {material.name}
+                          </a>
+                          {material.isGem ? (
+                            <span className="stock-gem" role="img" aria-label="Gem">
+                              ◆
+                            </span>
+                          ) : null}
+                          {line.form === "raw" ? (
+                            <span className="form-badge form-badge-raw" title="Unrefined">
+                              Raw
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="num">
+                          {formatQty(line.quantity)}
+                          <span className="storage-unit"> SCU</span>
+                        </td>
+                        <td className="mid">
+                          {line.quality != null ? <BandBadge quality={line.quality} /> : "–"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ) : groups.map((group) => (
+                <tbody key={group.key} data-grouped data-group={group.key}>
+                  <tr className="storage-group-row">
+                    <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
+                      {group.label} <span className="th-count">{group.rows.length}</span>
+                    </th>
+                  </tr>
                   {group.rows.map((row) => {
                     const { material } = row;
                     return (

@@ -26,7 +26,7 @@ function assert(condition, message) {
 const names = async () =>
   (await page.locator("[data-testid=items-table] .storage-row td:first-child .storage-link").allInnerTexts()).map((s) => s.trim());
 const materialNames = async () =>
-  (await page.locator("[data-testid=storage-table] .storage-row td:first-child .storage-link").allInnerTexts()).map((s) =>
+  (await page.locator("[data-testid=storage-table] .storage-row:not([data-continued]) td:first-child .storage-link").allInnerTexts()).map((s) =>
     s.replace("◆", "").trim(),
   );
 const pressed = async (group) => (await categoryChip(page, group).getAttribute("aria-pressed")) === "true";

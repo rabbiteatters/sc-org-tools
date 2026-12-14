@@ -254,7 +254,7 @@ try {
   if ((await page.getByTestId("storage-sort-dir").getAttribute("title")) !== "Legendary first") {
     await page.getByTestId("storage-sort-dir").click();
   }
-  const storageRows = page.locator("#storage .storage-row");
+  const storageRows = page.locator("#storage .storage-row:not([data-continued])");
   await page.waitForFunction(() => document.querySelector("#storage .storage-row")?.textContent?.includes("Quantainium"), null, { timeout: 5000 }).catch(() => {});
   const firstRow = await storageRows.first().innerText();
   if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {

@@ -257,6 +257,7 @@ try {
     throw new Error("All should clear the rarity range");
   }
   await page.keyboard.press("Escape");
+  await page.getByTestId("storage-group-name").click();
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
   if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {
@@ -464,6 +465,28 @@ try {
   }
   if (await page.getByText(/materials? in storage$/).count()) throw new Error("The material count belongs in the table header, not above the table");
 
+  await page.getByTestId("storage-group-none").click();
+  const lineHeaders = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s\d]+$/, "").trim().toLowerCase());
+  if (lineHeaders.join("|") !== "material|quantity|quality") {
+    throw new Error(`Ungroup should list every quality on its own line with one Quantity column: ${lineHeaders}`);
+  }
+  const lineInfo = await page.locator("#storage .storage-row").evaluateAll((items) =>
+    items.map((item) => ({
+      name: item.querySelector(".storage-link").textContent.trim(),
+      raw: !!item.querySelector(".form-badge-raw"),
+      raw_text: item.querySelector(".form-badge-raw")?.textContent.trim() ?? "",
+      qty: item.querySelectorAll("td.num").length,
+      quality: item.querySelector(".band-badge-value")?.textContent ?? null,
+    })),
+  );
+  const qualitiesOf = (name) => lineInfo.filter((line) => line.name === name).map((line) => line.quality);
+  if (new Set(qualitiesOf("Iron")).size < 2) throw new Error(`Iron should have a line per quality: ${JSON.stringify(lineInfo)}`);
+  if (lineInfo.some((line) => line.qty !== 1)) throw new Error("Each ungrouped line should have a single quantity column");
+  if (!lineInfo.some((line) => line.name === "Gold" && line.raw && line.raw_text === "Raw") || lineInfo.some((line) => line.name === "Agricium" && line.raw)) {
+    throw new Error(`Unrefined stock should be tagged Raw, refined should not: ${JSON.stringify(lineInfo)}`);
+  }
+  const mergedIron = await page.locator("#storage .storage-row:not([data-continued])").evaluateAll((items) => items.filter((item) => item.querySelector(".storage-link").textContent.trim() === "Iron").length);
+  if (mergedIron !== 1) throw new Error("Only the first line of a material should be a fresh row");
   const groupLabels = () => page.getByTestId("storage-group-label").allInnerTexts();
   if (await page.getByTestId("storage-group-label").count()) throw new Error("Ungroup should show no group headings");
   await page.getByTestId("storage-group-rarity").click();
@@ -491,7 +514,7 @@ try {
   if (!daymarNames.includes("Agricium") || !daymarNames.includes("Copper") || daymarNames.includes("Quantainium") || daymarNames.length >= allCount) {
     throw new Error(`Location filter should keep only materials logged at Daymar: ${daymarNames}`);
   }
-  if (Number(await page.getByTestId("storage-count").innerText()) !== daymarNames.length) {
+  if (Number(await page.getByTestId("storage-count").innerText()) !== new Set(daymarNames).size) {
     throw new Error("The Material header count should follow the filters");
   }
   await pickFilter(page, "storage-filter-location", ["Cellin"]);
