@@ -69,7 +69,7 @@ try {
     throw new Error("Materials not in storage should be dimmed");
   }
   for (const item of items) {
-    if (item.label.length < 4 || item.label.length > 7 || !item.name.toLowerCase().startsWith(item.label.toLowerCase())) {
+    if ((item.label.length < 5 && item.label !== item.name) || item.label.length > 7 || !item.name.toLowerCase().startsWith(item.label.toLowerCase())) {
       throw new Error(`Name should be a short prefix: ${item.label} for ${item.name}`);
     }
     if (!item.title.startsWith(item.name)) {
@@ -114,20 +114,31 @@ try {
   if (cellWidths.length !== 1) {
     throw new Error(`Items should have a fixed width, got ${cellWidths.join(", ")}`);
   }
-  await stockLists.getByRole("button", { name: "Quality", exact: true }).click();
-  const lowFirst = (await readCells())[0];
-  if (lowFirst.name !== "Aslarite") {
-    throw new Error(`Quality ascending should start with the lowest quality: ${lowFirst.name}`);
+  for (const unrefinedName of ["Quantainium", "Gold"]) {
+    const unrefined = find(unrefinedName);
+    if (!unrefined || !/RAW/.test(unrefined.text) || !/Unrefined only/.test(unrefined.title)) {
+      throw new Error(`${unrefinedName} should show its unrefined stock with a RAW hint: ${JSON.stringify(unrefined)}`);
+    }
+    if (/\b0\s*SCU/.test(unrefined.text)) {
+      throw new Error(`${unrefinedName} should show unrefined stock instead of 0: ${unrefined.text}`);
+    }
+  }
+  if (items.some((item) => /RAW/.test(item.text) && !/Unrefined only/.test(item.title))) {
+    throw new Error("Every RAW tag needs the unrefined hint");
+  }
+  if (await stockLists.getByRole("button", { name: "Quality", exact: true }).count()) {
+    throw new Error("Quality sort should be replaced by Rarity");
+  }
+  await stockLists.getByRole("button", { name: "Rarity", exact: true }).click();
+  const rarityAsc = await readCells();
+  if (!/Common/.test(rarityAsc[0].title)) {
+    throw new Error(`Rarity ascending should start with Common: ${rarityAsc[0].title}`);
   }
   await stockLists.getByTestId("stock-sort-dir").click();
-  const afterDesc = await readCells();
-  if (afterDesc[0].name !== "Ouratite") {
-    throw new Error(`Quality descending should start with the highest quality: ${afterDesc[0].name}`);
-  }
-  if (!/\b0\s*SCU/.test(afterDesc[afterDesc.length - 1].text)) {
-    throw new Error("Materials without quality should sort last");
-  }
-  await stockLists.getByRole("button", { name: "Name", exact: true }).click();
+  const rarityDesc = await readCells();
+  if (!/Legendary/.test(rarityDesc[0].title)) {
+    throw new Error(`Rarity descending should start with Legendary: ${rarityDesc[0].title}`);
+  }  await stockLists.getByRole("button", { name: "Name", exact: true }).click();
   const names2 = (await readCells()).map((item) => item.name);
   if (names2[0].localeCompare(names2[names2.length - 1], undefined, { sensitivity: "base" }) < 0) {
     throw new Error("Name descending should start with Z");

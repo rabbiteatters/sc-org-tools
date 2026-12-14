@@ -1909,8 +1909,34 @@ a {
   background: var(--surface-hover);
 }
 .stock-cell-empty,
-.stock-cell-empty .stock-name {
+.stock-cell-unrefined {
   color: var(--text-muted);
+}
+
+.stock-cell-empty {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.stock-cell-unrefined {
+  opacity: 0.8;
+  filter: grayscale(1);
+}
+
+.stock-cell-empty .stock-name,
+.stock-cell-unrefined .stock-name {
+  color: var(--text-muted);
+}
+
+.stock-raw {
+  flex: none;
+  padding: 0 0.2rem;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
 }
 
 .stock-name {
