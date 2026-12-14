@@ -2581,3 +2581,127 @@ a {
   font: inherit;
   font-size: var(--text-sm);
 }
+
+.rarity-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.rarity-range-all {
+  padding: 0.1rem var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.rarity-range-all[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.rarity-range-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 22rem;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.rarity-range-rail,
+.rarity-range-fill {
+  position: absolute;
+  top: 0.55rem;
+  height: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.rarity-range-rail {
+  left: 10%;
+  right: 10%;
+  background: var(--border-strong);
+}
+
+.rarity-range-fill {
+  background: var(--accent);
+}
+
+.rarity-range-stop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: inherit;
+}
+
+.rarity-range-stop .rarity-badge.rarity-range-tag {
+  margin: 0;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.625rem;
+  opacity: 0.55;
+}
+
+.rarity-range-stop.active .rarity-badge.rarity-range-tag {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--tone);
+}
+
+.rarity-range-dot {
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
+.rarity-range-stop.active .rarity-range-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.rarity-range-stop[data-end] .rarity-range-dot {
+  transform: scale(1.25);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rarity-range-stop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (max-width: 640px) {
+  .rarity-range {
+    border-radius: 14px;
+  }
+
+  .rarity-range-track {
+    width: 100%;
+  }
+
+  .rarity-range-stop .rarity-badge.rarity-range-tag {
+    padding: 0.05rem 0.2rem;
+    font-size: 0.55rem;
+    letter-spacing: 0;
+  }
+}

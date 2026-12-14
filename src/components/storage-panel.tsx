@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { MultiSelectFilter } from "@/components/multi-select-filter";
+import { RarityRangeFilter } from "@/components/rarity-range-filter";
 import { MaterialSortControls } from "@/components/material-sort-controls";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
@@ -79,14 +80,6 @@ const RARITY_RANK: Record<MaterialRarity, number> = {
   epic: 4,
   legendary: 5,
 };
-
-const RARITY_FILTERS: { value: MaterialRarity; label: string }[] = [
-  { value: "legendary", label: "Legendary" },
-  { value: "epic", label: "Epic" },
-  { value: "rare", label: "Rare" },
-  { value: "uncommon", label: "Uncommon" },
-  { value: "common", label: "Common" },
-];
 
 const STATE_FILTERS: { value: MaterialForm; label: string }[] = [
   { value: "raw", label: formFilterLabel("raw") },
@@ -715,10 +708,8 @@ export function StoragePanel({
     <div className="storage" data-detail={selectedName ? "open" : "closed"}>
       <div className="storage-list-pane">
         <div className="storage-toolbar">
-          <MultiSelectFilter
-            label="Rarity"
+          <RarityRangeFilter
             testId="storage-filter-rarity"
-            options={RARITY_FILTERS}
             selected={rarityFilter}
             onChange={setRarityFilter}
           />

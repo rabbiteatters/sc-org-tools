@@ -4,6 +4,15 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 
+const dragRarity = async (page, from, to) => {
+  const stop = (name) => page.getByTestId(`storage-filter-rarity-${name}`);
+  const a = await stop(from).boundingBox();
+  const b = await stop(to).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+  await page.mouse.up();
+};
 const pickFilter = async (page, testId, labels) => {
   await page.getByTestId(testId).click();
   const menu = page.locator(".multi-dd[data-open] .category-menu");
@@ -111,9 +120,9 @@ try {
   }
   await page.getByTestId("stock-sort-dir").click();
 
-  await pickFilter(page, "storage-filter-rarity", ["Rare", "Epic", "Legendary"]);
-  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "3 selected") {
-    throw new Error("Rarity dropdown should summarise a multi selection");
+  await dragRarity(page, "rare", "legendary");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Legendary") {
+    throw new Error("Dragging across the rarity tags should select that range");
   }
   const rareChips = await page.locator("#storage .rarity-chip").allInnerTexts();
   if (rareChips.length < 3 || new Set(rareChips.map((t) => t.toLowerCase())).size < 2) {
@@ -131,11 +140,36 @@ try {
   await page.getByTestId("storage-filter-state").click();
   await page.locator(".multi-dd[data-open] .category-option-all input").click();
   await page.keyboard.press("Escape");
-  await page.getByTestId("storage-filter-rarity").click();
-  await page.locator(".multi-dd[data-open] .category-option-all input").click();
-  await page.keyboard.press("Escape");
+  await dragRarity(page, "epic", "rare");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Epic") {
+    throw new Error("Dragging right to left should select the range too");
+  }
+  const midChips = await page.locator("#storage .rarity-chip").allInnerTexts();
+  if (midChips.length < 1 || midChips.some((t) => !/rare|epic/i.test(t))) {
+    throw new Error(`Rare to Epic should hide other rarities: ${midChips}`);
+  }
+  await page.getByTestId("storage-filter-rarity-all").click();
+  await dragRarity(page, "rare", "legendary");
+  await dragRarity(page, "legendary", "uncommon");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Uncommon to Rare") {
+    throw new Error("Dragging an end of the range should resize it");
+  }
+  await page.getByTestId("storage-filter-rarity-epic").click();
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Epic") {
+    throw new Error("Clicking a tag should select only that rarity");
+  }
+  const epicOnly = await page.locator("#storage .rarity-chip").allInnerTexts();
+  if (epicOnly.length < 1 || epicOnly.some((t) => !/epic/i.test(t))) {
+    throw new Error(`Epic only should show epic rows: ${epicOnly}`);
+  }
+  await page.getByTestId("storage-filter-rarity-epic").click();
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "All") {
-    throw new Error("All should clear the rarity dropdown");
+    throw new Error("Clicking the only selected tag again should clear the filter");
+  }
+  await page.getByTestId("storage-filter-rarity-legendary").click();
+  await page.getByTestId("storage-filter-rarity-all").click();
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "All") {
+    throw new Error("All should clear the rarity range");
   }
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));

@@ -1,0 +1,172 @@
+"use client";
+
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { rarityLabel, type MaterialRarity } from "@/lib/material-rarity";
+
+const STEPS: MaterialRarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
+
+type Range = { lo: number; hi: number };
+
+function toRange(selected: string[]): Range | null {
+  const indexes = STEPS.map((rarity, index) => (selected.includes(rarity) ? index : -1)).filter(
+    (index) => index >= 0,
+  );
+  return indexes.length ? { lo: Math.min(...indexes), hi: Math.max(...indexes) } : null;
+}
+
+function fromRange(range: Range | null): string[] {
+  if (!range || (range.lo === 0 && range.hi === STEPS.length - 1)) return [];
+  return STEPS.slice(range.lo, range.hi + 1);
+}
+
+/**
+ * Point-to-point rarity selector: drag across the tags to pick a range, drag
+ * an end of the current range to resize it, or click one tag to pick only it.
+ * An empty selection means "no filter".
+ */
+export function RarityRangeFilter({
+  selected,
+  onChange,
+  testId,
+}: {
+  selected: string[];
+  onChange: (next: string[]) => void;
+  testId: string;
+}) {
+  const range = toRange(selected);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ anchor: number; start: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function indexAt(clientX: number): number {
+    const box = trackRef.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return 0;
+    const ratio = (clientX - box.left) / box.width;
+    return Math.min(STEPS.length - 1, Math.max(0, Math.floor(ratio * STEPS.length)));
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    const start = indexAt(event.clientX);
+    const anchor =
+      range && range.lo !== range.hi && start === range.lo
+        ? range.hi
+        : range && range.lo !== range.hi && start === range.hi
+          ? range.lo
+          : start;
+    drag.current = { anchor, start, moved: false };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    if (!state) return;
+    const index = indexAt(event.clientX);
+    if (!state.moved && index === state.start) return;
+    state.moved = true;
+    const next = { lo: Math.min(state.anchor, index), hi: Math.max(state.anchor, index) };
+    if (!range || range.lo !== next.lo || range.hi !== next.hi) onChange(fromRange(next));
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const state = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!state || state.moved) return;
+    const only = range && range.lo === state.start && range.hi === state.start;
+    onChange(only ? [] : fromRange({ lo: state.start, hi: state.start }));
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (event.shiftKey && range) {
+        onChange(fromRange({ lo: Math.min(range.lo, index), hi: Math.max(range.hi, index) }));
+      } else {
+        const only = range && range.lo === index && range.hi === index;
+        onChange(only ? [] : fromRange({ lo: index, hi: index }));
+      }
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const next = index + (event.key === "ArrowRight" ? 1 : -1);
+      trackRef.current?.querySelectorAll<HTMLButtonElement>("[data-step]")[next]?.focus();
+    } else if (event.key === "Escape") {
+      onChange([]);
+    }
+  }
+
+  const summary = !range
+    ? "All"
+    : range.lo === range.hi
+      ? rarityLabel(STEPS[range.lo])
+      : `${rarityLabel(STEPS[range.lo])} to ${rarityLabel(STEPS[range.hi])}`;
+
+  return (
+    <div
+      className="rarity-range"
+      role="group"
+      aria-label="Rarity"
+      data-testid={testId}
+      data-dragging={dragging || undefined}
+    >
+      <span className="multi-dd-label">Rarity</span>
+      <button
+        type="button"
+        className="rarity-range-all"
+        aria-pressed={!range}
+        data-testid={`${testId}-all`}
+        onClick={() => onChange([])}
+      >
+        All
+      </button>
+      <div
+        className="rarity-range-track"
+        ref={trackRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <span className="rarity-range-rail" aria-hidden="true" />
+        {range ? (
+          <span
+            className="rarity-range-fill"
+            aria-hidden="true"
+            style={{
+              left: `${((range.lo + 0.5) / STEPS.length) * 100}%`,
+              width: `${((range.hi - range.lo) / STEPS.length) * 100}%`,
+            }}
+          />
+        ) : null}
+        {STEPS.map((rarity, index) => {
+          const inRange = !!range && index >= range.lo && index <= range.hi;
+          const end = !!range && (index === range.lo || index === range.hi);
+          return (
+            <button
+              key={rarity}
+              type="button"
+              data-step={index}
+              data-testid={`${testId}-${rarity}`}
+              data-end={end || undefined}
+              aria-pressed={inRange}
+              className={`rarity-range-stop${inRange ? " active" : ""}`}
+              onKeyDown={(event) => onKeyDown(event, index)}
+            >
+              <span className="rarity-range-dot" aria-hidden="true" />
+              <span className={`rarity-badge rarity-range-tag rarity-badge-${rarity}`}>
+                {rarityLabel(rarity)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="multi-dd-value" data-testid={`${testId}-value`}>
+        {summary}
+      </span>
+    </div>
+  );
+}
