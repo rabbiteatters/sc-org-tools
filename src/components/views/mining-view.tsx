@@ -1,5 +1,6 @@
 import { MiningSearchProvider } from "@/components/mining-search";
 import { MiningEntryList } from "@/components/mining-entry-list";
+import { DataSourceInfo } from "@/components/data-source-info";
 import { MiningForm } from "@/components/mining-form";
 import { StockDock } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
@@ -55,6 +56,7 @@ export function MiningView({
             headingId="add-run-heading"
             title="Add entry"
             narrow
+            actions={<DataSourceInfo minables={minables} oreQuality={oreQuality} />}
             description="One run, any number of materials. Add a lot per quality (0–1000) and mark each unrefined or refined."
           >
             <MiningForm

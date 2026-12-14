@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { CategoryBar } from "@/components/category-bar";
+import { DataSourceInfo } from "@/components/data-source-info";
 import { MiningForm } from "@/components/mining-form";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { RefineSettingsProvider } from "@/components/refine-lot";
@@ -153,9 +154,12 @@ export function StorageView({
             <section className="picked-up-panel" aria-labelledby="picked-up-heading" data-testid="picked-up-form">
               <div className="picked-up-head">
                 <h3 id="picked-up-heading">Add picked up stock</h3>
-                <button type="button" className="btn-ghost" onClick={() => setPickedUp(null)}>
-                  Close
-                </button>
+                <div className="picked-up-actions">
+                  <DataSourceInfo minables={minables} oreQuality={oreQuality} />
+                  <button type="button" className="btn-ghost" onClick={() => setPickedUp(null)}>
+                    Close
+                  </button>
+                </div>
               </div>
               <p className="help-text">
                 Ore or gems picked up rather than mined. Quality is fixed at 0 or 500.

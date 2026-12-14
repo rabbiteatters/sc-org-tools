@@ -11,7 +11,6 @@ import {
 } from "@/app/actions";
 import {
   MaterialSelector,
-  MinablesStatusBanner,
 } from "@/components/material-selector";
 import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
@@ -32,7 +31,6 @@ import {
   type MaterialGroup,
 } from "@/lib/material-form";
 import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
-import { OreQualityStatusBanner } from "@/components/quality-band";
 import { LotPickedUpQuality, LotQualityInput } from "@/components/quality-input";
 
 type MiningFormProps = {
@@ -403,9 +401,6 @@ export function MiningForm({
 
   return (
     <form onSubmit={handleSubmit} className="entry-form run-form">
-      <MinablesStatusBanner payload={minables} />
-      <OreQualityStatusBanner payload={oreQuality} />
-
       <div className="form-grid">
         <label className="field">
           <span>Stored at</span>
