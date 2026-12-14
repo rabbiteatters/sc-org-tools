@@ -1759,22 +1759,31 @@ a {
   margin-left: 0;
 }
 
-/* Shrink the table to its content so rows do not trail off into empty space. */
+/* Full-width table: Material takes a wider share, the other columns split the rest evenly. */
 .storage-table {
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  table-layout: fixed;
 }
 
-.storage-table th:first-child,
+.storage-table th:first-child {
+  width: 26%;
+}
+
+.storage-table th.mid,
+.storage-table td.mid {
+  text-align: center;
+}
+
 .storage-table td:first-child {
-  min-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Small rarity tag in front of a material name; one fixed width keeps every chip and name aligned. */
+/* Rarity tag in its own column; one fixed width and centered text keep every chip identical. */
 .storage-table .rarity-badge.rarity-chip {
   box-sizing: border-box;
   width: 5rem;
-  margin: 0 var(--space-2) 0 0;
+  margin: 0;
   padding: 0 0.25rem;
   justify-content: center;
   font-size: 0.625rem;
@@ -1782,24 +1791,41 @@ a {
   text-align: center;
 }
 
-/* Quantity columns share one width, so the gap between them stays even. */
-.storage-table th.num,
-.storage-table td.num {
-  width: 6.5rem;
-  min-width: 6.5rem;
-}
-
 .storage-unit {
   color: var(--text-muted);
   font-size: 0.75em;
 }
 
-/* Breathing room between the last quantity column and the column after it. */
-.storage-table th.num + th:not(.num),
-.storage-table td.num + td:not(.num) {
-  padding-left: 1rem;
+.th-count {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.2em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: center;
 }
 
+.storage-group-row th {
+  padding-top: var(--space-3);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.data-table-zebra tbody[data-grouped] tr.storage-row:nth-child(even):not(:hover):not([data-selected]) {
+  background: transparent;
+}
+
+.data-table-zebra tbody[data-grouped] tr.storage-row:nth-child(odd):not(:hover):not([data-selected]) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
 /* Zebra rows from the text token, so contrast follows the active theme. */
 .data-table-zebra tbody tr:nth-child(even):not(:hover):not([data-selected]) {
   background: color-mix(in srgb, var(--text) 7%, transparent);
@@ -2067,14 +2093,14 @@ a {
 }
 
 @media (max-width: 760px) {
-  .storage-table {
-    width: 100%;
-    min-width: 0;
+  .storage-table th:first-child {
+    width: 27%;
   }
 
-  .storage-table th:first-child,
   .storage-table td:first-child {
-    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .storage-table td,
@@ -2092,23 +2118,32 @@ a {
   }
 
   .storage-table .rarity-badge.rarity-chip {
-    display: flex;
-    width: 3.9rem;
-    margin: 0 0 0.15rem;
+    width: 3.4rem;
     padding: 0;
-    font-size: 0.55rem;
+    font-size: 0.5rem;
   }
 
-  .storage-table th.num,
   .storage-table td.num {
-    width: 4.6rem;
-    min-width: 0;
     white-space: nowrap;
   }
 
-  .storage-table th.num + th:not(.num),
-  .storage-table td.num + td:not(.num) {
-    padding-left: 0.6rem;
+  .storage-table .th-count {
+    min-width: 1.2em;
+    padding: 0 0.25em;
+  }
+
+  .storage-meta .storage-sort {
+    flex: 1 1 100%;
+  }
+
+  .storage-meta .stock-seg {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .storage-meta .stock-seg-btn {
+    flex: 1;
+    padding-inline: 0.3rem;
   }
 
   .storage-table .storage-link,

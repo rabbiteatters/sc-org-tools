@@ -88,6 +88,65 @@ const STATE_FILTERS: { value: MaterialForm; label: string }[] = [
 
 const DEFAULT_SORT: SortState = { key: "rarity", dir: "desc" };
 
+type GroupBy = "none" | "name" | "rarity" | "state" | "location";
+
+const GROUP_OPTIONS: { key: GroupBy; label: string }[] = [
+  { key: "none", label: "Ungroup" },
+  { key: "name", label: "Name" },
+  { key: "rarity", label: "Rarity" },
+  { key: "state", label: "State" },
+  { key: "location", label: "Location" },
+];
+
+type RowGroup = { key: string; label: string; rows: StorageRow[] };
+
+/** Splits the (already sorted) rows into labelled sections; a row can sit in several location or state groups. */
+function groupRows(
+  rows: StorageRow[],
+  by: GroupBy,
+  locationsByMaterial: Map<string, string[]>,
+  locationFilter: string[],
+  rarityDescending: boolean,
+): RowGroup[] {
+  if (by === "none") return [{ key: "all", label: "", rows }];
+  const groups = new Map<string, RowGroup>();
+  const add = (key: string, label: string, row: StorageRow) => {
+    const group = groups.get(key) ?? { key, label, rows: [] };
+    group.rows.push(row);
+    groups.set(key, group);
+  };
+  for (const row of rows) {
+    if (by === "name") {
+      const letter = row.material.name.trim().charAt(0).toUpperCase() || "#";
+      add(letter, letter, row);
+    } else if (by === "rarity") {
+      add(row.material.rarity, rarityLabel(row.material.rarity), row);
+    } else if (by === "state") {
+      if ((row.rawQuantity ?? 0) > 0) add("raw", "Unrefined", row);
+      if ((row.refinedQuantity ?? 0) > 0) add("refined", "Refined", row);
+      if ((row.rawQuantity ?? 0) <= 0 && (row.refinedQuantity ?? 0) <= 0) add("empty", "Empty", row);
+    } else {
+      const places = (locationsByMaterial.get(row.material.key) ?? []).filter(
+        (place) => locationFilter.length === 0 || locationFilter.includes(place),
+      );
+      if (places.length === 0) add("", "No location", row);
+      for (const place of places) add(place, place, row);
+    }
+  }
+  const list = [...groups.values()];
+  list.sort((a, b) => {
+    if (by === "rarity") {
+      const diff = RARITY_RANK[a.key as MaterialRarity] - RARITY_RANK[b.key as MaterialRarity];
+      return rarityDescending ? -diff : diff;
+    }
+    if (by === "state") return ["raw", "refined", "empty"].indexOf(a.key) - ["raw", "refined", "empty"].indexOf(b.key);
+    if (a.key === "") return 1;
+    if (b.key === "") return -1;
+    return a.label.localeCompare(b.label);
+  });
+  return list;
+}
+
 const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: "rarity:desc", label: "Rarity (high to low)" },
   { value: "rarity:asc", label: "Rarity (low to high)" },
@@ -555,6 +614,7 @@ export function StoragePanel({
     : null;
   const shared = useMiningSearch();
   const query = shared?.query ?? "";
+  const [groupBy, setGroupBy] = useState<GroupBy>("none");
   const [listOrder, setListOrder] = useState<MaterialSort>(DEFAULT_MATERIAL_SORT);
   const dockSort = nameRaritySort ? { sort: listOrder, setSort: setListOrder } : null;
   const dockOrder = dockSort?.sort;
@@ -639,6 +699,22 @@ export function StoragePanel({
           : compareRows(a, b, sort),
       );
   }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder, locationKeys, locationsByMaterial]);
+
+  const rarityDescending = dockSort
+    ? dockSort.sort.key === "rarity" && dockSort.sort.dir === "desc"
+    : sort.key === "rarity" && sort.dir === "desc";
+  const groups = useMemo(
+    () => groupRows(visible, groupBy, locationsByMaterial, locationFilter, rarityDescending),
+    [visible, groupBy, locationsByMaterial, locationFilter, rarityDescending],
+  );
+  const columnCount =
+    3 +
+    (stateFilter.length === 1 && stateFilter[0] === "refined" ? 0 : 1) +
+    (stateFilter.length === 1 && stateFilter[0] === "raw" ? 0 : 1);
+  const rawCount = visible.filter((row) => (row.rawQuantity ?? 0) > 0).length;
+  const refinedCount = visible.filter((row) => (row.refinedQuantity ?? 0) > 0).length;
+  const rawTotal = visible.reduce((sum, row) => sum + (row.rawQuantity ?? 0), 0);
+  const refinedTotal = visible.reduce((sum, row) => sum + (row.refinedQuantity ?? 0), 0);
 
   const selected = selectedKey
     ? materials.find((m) => m.key === selectedKey)
@@ -744,11 +820,23 @@ export function StoragePanel({
           ) : null}
         </div>
         <div className="storage-meta">
-          <p className="help-text" role="status" data-testid="storage-count">
-            {visible.length} {visible.length === 1 ? "material" : "materials"}
-            {allItems ? "" : " in storage"}
-            {locationFilter.length > 0 ? ` at ${locationFilter.join(", ")}` : ""}
-          </p>
+          <div className="storage-sort" data-testid="storage-group">
+            <span className="filter-label">Group by</span>
+            <div className="stock-seg" role="group" aria-label="Group storage list">
+              {GROUP_OPTIONS.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={groupBy === option.key}
+                  data-testid={`storage-group-${option.key}`}
+                  className={groupBy === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
+                  onClick={() => setGroupBy(option.key)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
           {dockSort ? (
             <div className="storage-sort" data-testid="storage-sort-dock">
               <span className="filter-label">Sort by</span>
@@ -792,70 +880,95 @@ export function StoragePanel({
             <table className="data-table data-table-zebra storage-table" data-testid="storage-table">
               <thead>
                 <tr>
-                  <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} plain={dockSort != null} />
+                  <SortHeader
+                    label={<>Material <span className="th-count" data-testid="storage-count" title={`${visible.length} ${visible.length === 1 ? "material" : "materials"}${allItems ? "" : " in storage"}`}>{visible.length}</span></>}
+                    sortKey="name"
+                    sort={sort}
+                    onSort={handleSort}
+                    plain={dockSort != null}
+                  />
+                  <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} className="mid" plain={dockSort != null} />
                   {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
-                    <SortHeader label={<>Unref<span className="th-extra">ined</span></>} sortKey="raw" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
+                    <SortHeader
+                      label={<>Unrefined <span className="th-count" data-testid="storage-count-raw" title={`${rawCount} ${rawCount === 1 ? "material" : "materials"}, ${formatQty(rawTotal)} SCU unrefined`}>{rawCount}</span></>}
+                      sortKey="raw"
+                      sort={sort}
+                      onSort={handleSort}
+                      className="num"
+                      plain={dockSort != null}
+                    />
                   ) : null}
                   {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
-                    <SortHeader label={<>Ref<span className="th-extra">ined</span></>} sortKey="refined" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
+                    <SortHeader
+                      label={<>Refined <span className="th-count" data-testid="storage-count-refined" title={`${refinedCount} ${refinedCount === 1 ? "material" : "materials"}, ${formatQty(refinedTotal)} SCU refined`}>{refinedCount}</span></>}
+                      sortKey="refined"
+                      sort={sort}
+                      onSort={handleSort}
+                      className="num"
+                      plain={dockSort != null}
+                    />
                   ) : null}
-                  <SortHeader label={<>Highest<span className="th-extra"> quality</span></>} sortKey="quality" sort={sort} onSort={handleSort} plain={dockSort != null} />
+                  <SortHeader label="Highest quality" sortKey="quality" sort={sort} onSort={handleSort} className="mid" plain={dockSort != null} />
                 </tr>
               </thead>
-              <tbody>
-                {visible.map((row) => {
-                  const { material } = row;
-                  return (
-                    <tr
-                      key={material.key}
-                      className="storage-row"
-                      data-selected={selected?.key === material.key || undefined}
-                      data-empty={row.available <= 0 || undefined}
-                      onClick={(event) => {
-                        if ((event.target as HTMLElement).closest("a")) return;
-                        window.location.hash = miningHref("storage", material.name);
-                      }}
-                    >
-                      <td>
-                        <span
-                          className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
-                          title={`Rarity: ${rarityLabel(material.rarity)}`}
-                        >
-                          {rarityLabel(material.rarity)}
-                        </span>
-                        <a
-                          className="storage-link"
-                          href={miningHref("storage", material.name)}
-                        >
-                          {material.name}
-                        </a>
-                        {material.isGem ? (
-                          <span className="stock-gem" role="img" aria-label="Gem">
-                            ◆
-                          </span>
-                        ) : null}
-                      </td>
-                      {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
-                        <td className="num">
-                          {row.rawQuantity != null ? <>{formatQty(row.rawQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
-                        </td>
-                      ) : null}
-                      {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
-                        <td className="num">
-                          {row.refinedQuantity != null ? <>{formatQty(row.refinedQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
-                        </td>
-                      ) : null}
-                      <td>
-                        {row.bestQuality != null ? (
-                          <BandBadge quality={row.bestQuality} />
-                        ) : (
-                          "–"
-                        )}
-                      </td>
+              {groups.map((group) => (
+                <tbody key={group.key} data-grouped={groupBy !== "none" || undefined} data-group={groupBy !== "none" ? group.key : undefined}>
+                  {groupBy !== "none" ? (
+                    <tr className="storage-group-row">
+                      <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
+                        {group.label} <span className="th-count">{group.rows.length}</span>
+                      </th>
                     </tr>
-                  );
-                })}
-              </tbody>
+                  ) : null}
+                  {group.rows.map((row) => {
+                    const { material } = row;
+                    return (
+                      <tr
+                        key={material.key}
+                        className="storage-row"
+                        data-selected={selected?.key === material.key || undefined}
+                        data-empty={row.available <= 0 || undefined}
+                        onClick={(event) => {
+                          if ((event.target as HTMLElement).closest("a")) return;
+                          window.location.hash = miningHref("storage", material.name);
+                        }}
+                      >
+                        <td>
+                          <a className="storage-link" href={miningHref("storage", material.name)}>
+                            {material.name}
+                          </a>
+                          {material.isGem ? (
+                            <span className="stock-gem" role="img" aria-label="Gem">
+                              ◆
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="mid">
+                          <span
+                            className={`rarity-badge rarity-chip rarity-badge-${material.rarity}`}
+                            title={`Rarity: ${rarityLabel(material.rarity)}`}
+                          >
+                            {rarityLabel(material.rarity)}
+                          </span>
+                        </td>
+                        {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
+                          <td className="num">
+                            {row.rawQuantity != null ? <>{formatQty(row.rawQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
+                          </td>
+                        ) : null}
+                        {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
+                          <td className="num">
+                            {row.refinedQuantity != null ? <>{formatQty(row.refinedQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
+                          </td>
+                        ) : null}
+                        <td className="mid">
+                          {row.bestQuality != null ? <BandBadge quality={row.bestQuality} /> : "–"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
             </table>
           </div>
         )}

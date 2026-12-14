@@ -259,17 +259,32 @@ try {
   await page.keyboard.press("Escape");
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
-  if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {
-    throw new Error(`Rarity belongs in front of the name, not its own column: ${headers}`);
+  if (at("material") !== 0 || at("rarity") !== 1 || at("unrefined") + 1 !== at("refined")) {
+    throw new Error(`Columns should read Material, Rarity, Unrefined, Refined, Highest quality: ${headers}`);
   }
   const chipFirst = await page.locator("#storage .storage-row").first().evaluate((row) => {
     const chip = row.querySelector(".rarity-chip");
     const link = row.querySelector(".storage-link");
-    return !!chip && !!link && !!(chip.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING) && chip.closest("td") === link.closest("td");
+    return !!chip && !!link && link.closest("td").nextElementSibling === chip.closest("td");
   });
-  if (!chipFirst) throw new Error("The rarity chip should sit in front of the material name");
-  const tableWidth = await page.getByTestId("storage-table").evaluate((table) => table.getBoundingClientRect().width);
-  if (tableWidth > 700) throw new Error(`Storage table should hug its content, not stretch: ${tableWidth}px`);
+  if (!chipFirst) throw new Error("The rarity chip should sit in its own column right after the material name");
+  const spread = await page.getByTestId("storage-table").evaluate((table) => {
+    const wrap = table.parentElement.getBoundingClientRect().width;
+    const widths = [...table.querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width));
+    return { fill: table.getBoundingClientRect().width / wrap, rest: [...new Set(widths.slice(1).map((w) => Math.round(w / 2)))] };
+  });
+  if (spread.fill < 0.98 || spread.rest.length > 2) {
+    throw new Error(`Storage table should span the page with its other columns evenly spaced: ${JSON.stringify(spread)}`);
+  }
+  const counts = await page.evaluate(() => ({
+    total: document.querySelector("[data-testid=storage-count]")?.textContent,
+    raw: document.querySelector("[data-testid=storage-count-raw]")?.textContent,
+    refined: document.querySelector("[data-testid=storage-count-refined]")?.textContent,
+    rows: document.querySelectorAll("#storage .storage-row").length,
+  }));
+  if (Number(counts.total) !== counts.rows || !(Number(counts.raw) >= 0) || !(Number(counts.refined) >= 0)) {
+    throw new Error(`The material, unrefined and refined counts belong in the table header: ${JSON.stringify(counts)}`);
+  }
   const rowUnits = await page.locator("#storage .storage-row td.num").allInnerTexts();
   if (rowUnits.some((text) => text.trim() !== "–" && !/\d\s*SCU$/.test(text.trim()))) {
     throw new Error(`Quantities should carry the SCU unit: ${rowUnits}`);
@@ -277,7 +292,7 @@ try {
   const headerText = (await page.locator("#storage .storage-table thead th").allInnerTexts()).join("|");
   if (!/unrefined/i.test(headerText) || !/highest quality/i.test(headerText)) throw new Error(`Headers should be written in full: ${headerText}`);
   const layout = await chipLayout(page);
-  if (layout.count < 3 || layout.widths.length !== 1 || layout.maxOff > 1.5 || layout.clipped || layout.cols.length !== 1 || layout.gap < 16) {
+  if (layout.count < 3 || layout.widths.length !== 1 || layout.maxOff > 1.5 || layout.clipped || layout.cols.length !== 1) {
     throw new Error(`Rarity chips should share one width with centered text, and quantity columns one width: ${JSON.stringify(layout)}`);
   }
   const chipHeight = await page.locator("#storage .storage-row .rarity-chip").first().evaluate((chip) => chip.getBoundingClientRect().height);
@@ -411,23 +426,45 @@ try {
       const link = row.querySelector(".storage-link");
       const chipBox = chip.getBoundingClientRect();
       const linkBox = link.getBoundingClientRect();
-      return chipBox.right <= linkBox.left + 1 || chipBox.bottom <= linkBox.top + 1;
+      return link.closest("td").nextElementSibling === chip.closest("td");
     }),
   }));
   if (phone.overflow) throw new Error("Storage list should not overflow at 390px");
-  if (!phone.chipFirst) throw new Error("The rarity chip should stay in front of the name at 390px");
+  if (!phone.chipFirst) throw new Error("The rarity chip should keep its own column at 390px");
   const phoneLayout = await chipLayout(page);
-  if (phoneLayout.widths.length !== 1 || phoneLayout.maxOff > 1.5 || phoneLayout.clipped || phoneLayout.cols.length !== 1 || phoneLayout.gap < 8) {
+  if (phoneLayout.widths.length !== 1 || phoneLayout.maxOff > 1.5 || phoneLayout.clipped || phoneLayout.cols.length !== 1) {
     throw new Error(`Rarity chips and quantity columns should stay uniform at 390px: ${JSON.stringify(phoneLayout)}`);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.waitForTimeout(600);
-  const countBox = await page.getByTestId("storage-count").boundingBox();
+  const groupBox = await page.getByTestId("storage-group").boundingBox();
   const sortBox = await page.getByTestId("storage-sort-dock").boundingBox();
-  if (!countBox || !sortBox || sortBox.x < countBox.x + countBox.width || Math.abs(sortBox.y + sortBox.height / 2 - (countBox.y + countBox.height / 2)) > 14) {
-    throw new Error(`Sort should sit on the right, in line with the storage count: ${JSON.stringify({ countBox, sortBox })}`);
+  if (!groupBox || !sortBox || sortBox.x < groupBox.x + groupBox.width || Math.abs(sortBox.y + sortBox.height / 2 - (groupBox.y + groupBox.height / 2)) > 14) {
+    throw new Error(`Sort should sit on the right, in line with Group by: ${JSON.stringify({ groupBox, sortBox })}`);
   }
+  if (await page.getByText(/materials? in storage$/).count()) throw new Error("The material count belongs in the table header, not above the table");
+
+  const groupLabels = () => page.getByTestId("storage-group-label").allInnerTexts();
+  if (await page.getByTestId("storage-group-label").count()) throw new Error("Ungroup should show no group headings");
+  await page.getByTestId("storage-group-rarity").click();
+  const rarityGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, "").toLowerCase());
+  if (rarityGroups.join("|") !== "common|uncommon|rare|epic|legendary".split("|").filter((r) => rarityGroups.includes(r)).join("|") && rarityGroups.join("|") !== "legendary|epic|rare|uncommon|common".split("|").filter((r) => rarityGroups.includes(r)).join("|")) {
+    throw new Error(`Rarity groups should follow rarity order: ${rarityGroups}`);
+  }
+  await page.getByTestId("storage-group-state").click();
+  const stateGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, "").toLowerCase());
+  if (!stateGroups.includes("unrefined") || !stateGroups.includes("refined")) throw new Error(`State groups: ${stateGroups}`);
+  await page.getByTestId("storage-group-location").click();
+  const placeGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, "").toLowerCase());
+  if (!placeGroups.includes("daymar") || !placeGroups.includes("no location")) throw new Error(`Location groups: ${placeGroups}`);
+  const daymarGroup = await page.locator("#storage tbody[data-group=Daymar] .storage-link").allInnerTexts();
+  if (!daymarGroup.includes("Agricium") || daymarGroup.includes("Quantainium")) throw new Error(`Daymar group: ${daymarGroup}`);
+  await page.getByTestId("storage-group-name").click();
+  const letterGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, ""));
+  if (letterGroups.join("") !== [...letterGroups].sort().join("") || !letterGroups.includes("A")) throw new Error(`Name groups: ${letterGroups}`);
+  await page.getByTestId("storage-group-none").click();
+  if (await page.getByTestId("storage-group-label").count()) throw new Error("Ungroup should remove group headings");
 
   const allCount = await rows.count();
   await pickFilter(page, "storage-filter-location", ["Daymar"]);
@@ -435,8 +472,8 @@ try {
   if (!daymarNames.includes("Agricium") || !daymarNames.includes("Copper") || daymarNames.includes("Quantainium") || daymarNames.length >= allCount) {
     throw new Error(`Location filter should keep only materials logged at Daymar: ${daymarNames}`);
   }
-  if (!/at Daymar/.test(await page.getByTestId("storage-count").innerText())) {
-    throw new Error("Storage count should name the location filter");
+  if (Number(await page.getByTestId("storage-count").innerText()) !== daymarNames.length) {
+    throw new Error("The Material header count should follow the filters");
   }
   await pickFilter(page, "storage-filter-location", ["Cellin"]);
   const twoPlaces = await page.locator("#storage .storage-row .storage-link").allInnerTexts();
