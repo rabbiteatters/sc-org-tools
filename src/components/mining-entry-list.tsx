@@ -355,23 +355,12 @@ export function MiningEntryList({
     <div className="entry-list">
       <div className="band-filter-bar">
         <div className="band-filter-main">
-          <button
-            type="button"
-            className={
-              bandFilterIsAll(bandFilter) ? "form-filter-btn active" : "form-filter-btn"
-            }
-            aria-pressed={bandFilterIsAll(bandFilter)}
-            data-testid="band-all"
-            title="Clear the band filter (B1 to B8)"
-            onClick={() => setBandFilter(ALL_BANDS)}
-          >
-            All entries ({runs.length})
-          </button>
           <BandRange
             counts={QUALITY_BANDS.map((band) => bandCounts.get(band.band) ?? 0)}
             low={bandFilter.low}
             high={bandFilter.high}
             active={!bandFilter.legacyOnly}
+            summaryOverride={bandFilter.legacyOnly ? "Legacy %" : undefined}
             onChange={(low, high) => setBandFilter({ low, high, legacyOnly: false })}
           />
           {bandCounts.has(LEGACY_BAND) ? (

@@ -21,10 +21,13 @@ page.on("pageerror", (error) => errors.push(error.message));
 
 const SESSIONS = ["e2e-band-all", "e2e-band-two"];
 const run = (session) => page.locator(`#entry-list [data-testid=entry-run]:has-text('${session}')`);
-const low = page.locator("#entry-list [role=slider][data-handle=low]");
-const high = page.locator("#entry-list [role=slider][data-handle=high]");
-const chip = (band) => page.locator(`#entry-list .band-range-chip[data-band="${band}"]`);
+const low = page.locator("#entry-list .band-filter-handle[data-handle=low]");
+const high = page.locator("#entry-list .band-filter-handle[data-handle=high]");
+const trigger = page.getByTestId("band-filter");
+const chip = (band) => page.locator(`#entry-list .band-filter-stop[data-band="${band}"] .band-filter-tag`);
 const allButton = page.getByTestId("band-all");
+const summary = async () => (await page.getByTestId("band-filter-value").innerText()).trim();
+const menu = page.locator("#entry-list .band-filter-menu");
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -95,7 +98,7 @@ const lotQualities = async (session) =>
 
 /** Centre of a band stop on the track, in page coordinates. */
 async function stopPoint(index) {
-  const track = await page.locator("#entry-list .band-range-track").boundingBox();
+  const track = await page.locator("#entry-list .band-filter-track").boundingBox();
   return { x: track.x + ((index + 0.5) / 8) * track.width, y: track.y + track.height / 2 };
 }
 
@@ -135,8 +138,13 @@ try {
   await page.getByRole("tab", { name: "View entry list" }).click();
   await run(SESSIONS[0]).waitFor({ timeout: 15_000 });
 
-  const labels = await page.locator("#entry-list .band-range-chip .band-chip-label").allInnerTexts();
-  assert(labels.join(",") === "B1,B2,B3,B4,B5,B6,B7,B8", `Band chips: ${labels}`);
+  assert((await summary()) === "All", "Trigger reads All with no filter");
+  assert((await trigger.getAttribute("aria-pressed")) === "false", "Trigger is not highlighted with no filter");
+  assert((await menu.count()) === 0, "Menu starts closed");
+  await trigger.click();
+  await menu.waitFor();
+  const labels = await page.locator("#entry-list .band-filter-stop .band-filter-tag").allInnerTexts();
+  assert(labels.join(",") === "B1,B2,B3,B4,B5,B6,B7,B8", `Band tags: ${labels}`);
   await rangeIs("B1-B8", "Starts at the full range");
   assert((await allButton.getAttribute("aria-pressed")) === "true", "Full range counts as no filter");
   assert((await lotQualities(SESSIONS[0])).length === 8, "All eight lots listed with no filter");
@@ -145,6 +153,8 @@ try {
   await dragHandle(low, 4);
   await rangeIs("B5-B8", "Dragged min handle");
   assert((await allButton.getAttribute("aria-pressed")) === "false", "All is off while filtered");
+  assert((await summary()) === "B5 to B8", `Trigger summarises the range: ${await summary()}`);
+  assert((await trigger.getAttribute("aria-pressed")) === "true", "Trigger is highlighted while filtered");
   assert((await run(SESSIONS[1]).count()) === 0, "Entry with only a B2 lot is hidden");
   assert((await lotQualities(SESSIONS[0])).join() === "850,920,970,1000", "Entry keeps only lots in B5-B8");
   assert(/4 more hidden by filters/.test(await run(SESSIONS[0]).innerText()), "Hidden lot note shown");
@@ -163,11 +173,15 @@ try {
   await rangeIs("B4-B8", "Stacked max handle can be pulled down");
   await chip(4).click();
   await rangeIs("B4-B4", "Chip selects just that band");
+  assert((await summary()) === "B4", `Single band summary: ${await summary()}`);
   assert((await lotQualities(SESSIONS[0])).join() === "750", "Only the B4 lot remains");
   await dragHandle(low, 1);
   await rangeIs("B2-B4", "Stacked min handle pulled down");
   assert((await run(SESSIONS[1]).count()) === 1, "B2 entry returns once the range reaches B2");
   assert((await lotQualities(SESSIONS[0])).join() === "450,650,750", "Entry shows its B2-B4 lots");
+  await chip(4).click();
+  await chip(4).click();
+  await rangeIs("B1-B8", "Clicking the only selected band again clears the filter");
   await chip(4).click();
   await dragHandle(low, 6);
   await rangeIs("B4-B7", "Stacked, grabbed handle moved up while the other stays");
@@ -203,6 +217,8 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 0, `No horizontal overflow at 390px (got ${overflow})`);
   await low.scrollIntoViewIfNeeded();
+  const menuBox = await menu.boundingBox();
+  assert(menuBox.x >= 0 && menuBox.x + menuBox.width <= 390, `Menu fits 390px (${menuBox.x}..${menuBox.x + menuBox.width})`);
   const cdp = await context.newCDPSession(page);
   await touchDrag(cdp, low, 3);
   await rangeIs("B4-B8", "Touch drag of min handle");
@@ -210,17 +226,25 @@ try {
   await rangeIs("B4-B6", "Touch drag of max handle");
   assert((await lotQualities(SESSIONS[0])).join() === "750,850,920", "Touch filter applied to lots");
 
+  assert((await summary()) === "B4 to B6", `Touch summary: ${await summary()}`);
+
   if (screenshot) {
     const mobile = screenshot.replace(/(\.\w+)$/, "-mobile$1");
-    await page.locator("#entry-list .band-filter-bar").scrollIntoViewIfNeeded();
+    await trigger.scrollIntoViewIfNeeded();
     await page.screenshot({ path: mobile });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.waitForTimeout(300);
-    await page.locator("#entry-list .band-filter-bar").scrollIntoViewIfNeeded();
+    await trigger.scrollIntoViewIfNeeded();
     await page.screenshot({ path: screenshot });
   }
 
   await allButton.click();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  await trigger.click();
+  await menu.waitFor();
+  await page.mouse.click(2, 2);
+  await menu.waitFor({ state: "detached" });
   await removeSeeded();
   if (errors.length) throw new Error(`Page errors: ${errors.join(" | ")}`);
   console.log(JSON.stringify({ ok: true }));
