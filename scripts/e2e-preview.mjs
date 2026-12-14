@@ -40,27 +40,57 @@ try {
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
   await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
   const stockLists = page.getByTestId("stock-lists");
-  const refinedRows = await stockLists.getByRole("region", { name: "Refined in storage" }).locator("li.stock-cell").allInnerTexts();
-  const gemRows = await stockLists.getByRole("region", { name: "Gems in storage" }).locator("li.stock-cell").allInnerTexts();
-  const ouratite = refinedRows.find((text) => /Ouratite/.test(text));
-  const hadanite = gemRows.find((text) => /Hadanite/.test(text));
+  const cells = stockLists.locator("li.stock-cell");
+  const rows = await cells.allInnerTexts();
+  const names = await stockLists.locator(".stock-name-text").allInnerTexts();
+  const ouratite = rows.find((text) => /Ouratite/.test(text));
+  const hadanite = rows.find((text) => /Hadanite/.test(text));
   if (!ouratite || !/910/.test(ouratite) || !/5\.33/.test(ouratite)) {
-    throw new Error(`Refined summary row wrong: ${refinedRows.join(" | ")}`);
+    throw new Error(`Refined summary row wrong: ${rows.join(" | ")}`);
   }
   if (!hadanite || !/860/.test(hadanite) || !/\b5\b/.test(hadanite)) {
-    throw new Error(`Gem summary row wrong: ${gemRows.join(" | ")}`);
+    throw new Error(`Gem summary row wrong: ${rows.join(" | ")}`);
   }
-  const aphorite = gemRows.find((text) => /Aphorite/.test(text));
+  const aphorite = rows.find((text) => /Aphorite/.test(text));
   if (!aphorite || !/\b0\b/.test(aphorite)) {
-    throw new Error(`Gems not in storage should be listed with 0: ${gemRows.join(" | ")}`);
+    throw new Error(`Gems not in storage should be listed with 0: ${rows.join(" | ")}`);
   }
-  if (await stockLists.locator(".stock-cell-empty").count() < 1) {
+  if ((await stockLists.locator(".stock-cell-empty").count()) < 1) {
     throw new Error("Materials not in storage should be dimmed");
   }
-  if (refinedRows.some((text) => /\(Raw\)|\(Ore\)/.test(text))) {
-    throw new Error("Raw materials must not appear in the refined list");
+  if (names.some((name) => /\(\s*(raw|ore|pure)\s*\)/i.test(name))) {
+    throw new Error(`Form variants must not be listed separately: ${names.join(", ")}`);
   }
-  await page.getByRole("tab", { name: "View storage", exact: true }).click();
+  const lower = names.map((name) => name.toLowerCase());
+  if (new Set(lower).size !== lower.length) {
+    throw new Error(`Duplicate materials in summary: ${names.join(", ")}`);
+  }
+  const alpha = [...names].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
+  if (alpha.join("|") !== names.join("|")) {
+    throw new Error(`Summary should be alphabetical by default: ${names.join(", ")}`);
+  }
+  if (!names.includes("Ouratite") || !names.includes("Hadanite")) {
+    throw new Error("Refined and gems should be in one list");
+  }
+  await stockLists.getByRole("button", { name: "Quality", exact: true }).click();
+  const lowFirst = await cells.first().innerText();
+  if (!/Aslarite/.test(lowFirst)) {
+    throw new Error(`Quality ascending should start with the lowest quality: ${lowFirst}`);
+  }
+  await stockLists.getByTestId("stock-sort-dir").click();
+  const highFirst = await cells.first().innerText();
+  if (!/Ouratite/.test(highFirst)) {
+    throw new Error(`Quality descending should start with the highest quality: ${highFirst}`);
+  }
+  const lastCell = await cells.last().innerText();
+  if (!/\b0\b/.test(lastCell)) {
+    throw new Error("Materials without quality should sort last");
+  }
+  await stockLists.getByRole("button", { name: "Name", exact: true }).click();
+  const names2 = await stockLists.locator(".stock-name-text").allInnerTexts();
+  if (names2[0].localeCompare(names2[names2.length - 1], undefined, { sensitivity: "base" }) < 0) {
+    throw new Error("Name descending should start with Z");
+  }  await page.getByRole("tab", { name: "View storage", exact: true }).click();
   await stockLists.waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
   await stockLists.waitFor({ state: "visible" });

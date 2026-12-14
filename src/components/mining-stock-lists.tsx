@@ -1,32 +1,35 @@
+"use client";
+
+import { useMemo, useState } from "react";
 import { BandBadge } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
-import { classifyMaterialForm } from "@/lib/material-form";
-import {
-  classifyMaterialRarity,
-  rarityLabel,
-  type MaterialRarity,
-} from "@/lib/material-rarity";
+import { baseMaterialName, classifyMaterialForm } from "@/lib/material-form";
+import { classifyMaterialRarity, rarityLabel } from "@/lib/material-rarity";
+import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 
-const RARITY_RANK: Record<MaterialRarity, number> = {
-  unknown: 0,
-  common: 1,
-  uncommon: 2,
-  rare: 3,
-  epic: 4,
-  legendary: 5,
-};
-
 type StockRow = {
+  key: string;
   name: string;
+  /** Exact stored material name to open in Storage. */
+  linkName: string;
+  isGem: boolean;
   rarity: MaterialRarity;
   inStock: boolean;
-  /** Highest ore quality logged for this material, null if none. */
+  /** Highest ore quality in storage, null if none. */
   bestQuality: number | null;
   /** Quantity logged at that quality, capped at what is left in stock. */
   bestQuantity: number;
 };
+
+type SortKey = "name" | "quality";
+type SortDir = "asc" | "desc";
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "quality", label: "Quality" },
+];
 
 function formatQty(value: number): string {
   const rounded = Math.round(value * 100) / 100;
@@ -34,46 +37,62 @@ function formatQty(value: number): string {
 }
 
 /**
- * Every refined material and gem (the full catalog plus anything logged under
- * another name), with its highest stored quality and the quantity at it.
+ * One row per refined material or gem (catalog plus anything logged under
+ * another name). Form variants such as "Jaclium" and "Jaclium (Ore)" are one
+ * row: stock and quality are combined.
  */
-function buildGroups(
+function buildRows(
   minables: MinablesPayload,
   inventory: InventoryRow[],
   entries: MiningEntry[],
-) {
-  const entriesByMaterial = new Map<string, MiningEntry[]>();
+): StockRow[] {
+  const variants = new Map<string, Set<string>>();
+  function addVariant(name: string) {
+    if (classifyMaterialForm({ name }) === "raw") return;
+    const key = baseMaterialName(name).toLowerCase();
+    const set = variants.get(key) ?? new Set<string>();
+    set.add(name);
+    variants.set(key, set);
+  }
+  for (const material of minables.materials) {
+    if (material.form !== "raw") addVariant(material.name);
+  }
+  for (const row of inventory) addVariant(row.material_name);
+
+  const stockByName = new Map<string, number>();
+  for (const row of inventory) {
+    stockByName.set(row.material_name.toLowerCase(), row.available_quantity);
+  }
+  const entriesByName = new Map<string, MiningEntry[]>();
   for (const entry of entries) {
     const key = entry.material_name.toLowerCase();
-    entriesByMaterial.set(key, [...(entriesByMaterial.get(key) ?? []), entry]);
-  }
-  const stockByMaterial = new Map<string, number>();
-  for (const row of inventory) {
-    stockByMaterial.set(row.material_name.toLowerCase(), row.available_quantity);
+    entriesByName.set(key, [...(entriesByName.get(key) ?? []), entry]);
   }
 
-  const names = new Map<string, string>();
-  for (const material of minables.materials) {
-    if (material.form === "raw") continue;
-    names.set(material.name.toLowerCase(), material.name);
-  }
-  for (const row of inventory) {
-    const key = row.material_name.toLowerCase();
-    if (names.has(key)) continue;
-    if (classifyMaterialForm({ name: row.material_name }) === "raw") continue;
-    names.set(key, row.material_name);
-  }
+  const rows: StockRow[] = [];
+  for (const [key, names] of variants) {
+    const list = [...names];
+    const base = baseMaterialName(list[0]);
+    const name = list.find((n) => n.toLowerCase() === key) ?? base;
 
-  const groups: Record<"refined" | "gem", StockRow[]> = { refined: [], gem: [] };
-  for (const [key, name] of names) {
-    const form = classifyMaterialForm({ name });
-    if (form === "raw") continue;
-    const stock = Math.max(stockByMaterial.get(key) ?? 0, 0);
-    const own = entriesByMaterial.get(key) ?? [];
+    let stock = 0;
+    let linkName = name;
+    let linkStock = -1;
+    const own: MiningEntry[] = [];
+    for (const variant of list) {
+      const variantStock = Math.max(stockByName.get(variant.toLowerCase()) ?? 0, 0);
+      stock += variantStock;
+      if (variantStock > linkStock) {
+        linkStock = variantStock;
+        linkName = variant;
+      }
+      own.push(...(entriesByName.get(variant.toLowerCase()) ?? []));
+    }
+
+    const inStock = stock > 0;
     const qualities = own
       .map((entry) => entry.ore_quality)
       .filter((value): value is number => value != null);
-    const inStock = stock > 0;
     const bestQuality =
       inStock && qualities.length > 0 ? Math.max(...qualities) : null;
     const atBest =
@@ -82,50 +101,124 @@ function buildGroups(
         : own
             .filter((entry) => entry.ore_quality === bestQuality)
             .reduce((sum, entry) => sum + entry.quantity, 0);
-    groups[form].push({
+
+    rows.push({
+      key,
       name,
+      linkName,
+      isGem: classifyMaterialForm({ name }) === "gem",
       rarity: classifyMaterialRarity(name),
       inStock,
       bestQuality,
       bestQuantity: Math.min(atBest, stock),
     });
   }
-  for (const rows of Object.values(groups)) {
-    rows.sort(
-      (a, b) =>
-        RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] ||
-        a.name.localeCompare(b.name),
-    );
-  }
-  return groups;
+  return rows;
 }
 
-function StockGroup({ title, rows }: { title: string; rows: StockRow[] }) {
-  const inStock = rows.filter((row) => row.inStock).length;
+function sortRows(rows: StockRow[], key: SortKey, dir: SortDir): StockRow[] {
+  const sign = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    if (key === "quality") {
+      if (a.bestQuality == null && b.bestQuality != null) return 1;
+      if (a.bestQuality != null && b.bestQuality == null) return -1;
+      const byQuality = (a.bestQuality ?? 0) - (b.bestQuality ?? 0);
+      if (byQuality !== 0) return sign * byQuality;
+      return a.name.localeCompare(b.name);
+    }
+    return sign * a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+}
+
+export function StockLists({
+  minables,
+  inventory,
+  entries,
+}: {
+  minables: MinablesPayload;
+  inventory: InventoryRow[];
+  entries: MiningEntry[];
+}) {
+  const [sortKey, setSortKey] = useState<SortKey>("name");
+  const [dir, setDir] = useState<SortDir>("asc");
+
+  const rows = useMemo(
+    () => buildRows(minables, inventory, entries),
+    [minables, inventory, entries],
+  );
+  const sorted = useMemo(
+    () => sortRows(rows, sortKey, dir),
+    [rows, sortKey, dir],
+  );
+  const inStockCount = rows.filter((row) => row.inStock).length;
+  const dirLabel =
+    sortKey === "name"
+      ? dir === "asc"
+        ? "A to Z"
+        : "Z to A"
+      : dir === "asc"
+        ? "Low to high"
+        : "High to low";
+
   return (
-    <section className="stock-group" aria-label={`${title} in storage`}>
-      <h3 className="stock-group-title">
-        {title}{" "}
-        <span className="stock-group-count">
-          {inStock}/{rows.length} in storage
+    <div
+      className="stock-lists"
+      data-testid="stock-lists"
+      title="Each cell: material, highest quality in storage, quantity at that quality (never more than what is left after crafts). Dimmed means none in storage."
+    >
+      <div className="stock-toolbar">
+        <span className="stock-count">
+          {inStockCount}/{rows.length} in storage
         </span>
-      </h3>
-      <ul className="stock-grid">
-        {rows.map((row) => (
+        <div className="filter-group" role="group" aria-label="Sort summary">
+          <span className="filter-label">Sort</span>
+          {SORT_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={sortKey === option.key}
+              className={
+                sortKey === option.key
+                  ? "form-filter-btn active"
+                  : "form-filter-btn"
+              }
+              onClick={() => setSortKey(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="form-filter-btn"
+            data-testid="stock-sort-dir"
+            aria-label={`Order: ${dirLabel}. Click to reverse.`}
+            onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
+          >
+            <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span> {dirLabel}
+          </button>
+        </div>
+      </div>
+      <ul className="stock-grid" aria-label="Refined materials and gems">
+        {sorted.map((row) => (
           <li
-            key={row.name}
+            key={row.key}
             className={row.inStock ? "stock-cell" : "stock-cell stock-cell-empty"}
           >
             <a
               className="stock-name storage-link"
-              href={`#storage/${encodeURIComponent(row.name)}`}
-              title={`${row.name} (${rarityLabel(row.rarity)})`}
+              href={`#storage/${encodeURIComponent(row.linkName)}`}
+              title={`${row.name} · ${row.isGem ? "Gem" : "Refined"} · ${rarityLabel(row.rarity)}`}
             >
               <span
                 className={`stock-dot rarity-badge-${row.rarity}`}
                 aria-hidden="true"
               />
-              {row.name}
+              <span className="stock-name-text">{row.name}</span>
+              {row.isGem ? (
+                <span className="stock-gem" role="img" aria-label="Gem">
+                  ◆
+                </span>
+              ) : null}
             </a>
             <span className="stock-quality">
               {row.bestQuality != null ? (
@@ -140,28 +233,6 @@ function StockGroup({ title, rows }: { title: string; rows: StockRow[] }) {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-export function StockLists({
-  minables,
-  inventory,
-  entries,
-}: {
-  minables: MinablesPayload;
-  inventory: InventoryRow[];
-  entries: MiningEntry[];
-}) {
-  const groups = buildGroups(minables, inventory, entries);
-  return (
-    <div
-      className="stock-lists"
-      data-testid="stock-lists"
-      title="Each cell: material, highest quality in storage, quantity at that quality (never more than what is left after crafts). Dimmed means none in storage."
-    >
-      <StockGroup title="Refined" rows={groups.refined} />
-      <StockGroup title="Gems" rows={groups.gem} />
     </div>
   );
 }
