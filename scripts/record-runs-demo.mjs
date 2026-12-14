@@ -71,6 +71,11 @@ try {
   const lot = page.locator("#entry-list [data-testid=entry-lot][data-quality='880']").first();
   await click(lot.getByTestId("refine-part"));
   await page.getByTestId("refine-amount").fill("1.5");
+  await pause(700);
+  await page.getByTestId("refine-method").selectOption("gaskin");
+  await pause(700);
+  await page.getByTestId("refine-refinery").selectOption("Levski");
+  await pause(1500);
   await click(page.getByTestId("refine-confirm"));
   await page.getByTestId("refine-notice").waitFor();
   await pause(1200);
@@ -78,6 +83,9 @@ try {
   await pause(1200);
   await click(page.locator("#entry-list [data-testid=entry-lot][data-quality='710'] [data-testid=refine-lot]").first());
   await pause(1500);
+  await click(page.getByTestId("refine-confirm"));
+  await page.getByTestId("refine-notice").waitFor();
+  await pause(1800);
   const path = await page.video().path();
   await context.close();
   copyFileSync(path, "/opt/cursor/artifacts/multi-lot-entries-refine-undo-demo.webm");

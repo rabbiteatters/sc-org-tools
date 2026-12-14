@@ -1,30 +1,36 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "./db";
 import {
+  isUnrefinedLot,
   planRefine,
   refineMessage,
   roundQty,
   runIdOf,
   validateRun,
+  type RefineDone,
 } from "./mining-run";
 import type {
   MiningEntry,
   MiningRunInput,
+  RefineItem,
   RefineResult,
   RefineUndo,
 } from "./mining-types";
+import { resolveRefineRecord } from "./refinery";
 
 export type {
   MiningEntry,
   MiningLotInput,
   MiningRunInput,
+  RefineItem,
   RefineResult,
   RefineUndo,
 } from "./mining-types";
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
 
 const ENTRY_COLUMNS = `id, run_id, material_name, material_type, quantity, ore_quality, quality, source,
-            location, session_name, notes, holder_id, shared, mined_at, created_at, updated_at`;
+            location, session_name, notes, holder_id, shared, mined_at, created_at, updated_at,
+            refinery_location, refine_method, refine_yield, refined_input_quantity, refined_at`;
 
 export async function listMiningEntries(): Promise<MiningEntry[]> {
   return sql<MiningEntry>(
@@ -131,6 +137,11 @@ export async function updateMiningRun(
          session_name = $9,
          notes = $10,
          mined_at = $11::timestamptz,
+         refinery_location = case when $12 then null else refinery_location end,
+         refine_method = case when $12 then null else refine_method end,
+         refine_yield = case when $12 then null else refine_yield end,
+         refined_input_quantity = case when $12 then null else refined_input_quantity end,
+         refined_at = case when $12 then null else refined_at end,
          updated_at = now()
        where id = $1`,
       [
@@ -145,6 +156,10 @@ export async function updateMiningRun(
         data.sessionName ?? null,
         data.notes ?? null,
         minedAt,
+        isUnrefinedLot({
+          material_name: lot.materialName,
+          material_type: lot.materialType ?? null,
+        }),
       ],
     );
   }
@@ -170,18 +185,36 @@ export async function deleteMiningRun(runId: string): Promise<boolean> {
 }
 
 async function refineOne(
-  id: string,
-  quantity: number | null,
-): Promise<{ undo: RefineUndo; name: string; quantity: number }> {
-  const lot = await getMiningEntry(id);
+  item: RefineItem,
+): Promise<{ undo: RefineUndo; done: RefineDone }> {
+  const lot = await getMiningEntry(item.id);
   if (!lot) throw new Error("Entry not found.");
+  const record = resolveRefineRecord(item, lot.material_name);
   const siblings = await listRunLots(runIdOf(lot));
-  const plan = planRefine(lot, siblings, quantity);
+  const plan = planRefine(lot, siblings, item.quantity, record);
+  const done: RefineDone = {
+    name: plan.targetName,
+    input: plan.inputQuantity,
+    output: plan.quantity,
+    record,
+  };
   if (plan.mode === "convert") {
     await sql(
-      `update mining_entries set material_name = $2, material_type = $3, updated_at = now()
+      `update mining_entries set
+         material_name = $2, material_type = $3, quantity = $4,
+         refinery_location = $5, refine_method = $6, refine_yield = $7,
+         refined_input_quantity = $8, refined_at = now(), updated_at = now()
        where id = $1`,
-      [lot.id, plan.targetName, plan.targetType],
+      [
+        lot.id,
+        plan.targetName,
+        plan.targetType,
+        plan.quantity,
+        record.refineryLocation,
+        record.method,
+        record.yield,
+        plan.inputQuantity,
+      ],
     );
     return {
       undo: {
@@ -189,9 +222,9 @@ async function refineOne(
         id: lot.id,
         fromName: lot.material_name,
         fromType: lot.material_type,
+        fromQuantity: plan.inputQuantity,
       },
-      name: plan.targetName,
-      quantity: plan.quantity,
+      done,
     };
   }
   await sql(
@@ -201,16 +234,24 @@ async function refineOne(
   let targetId = plan.mergeIntoId;
   if (targetId) {
     await sql(
-      `update mining_entries set quantity = quantity + $2, updated_at = now() where id = $1`,
-      [targetId, plan.quantity],
+      `update mining_entries set
+         quantity = quantity + $2,
+         refined_input_quantity = coalesce(refined_input_quantity, 0) + $3,
+         updated_at = now()
+       where id = $1`,
+      [targetId, plan.quantity, plan.inputQuantity],
     );
   } else {
     targetId = randomUUID();
     await sql(
       `insert into mining_entries (
          id, run_id, material_name, material_type, quantity, ore_quality, quality,
-         source, location, session_name, notes, holder_id, shared, mined_at
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz)`,
+         source, location, session_name, notes, holder_id, shared, mined_at,
+         refinery_location, refine_method, refine_yield, refined_input_quantity, refined_at
+       ) values (
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::timestamptz,
+         $15, $16, $17, $18, now()
+       )`,
       [
         targetId,
         runIdOf(lot),
@@ -226,51 +267,63 @@ async function refineOne(
         lot.holder_id ?? null,
         Boolean(lot.shared),
         lot.mined_at,
+        record.refineryLocation,
+        record.method,
+        record.yield,
+        plan.inputQuantity,
       ],
     );
   }
   return {
-    undo: { kind: "split", sourceId: lot.id, targetId, quantity: plan.quantity },
-    name: plan.targetName,
-    quantity: plan.quantity,
+    undo: {
+      kind: "split",
+      sourceId: lot.id,
+      targetId,
+      quantity: plan.quantity,
+      inputQuantity: plan.inputQuantity,
+    },
+    done,
   };
 }
 
 /**
- * Marks lots refined: a whole lot is renamed to its refined form in place,
- * part of a lot moves to a refined lot of the same entry and quality. Stops at
- * the first failure and still returns what it did, so it can be undone.
+ * Marks lots refined at a refinery with a method: the refined quantity is the
+ * input times the yield. A whole lot is renamed in place, part of a lot moves
+ * to a refined lot of the same entry and quality. Stops at the first failure
+ * and still returns what it did, so it can be undone.
  */
-export async function refineMiningLots(
-  items: { id: string; quantity: number | null }[],
-): Promise<RefineResult> {
+export async function refineMiningLots(items: RefineItem[]): Promise<RefineResult> {
   if (items.length === 0) {
     return { ok: false, error: "Nothing to refine." };
   }
-  const done: { undo: RefineUndo; name: string; quantity: number }[] = [];
+  const steps: { undo: RefineUndo; done: RefineDone }[] = [];
   try {
-    for (const item of items) done.push(await refineOne(item.id, item.quantity));
+    for (const item of items) steps.push(await refineOne(item));
   } catch (error) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Could not refine.",
-      undo: done.length > 0 ? done.map((d) => d.undo) : undefined,
+      undo: steps.length > 0 ? steps.map((step) => step.undo) : undefined,
     };
   }
   return {
     ok: true,
-    undo: done.map((d) => d.undo),
-    refined: roundQty(done.reduce((sum, d) => sum + d.quantity, 0)),
-    message: refineMessage(done),
+    undo: steps.map((step) => step.undo),
+    refined: roundQty(steps.reduce((sum, step) => sum + step.done.output, 0)),
+    message: refineMessage(steps.map((step) => step.done)),
   };
 }
+
+const CLEAR_REFINE_SQL = `refinery_location = null, refine_method = null, refine_yield = null,
+         refined_input_quantity = null, refined_at = null`;
 
 async function undoOne(undo: RefineUndo): Promise<void> {
   if (undo.kind === "convert") {
     const rows = await sql<{ id: string }>(
-      `update mining_entries set material_name = $2, material_type = $3, updated_at = now()
+      `update mining_entries set material_name = $2, material_type = $3, quantity = $4,
+         ${CLEAR_REFINE_SQL}, updated_at = now()
        where id = $1 returning id`,
-      [undo.id, undo.fromName, undo.fromType],
+      [undo.id, undo.fromName, undo.fromType, undo.fromQuantity],
     );
     if (rows.length === 0) throw new Error("The refined lot no longer exists.");
     return;
@@ -284,15 +337,18 @@ async function undoOne(undo: RefineUndo): Promise<void> {
   }
   await sql(
     `update mining_entries set quantity = quantity + $2, updated_at = now() where id = $1`,
-    [source.id, undo.quantity],
+    [source.id, undo.inputQuantity],
   );
   const left = roundQty(target.quantity - undo.quantity);
   if (left <= 0) {
     await sql(`delete from mining_entries where id = $1`, [target.id]);
   } else {
     await sql(
-      `update mining_entries set quantity = $2, updated_at = now() where id = $1`,
-      [target.id, left],
+      `update mining_entries set quantity = $2,
+         refined_input_quantity = greatest(coalesce(refined_input_quantity, 0) - $3, 0),
+         updated_at = now()
+       where id = $1`,
+      [target.id, left, undo.inputQuantity],
     );
   }
 }

@@ -8,7 +8,8 @@ import {
   undoRefineMiningLots,
   updateMiningRun,
 } from "@/lib/mining";
-import type { MiningRunInput, RefineResult, RefineUndo } from "@/lib/mining-types";
+import type { MiningRunInput, RefineItem, RefineResult, RefineUndo } from "@/lib/mining-types";
+import { setBaseLocation } from "@/lib/settings";
 
 export type ActionResult =
   | { ok: true }
@@ -68,9 +69,9 @@ export async function deleteMiningRunAction(
   }
 }
 
-/** Marks lots refined; `quantity: null` refines the whole lot. */
+/** Marks lots refined at a refinery with a method; `quantity: null` refines the whole lot. */
 export async function refineLotsAction(
-  items: { id: string; quantity: number | null }[],
+  items: RefineItem[],
 ): Promise<RefineResult> {
   const result = await refineMiningLots(items);
   if (result.ok || result.undo) refresh();
@@ -83,4 +84,17 @@ export async function undoRefineAction(
   const result = await undoRefineMiningLots(undo);
   refresh();
   return result;
+}
+
+/** Sets (or with null clears) the org base location, the default refinery. */
+export async function setBaseLocationAction(
+  location: string | null,
+): Promise<ActionResult> {
+  try {
+    await setBaseLocation(location);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return fail(error, "Could not save the base location.");
+  }
 }

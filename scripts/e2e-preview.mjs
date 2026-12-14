@@ -299,8 +299,24 @@ try {
   }
   await page.getByTestId("unrefined-only").click();
 
+  const dialog = page.getByTestId("refine-dialog");
   await page.locator("#entry-list [data-testid=refine-lot]").first().click();
-  await page.getByTestId("refine-notice").getByText(/^Refined /).waitFor({ timeout: 10_000 });
+  await dialog.waitFor();
+  if ((await dialog.getByTestId("refine-method").locator("option").count()) !== 9) {
+    throw new Error("The refine dialog should offer the nine refining methods");
+  }
+  await dialog.getByTestId("refine-method").selectOption("dinyx");
+  await dialog.getByTestId("refine-refinery").selectOption("Levski");
+  await dialog.getByTestId("refine-set-base").click();
+  await dialog.getByText(/Org base location: Levski/).waitFor({ timeout: 10_000 });
+  if (!/yield \d+(\.\d+)?%/.test(await dialog.getByTestId("refine-preview").innerText())) {
+    throw new Error("The preview should show the yield");
+  }
+  await dialog.getByTestId("refine-confirm").click();
+  await page.getByTestId("refine-notice").getByText(/^Refined .* at Levski \(Dinyx Solventation\)/).waitFor({ timeout: 10_000 });
+  if ((await page.locator("#entry-list [data-testid=refine-meta]").count()) < 1) {
+    throw new Error("The refined lot should show its refinery and method");
+  }
   if ((await unrefined.count()) !== unrefinedBefore - 1) {
     throw new Error("Refining a whole lot should leave one fewer unrefined lot");
   }
@@ -312,8 +328,11 @@ try {
 
   const partial = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
   await partial.getByTestId("refine-part").click();
-  await partial.getByTestId("refine-amount").fill("0.5");
-  await page.getByTestId("refine-confirm").click();
+  await dialog.waitFor();
+  const baseDefault = await dialog.getByTestId("refine-refinery").locator("option").first().innerText();
+  if (!/Default: (Levski|.+)/.test(baseDefault)) throw new Error(`Unexpected default: ${baseDefault}`);
+  await dialog.getByTestId("refine-amount").fill("0.5");
+  await dialog.getByTestId("refine-confirm").click();
   await page.getByTestId("refine-notice").getByText(/Refined 0\.5 SCU/).waitFor({ timeout: 10_000 });
   if ((await lots.count()) !== lotsBefore + 1) {
     throw new Error("A partial refine should add a refined lot next to the unrefined one");
@@ -324,6 +343,10 @@ try {
   if ((await lots.count()) !== lotsBefore + 1) {
     throw new Error("Partial refine should persist in localStorage");
   }
+  const baseStored = await page.evaluate(() =>
+    Object.keys(localStorage).map((key) => localStorage.getItem(key)).some((value) => value?.includes('"baseLocation":"Levski"')),
+  );
+  if (!baseStored) throw new Error("The org base location should persist in localStorage");
   step("mining-refine-undo");
 
   if (screenshotPath) {

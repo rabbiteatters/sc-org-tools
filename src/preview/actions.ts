@@ -1,16 +1,20 @@
 import {
+  isUnrefinedLot,
   planRefine,
   refineMessage,
   roundQty,
   runIdOf,
   validateRun,
+  type RefineDone,
 } from "@/lib/mining-run";
 import type {
   MiningEntry,
   MiningRunInput,
+  RefineItem,
   RefineResult,
   RefineUndo,
 } from "@/lib/mining-types";
+import { findRefinery, resolveRefineRecord } from "@/lib/refinery";
 import { mutatePreviewState, newId } from "./store";
 import type { PreviewState } from "./types";
 
@@ -24,6 +28,14 @@ function fail(error: unknown, fallback: string): ActionResult {
     error: error instanceof Error ? error.message : fallback,
   };
 }
+
+const NO_REFINE: Partial<MiningEntry> = {
+  refinery_location: null,
+  refine_method: null,
+  refine_yield: null,
+  refined_input_quantity: null,
+  refined_at: null,
+};
 
 function lotRows(
   runId: string,
@@ -86,8 +98,13 @@ export async function updateMiningRunAction(
         const old = lot.id ? byId.get(lot.id) : undefined;
         if (!old) continue;
         kept.add(old.id);
+        const unrefined = isUnrefinedLot({
+          material_name: lot.materialName,
+          material_type: lot.materialType ?? null,
+        });
         updated.set(old.id, {
           ...old,
+          ...(unrefined ? NO_REFINE : {}),
           run_id: runId,
           material_name: lot.materialName,
           material_type: lot.materialType ?? null,
@@ -134,20 +151,26 @@ export async function deleteMiningRunAction(
   }
 }
 
-type Done = { undo: RefineUndo; name: string; quantity: number };
+type Done = { undo: RefineUndo; done: RefineDone };
 
 function refineIn(
   state: PreviewState,
-  id: string,
-  quantity: number | null,
-): { state: PreviewState; done: Done } {
-  const lot = state.mining.find((entry) => entry.id === id);
+  item: RefineItem,
+): { state: PreviewState; step: Done } {
+  const lot = state.mining.find((entry) => entry.id === item.id);
   if (!lot) throw new Error("Entry not found.");
+  const record = resolveRefineRecord(item, lot.material_name);
   const siblings = state.mining.filter(
     (entry) => runIdOf(entry) === runIdOf(lot),
   );
-  const plan = planRefine(lot, siblings, quantity);
+  const plan = planRefine(lot, siblings, item.quantity, record);
   const now = new Date().toISOString();
+  const done: RefineDone = {
+    name: plan.targetName,
+    input: plan.inputQuantity,
+    output: plan.quantity,
+    record,
+  };
   if (plan.mode === "convert") {
     return {
       state: {
@@ -158,20 +181,26 @@ function refineIn(
                 ...entry,
                 material_name: plan.targetName,
                 material_type: plan.targetType,
+                quantity: plan.quantity,
+                refinery_location: record.refineryLocation,
+                refine_method: record.method,
+                refine_yield: record.yield,
+                refined_input_quantity: plan.inputQuantity,
+                refined_at: now,
                 updated_at: now,
               }
             : entry,
         ),
       },
-      done: {
+      step: {
         undo: {
           kind: "convert",
           id: lot.id,
           fromName: lot.material_name,
           fromType: lot.material_type,
+          fromQuantity: plan.inputQuantity,
         },
-        name: plan.targetName,
-        quantity: plan.quantity,
+        done,
       },
     };
   }
@@ -184,6 +213,11 @@ function refineIn(
         material_name: plan.targetName,
         material_type: plan.targetType,
         quantity: plan.quantity,
+        refinery_location: record.refineryLocation,
+        refine_method: record.method,
+        refine_yield: record.yield,
+        refined_input_quantity: plan.inputQuantity,
+        refined_at: now,
         created_at: now,
         updated_at: now,
       };
@@ -196,6 +230,9 @@ function refineIn(
       return {
         ...entry,
         quantity: roundQty(entry.quantity + plan.quantity),
+        refined_input_quantity: roundQty(
+          (entry.refined_input_quantity ?? 0) + plan.inputQuantity,
+        ),
         updated_at: now,
       };
     }
@@ -203,27 +240,32 @@ function refineIn(
   });
   return {
     state: { ...state, mining: created ? [created, ...mining] : mining },
-    done: {
-      undo: { kind: "split", sourceId: lot.id, targetId, quantity: plan.quantity },
-      name: plan.targetName,
-      quantity: plan.quantity,
+    step: {
+      undo: {
+        kind: "split",
+        sourceId: lot.id,
+        targetId,
+        quantity: plan.quantity,
+        inputQuantity: plan.inputQuantity,
+      },
+      done,
     },
   };
 }
 
 export async function refineLotsAction(
-  items: { id: string; quantity: number | null }[],
+  items: RefineItem[],
 ): Promise<RefineResult> {
   if (items.length === 0) return { ok: false, error: "Nothing to refine." };
-  const done: Done[] = [];
+  const steps: Done[] = [];
   let failure: string | null = null;
   mutatePreviewState((state) => {
     let next = state;
     try {
       for (const item of items) {
-        const step = refineIn(next, item.id, item.quantity);
-        next = step.state;
-        done.push(step.done);
+        const result = refineIn(next, item);
+        next = result.state;
+        steps.push(result.step);
       }
     } catch (error) {
       failure = error instanceof Error ? error.message : "Could not refine.";
@@ -234,14 +276,14 @@ export async function refineLotsAction(
     return {
       ok: false,
       error: failure,
-      undo: done.length > 0 ? done.map((d) => d.undo) : undefined,
+      undo: steps.length > 0 ? steps.map((step) => step.undo) : undefined,
     };
   }
   return {
     ok: true,
-    undo: done.map((d) => d.undo),
-    refined: roundQty(done.reduce((sum, d) => sum + d.quantity, 0)),
-    message: refineMessage(done),
+    undo: steps.map((step) => step.undo),
+    refined: roundQty(steps.reduce((sum, step) => sum + step.done.output, 0)),
+    message: refineMessage(steps.map((step) => step.done)),
   };
 }
 
@@ -257,8 +299,10 @@ function undoIn(state: PreviewState, undo: RefineUndo): PreviewState {
         entry.id === undo.id
           ? {
               ...entry,
+              ...NO_REFINE,
               material_name: undo.fromName,
               material_type: undo.fromType,
+              quantity: undo.fromQuantity,
               updated_at: now,
             }
           : entry,
@@ -277,9 +321,23 @@ function undoIn(state: PreviewState, undo: RefineUndo): PreviewState {
       .filter((entry) => entry.id !== target.id || left > 0)
       .map((entry) => {
         if (entry.id === source.id) {
-          return { ...entry, quantity: roundQty(entry.quantity + undo.quantity), updated_at: now };
+          return {
+            ...entry,
+            quantity: roundQty(entry.quantity + undo.inputQuantity),
+            updated_at: now,
+          };
         }
-        if (entry.id === target.id) return { ...entry, quantity: left, updated_at: now };
+        if (entry.id === target.id) {
+          return {
+            ...entry,
+            quantity: left,
+            refined_input_quantity: Math.max(
+              roundQty((entry.refined_input_quantity ?? 0) - undo.inputQuantity),
+              0,
+            ),
+            updated_at: now,
+          };
+        }
         return entry;
       }),
   };
@@ -300,4 +358,20 @@ export async function undoRefineAction(
     return next;
   });
   return failure ? { ok: false, error: failure } : { ok: true };
+}
+
+/** Sets (or with null clears) the org base location, the default refinery. */
+export async function setBaseLocationAction(
+  location: string | null,
+): Promise<ActionResult> {
+  const value = location?.trim() || null;
+  const refinery = value ? findRefinery(value) : null;
+  if (value && !refinery) {
+    return { ok: false, error: `${value} has no refinery, so it cannot be the base location.` };
+  }
+  mutatePreviewState((state) => ({
+    ...state,
+    settings: { ...state.settings, baseLocation: refinery?.name ?? null },
+  }));
+  return { ok: true };
 }

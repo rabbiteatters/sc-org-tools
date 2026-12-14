@@ -96,6 +96,7 @@ export function PreviewMiningPage() {
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
+      baseLocation={state.settings?.baseLocation ?? null}
     />
   );
 }

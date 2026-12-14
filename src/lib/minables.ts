@@ -27,6 +27,7 @@ type UexCommodity = {
   is_inert?: number;
   is_available?: number;
   is_visible?: number;
+  price_sell?: number | null;
 };
 
 type CacheState = {
@@ -64,6 +65,8 @@ function mapCommodity(item: UexCommodity): MinableMaterial | null {
     form,
     rarity,
     materialType: materialTypeForForm(form, category),
+    priceSell:
+      form === "refined" && Number(item.price_sell) > 0 ? Number(item.price_sell) : null,
   };
 }
 

@@ -310,3 +310,169 @@
 .refine-notice .btn-ghost {
   padding: 0.2rem 0.6rem;
 }
+
+/* Refine dialog: refinery, method, quantity and a live yield preview. */
+
+.refine-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-3);
+  background: rgba(5, 10, 15, 0.65);
+}
+
+.refine-dialog {
+  display: grid;
+  gap: var(--space-3);
+  width: min(34rem, 100%);
+  padding: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+
+.refine-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.refine-dialog-head h3 {
+  margin: 0;
+  font-size: var(--text-lg, 1.05rem);
+}
+
+.refine-field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.refine-field > label {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.refine-field select,
+.refine-field input[type="number"] {
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  outline: none;
+}
+
+.refine-field select:focus,
+.refine-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.refine-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.refine-amount-row select {
+  flex: 1 1 14rem;
+}
+
+.refine-amount-row input[type="number"] {
+  width: 8rem;
+}
+
+.refine-hint {
+  margin: 0;
+  font-size: var(--text-xs, 0.78rem);
+  color: var(--text-faint);
+}
+
+.refine-lot-list {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 11rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.refine-lot-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 0.25rem var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.refine-lot-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.refine-lot-qty {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.refine-lot-where {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: var(--text-xs, 0.78rem);
+}
+
+.refine-preview {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.refine-preview p {
+  margin: 0;
+}
+
+.refine-preview-extra,
+.refine-yield {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.refine-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.refine-meta {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: var(--text-xs, 0.78rem);
+}
+
+.detail-refine .refine-meta,
+.refine-meta {
+  white-space: normal;
+}
+
+.refine-inline-btn {
+  padding: 0 0.4rem;
+  font-size: inherit;
+}

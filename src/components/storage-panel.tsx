@@ -4,7 +4,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
-import { RefineLotButton, RefineNoticeBar, useRefine } from "@/components/refine-lot";
+import {
+  RefineDialog,
+  RefineLotButton,
+  RefineMeta,
+  RefineNoticeBar,
+  useRefine,
+} from "@/components/refine-lot";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
@@ -465,6 +471,7 @@ function StorageDetail({
 
       <section aria-label="Entries">
         <h4 className="detail-heading">Entries ({sorted.length})</h4>
+        <RefineDialog refining={refining} />
         <RefineNoticeBar
           notice={refining.notice}
           busy={refining.busy}
@@ -504,8 +511,9 @@ function StorageDetail({
                           <RefineLotButton
                             lot={entry}
                             busy={refining.busy}
-                            onRefine={refining.refine}
+                            onOpen={refining.open}
                           />
+                          <RefineMeta lot={entry} />
                         </div>
                       </td>
                     ) : null}

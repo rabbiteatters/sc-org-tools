@@ -45,6 +45,10 @@ try {
   await page.locator("#entry-list [data-testid=entry-run]").first().waitFor();
   await page.locator("#entry-list [data-testid=entry-lot][data-quality='880'] [data-testid=refine-part]").click();
   await page.getByTestId("refine-amount").fill("1.5");
+  await page.getByTestId("refine-method").selectOption("gaskin");
+  await page.getByTestId("refine-refinery").selectOption("Levski");
+  await page.waitForTimeout(300);
+  await page.getByTestId("refine-dialog").screenshot({ path: `${out}/runs-refine-dialog-dark.png` });
   await page.getByTestId("refine-confirm").click();
   await page.getByTestId("refine-notice").waitFor();
   await page.waitForTimeout(600);

@@ -14,6 +14,7 @@ import {
   type MiningRunInput,
 } from "./mining-types";
 import { QUALITY_MAX } from "./ore-quality-types";
+import { formatPercent, refinedQuantity, type RefineRecord } from "./refinery";
 
 /*
  * Pure rules for runs (entries with several lots) and refining. The server
@@ -162,28 +163,46 @@ export type RefinePlan =
       mode: "convert";
       targetName: string;
       targetType: string;
+      /** Unrefined SCU consumed. */
+      inputQuantity: number;
+      /** Refined SCU produced (input times yield). */
       quantity: number;
+      record: RefineRecord;
     }
   | {
       mode: "split";
       targetName: string;
       targetType: string;
+      inputQuantity: number;
       quantity: number;
+      record: RefineRecord;
       /** Remaining unrefined quantity left on the source lot. */
       remaining: number;
-      /** Refined lot of the same entry and quality to add to instead of creating one. */
+      /** Refined lot of the same entry, quality and refine record to add to instead of creating one. */
       mergeIntoId: string | null;
     };
 
+const YIELD_EPSILON = 1e-9;
+
+function sameRecord(entry: MiningEntry, record: RefineRecord): boolean {
+  return (
+    (entry.refinery_location ?? null) === record.refineryLocation &&
+    (entry.refine_method ?? null) === record.method &&
+    Math.abs((entry.refine_yield ?? -1) - record.yield) < YIELD_EPSILON
+  );
+}
+
 /**
  * Decides how to refine `quantity` of a lot (null or the whole amount converts
- * the lot in place; less splits it). Splits join an existing refined lot of the
- * same entry, name, quality, source and holder instead of creating a twin.
+ * the lot in place; less splits it). The refined quantity is the input times
+ * the record's yield. Splits join an existing refined lot of the same entry,
+ * name, quality, source, holder and refine record instead of creating a twin.
  */
 export function planRefine(
   lot: MiningEntry,
   siblings: MiningEntry[],
   quantity: number | null,
+  record: RefineRecord,
 ): RefinePlan {
   const target = refinedTarget(lot);
   if (!target) {
@@ -201,12 +220,18 @@ export function planRefine(
   if (amount > total) {
     throw new Error(`Only ${total} SCU of ${lot.material_name} to refine.`);
   }
+  const output = refinedQuantity(amount, record.yield);
+  if (!(output > 0)) {
+    throw new Error(`${amount} SCU of ${lot.material_name} yields less than 0.01 SCU refined.`);
+  }
   if (amount === total) {
     return {
       mode: "convert",
       targetName: target.name,
       targetType: target.type,
-      quantity: total,
+      inputQuantity: total,
+      quantity: output,
+      record,
     };
   }
   const twin = siblings.find(
@@ -218,24 +243,40 @@ export function planRefine(
       other.source === lot.source &&
       (other.holder_id ?? null) === (lot.holder_id ?? null) &&
       Boolean(other.shared) === Boolean(lot.shared) &&
-      !isUnrefinedLot(other),
+      !isUnrefinedLot(other) &&
+      sameRecord(other, record),
   );
   return {
     mode: "split",
     targetName: target.name,
     targetType: target.type,
-    quantity: amount,
+    inputQuantity: amount,
+    quantity: output,
+    record,
     remaining: roundQty(total - amount),
     mergeIntoId: twin?.id ?? null,
   };
 }
 
-export function refineMessage(
-  lots: { name: string; quantity: number }[],
-): string {
-  const total = roundQty(lots.reduce((sum, lot) => sum + lot.quantity, 0));
-  if (lots.length === 1) {
-    return `Refined ${total} SCU of ${lots[0].name}.`;
+export type RefineDone = {
+  name: string;
+  input: number;
+  output: number;
+  record: RefineRecord;
+};
+
+export function refineMessage(done: RefineDone[]): string {
+  const input = roundQty(done.reduce((sum, d) => sum + d.input, 0));
+  const output = roundQty(done.reduce((sum, d) => sum + d.output, 0));
+  const first = done[0].record;
+  const uniform = done.every(
+    (d) =>
+      d.record.refineryLocation === first.refineryLocation &&
+      d.record.method === first.method,
+  );
+  const where = uniform ? ` at ${first.refineryLocation} (${first.method})` : "";
+  if (done.length === 1) {
+    return `Refined ${input} SCU of ${done[0].name} into ${output} SCU${where}, ${formatPercent(first.yield)} yield.`;
   }
-  return `Refined ${total} SCU across ${lots.length} lots.`;
+  return `Refined ${input} SCU across ${done.length} lots into ${output} SCU${where}.`;
 }

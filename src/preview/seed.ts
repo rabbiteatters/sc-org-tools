@@ -17,6 +17,7 @@ export function emptyState(): PreviewState {
     stock: [] as StockItem[],
     crewmates: [] as Crewmate[],
     reputations: [] as PreviewReputation[],
+    settings: { baseLocation: null },
   };
 }
 
@@ -201,5 +202,15 @@ export function buildSeed(now: number): PreviewState {
   ];
   mining[0] = { ...mining[0], holder_id: id("crew", 1), shared: true };
 
-  return { version: 1, mining, blueprints, crafts, usage, stock, crewmates, reputations };
+  return {
+    version: 1,
+    mining,
+    blueprints,
+    crafts,
+    usage,
+    stock,
+    crewmates,
+    reputations,
+    settings: { baseLocation: null },
+  };
 }

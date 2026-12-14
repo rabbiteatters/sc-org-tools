@@ -3,6 +3,7 @@ import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
 import { StockDock } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
+import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -19,6 +20,8 @@ type MiningViewProps = {
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
+  /** Org base location, the default refinery for refining. */
+  baseLocation: string | null;
 };
 
 export function MiningView({
@@ -27,9 +30,11 @@ export function MiningView({
   minables,
   oreQuality,
   locations,
+  baseLocation,
 }: MiningViewProps) {
   return (
     <MiningSearchProvider>
+    <RefineSettingsProvider baseLocation={baseLocation} minables={minables}>
     <div className="app-shell">
       <SiteNav active="mining" />
 
@@ -88,6 +93,7 @@ export function MiningView({
         Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts.
       </footer>
     </div>
+    </RefineSettingsProvider>
     </MiningSearchProvider>
   );
 }

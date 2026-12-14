@@ -6,7 +6,9 @@ import { useMemo, useState, useTransition } from "react";
 import { deleteMiningRunAction } from "@/app/actions";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import {
+  RefineDialog,
   RefineLotButton,
+  RefineMeta,
   RefineNoticeBar,
   useRefine,
 } from "@/components/refine-lot";
@@ -216,8 +218,10 @@ export function MiningEntryList({
           <strong>{formatQty(lot.quantity)}</strong> SCU
         </span>
         {form === "raw" ? (
-          <RefineLotButton lot={lot} busy={refining.busy} onRefine={refining.refine} />
-        ) : null}
+          <RefineLotButton lot={lot} busy={refining.busy} onOpen={refining.open} />
+        ) : (
+          <RefineMeta lot={lot} />
+        )}
       </li>
     );
   }
@@ -304,9 +308,7 @@ export function MiningEntryList({
                   disabled={refining.busy}
                   data-testid="refine-all"
                   title="Mark every unrefined lot shown here as refined"
-                  onClick={() =>
-                    refining.refine(refinable.map((lot) => ({ id: lot.id, quantity: null })))
-                  }
+                  onClick={() => refining.open(refinable)}
                 >
                   Refine all ({refinable.length})
                 </button>
@@ -403,6 +405,7 @@ export function MiningEntryList({
         </div>
       </div>
 
+      <RefineDialog refining={refining} />
       <RefineNoticeBar
         notice={refining.notice}
         busy={refining.busy}

@@ -40,6 +40,14 @@ export type MiningEntry = {
   mined_at: string;
   created_at: string;
   updated_at: string;
+  /** Where the lot was refined. Set only on lots made by the Refine action. */
+  refinery_location?: string | null;
+  refine_method?: string | null;
+  /** Yield fraction applied when refining (method base plus station bonus). */
+  refine_yield?: number | null;
+  /** Unrefined SCU that went into this refined lot. */
+  refined_input_quantity?: number | null;
+  refined_at?: string | null;
 };
 
 /** One lot of a run as submitted by the form. */
@@ -75,6 +83,14 @@ export type MiningRun = {
   mined_at: string;
 };
 
+/** One lot to refine: how much of it (null = all) and where and how. */
+export type RefineItem = {
+  id: string;
+  quantity: number | null;
+  refineryLocation: string;
+  method: string;
+};
+
 /** What it takes to put a refine back: lots keep their ids, so undo is exact. */
 export type RefineUndo =
   | {
@@ -82,14 +98,25 @@ export type RefineUndo =
       id: string;
       fromName: string;
       fromType: string | null;
+      /** Unrefined quantity the lot had before the yield was applied. */
+      fromQuantity: number;
     }
   | {
       kind: "split";
       sourceId: string;
       targetId: string;
+      /** Refined quantity that was added to the target. */
       quantity: number;
+      /** Unrefined quantity taken from the source. */
+      inputQuantity: number;
     };
 
 export type RefineResult =
-  | { ok: true; undo: RefineUndo[]; refined: number; message: string }
+  | {
+      ok: true;
+      undo: RefineUndo[];
+      /** Refined SCU produced (after yield). */
+      refined: number;
+      message: string;
+    }
   | { ok: false; error: string; undo?: RefineUndo[] };

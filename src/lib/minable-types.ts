@@ -16,6 +16,8 @@ export type MinableMaterial = {
   rarity: MaterialRarity;
   /** Suggested value for mining_entries.material_type */
   materialType: string;
+  /** UEX average sell price in aUEC per SCU (refined materials only); absent when unknown. */
+  priceSell?: number | null;
 };
 
 export type MinablesSource = "live" | "cached" | "fallback";
