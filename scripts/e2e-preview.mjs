@@ -38,7 +38,7 @@ try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
-  await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
+  await page.locator("#entry-list").locator(".entry-material-name", { hasText: "Quantainium" }).first().waitFor();
   const stockLists = page.getByTestId("stock-lists");
   const cells = stockLists.locator("li.stock-cell");
   const readCells = () =>
@@ -247,7 +247,8 @@ try {
   if ((await addLinks.count()) !== 1) throw new Error("Storage view should have a single Add entry button");
   await addLinks.click();
   const prefilled = await page
-    .locator('#add-entry input[type="hidden"][name="materialName"]')
+    .locator("#add-entry [data-testid=run-material] .material-selector-control input")
+    .first()
     .inputValue();
   if (!/Quantainium/.test(prefilled)) {
     throw new Error(`Add entry not prefilled: ${prefilled}`);
@@ -255,7 +256,7 @@ try {
   if (!/location=/.test(new URL(page.url()).hash)) {
     throw new Error(`Add entry should prefill the last location: ${page.url()}`);
   }
-  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label="Material type"]');
+  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label^="Material type"]').first();
   const typeLabels = await typeGroup.getByRole("radio").allInnerTexts();
   if (typeLabels.join() !== "Ore,Gem") throw new Error(`Type should be Ore or Gem: ${typeLabels}`);
   step("storage-list-detail");
@@ -266,9 +267,9 @@ try {
     page.getByRole("tab", { name, exact: true }).click();
   await openTab("Add entry");
   const form = page.locator("#add-entry form");
-  await form.getByPlaceholder("Quantanium").fill("Preview Test Ore");
-  await form.locator('input[name="quantity"]').fill("33");
-  await form.locator('input[name="quality"]').fill("770");
+  await form.getByPlaceholder("Search Quantainium").fill("Preview Test Ore");
+  await form.getByTestId("lot-quantity").first().fill("33");
+  await form.getByTestId("lot-quality").first().fill("770");
   await form.getByRole("button", { name: "Add entry" }).click();
   await openTab("View entry list");
   await page
@@ -286,6 +287,44 @@ try {
     .first()
     .waitFor({ timeout: 10_000 });
   step("mining-persisted-in-localstorage");
+
+  const lots = page.locator("#entry-list [data-testid=entry-lot]");
+  const unrefined = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]");
+  const lotsBefore = await lots.count();
+  const unrefinedBefore = await unrefined.count();
+  if (unrefinedBefore < 1) throw new Error("Seed should contain unrefined lots");
+  await page.getByTestId("unrefined-only").click();
+  if ((await lots.count()) !== unrefinedBefore) {
+    throw new Error("Unrefined only should show just the unrefined lots");
+  }
+  await page.getByTestId("unrefined-only").click();
+
+  await page.locator("#entry-list [data-testid=refine-lot]").first().click();
+  await page.getByTestId("refine-notice").getByText(/^Refined /).waitFor({ timeout: 10_000 });
+  if ((await unrefined.count()) !== unrefinedBefore - 1) {
+    throw new Error("Refining a whole lot should leave one fewer unrefined lot");
+  }
+  await page.getByTestId("refine-undo").click();
+  await page.getByTestId("refine-notice").getByText(/Undid/).waitFor({ timeout: 10_000 });
+  if ((await unrefined.count()) !== unrefinedBefore || (await lots.count()) !== lotsBefore) {
+    throw new Error("Undo should restore the unrefined lot");
+  }
+
+  const partial = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
+  await partial.getByTestId("refine-part").click();
+  await partial.getByTestId("refine-amount").fill("0.5");
+  await page.getByTestId("refine-confirm").click();
+  await page.getByTestId("refine-notice").getByText(/Refined 0\.5 SCU/).waitFor({ timeout: 10_000 });
+  if ((await lots.count()) !== lotsBefore + 1) {
+    throw new Error("A partial refine should add a refined lot next to the unrefined one");
+  }
+  await page.reload({ waitUntil: "networkidle" });
+  await openTab("View entry list");
+  await lots.first().waitFor();
+  if ((await lots.count()) !== lotsBefore + 1) {
+    throw new Error("Partial refine should persist in localStorage");
+  }
+  step("mining-refine-undo");
 
   if (screenshotPath) {
     await page.screenshot({ path: screenshotPath, fullPage: false });

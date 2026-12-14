@@ -33,6 +33,8 @@ type MaterialSelectorProps = {
   id?: string;
   allowCustom?: boolean;
   disabled?: boolean;
+  /** Hide the state and rarity filters until the menu is open (several selectors on one form). */
+  compact?: boolean;
 };
 
 type StateFilter = "all" | MaterialForm;
@@ -70,6 +72,7 @@ export function MaterialSelector({
   id,
   allowCustom = true,
   disabled = false,
+  compact = false,
 }: MaterialSelectorProps) {
   const listboxId = useId();
   const generatedId = useId();
@@ -237,9 +240,8 @@ export function MaterialSelector({
 
   let optionIndex = -1;
 
-  return (
-    <div className="material-selector" ref={rootRef}>
-      <input type="hidden" name={name} value={value} required={required} />
+  const filterRows = (
+    <>
       <div className="form-filter-row" role="group" aria-label="Material state">
         {(
           [
@@ -308,6 +310,13 @@ export function MaterialSelector({
           </button>
         ))}
       </div>
+    </>
+  );
+
+  return (
+    <div className="material-selector" ref={rootRef}>
+      <input type="hidden" name={name} value={value} required={required} />
+      {compact ? null : filterRows}
       <div className="material-selector-control">
         <input
           id={inputId}
@@ -357,6 +366,7 @@ export function MaterialSelector({
 
       {open ? (
         <div className="material-selector-menu" id={listboxId} role="listbox">
+          {compact ? filterRows : null}
           {filtered.length === 0 ? (
             <p className="material-selector-empty">
               {allowCustom

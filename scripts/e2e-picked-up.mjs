@@ -25,7 +25,7 @@ try {
   await openTab("Add entry");
   const form = page.locator("#add-entry form");
 
-  const materialInput = form.locator(".material-selector-control input >> nth=0");
+  const materialInput = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await materialInput.click();
   await materialInput.fill("Iron (Ore)");
   await page
@@ -45,14 +45,14 @@ try {
     "Mined should be the default source",
   );
   assert(
-    (await form.locator(".band-chip-row .band-chip").count()) === 8,
-    "mined mode shows the 8 per-ore band chips",
+    (await form.locator(".lot-band-select option").count()) === 9,
+    "mined mode offers the 8 per-ore bands in the band picker",
   );
 
   await form.getByRole("radio", { name: "Picked up" }).click();
   assert(
-    (await form.locator(".band-chip-row").count()) === 0,
-    "picked up mode must hide the per-ore band chips",
+    (await form.locator(".lot-band-select").count()) === 0,
+    "picked up mode must hide the per-ore band picker",
   );
   const choices = await form.locator(".picked-up-choice").allInnerTexts();
   assert(choices.length === 2, `expected 2 quality choices, got ${choices.length}`);
@@ -61,7 +61,7 @@ try {
     `choices: ${choices.join("|")}`,
   );
 
-  await form.locator('input[name="quantity"]').fill("7");
+  await form.getByTestId("lot-quantity").first().fill("7");
   assert(
     await form.getByRole("button", { name: "Add entry" }).isDisabled(),
     "submit stays disabled until 0 or 500 is chosen",
@@ -69,7 +69,7 @@ try {
 
   await form.locator('.picked-up-choice[data-quality="500"]').click();
   assert(
-    (await form.locator('input[name="quality"]').inputValue()) === "500",
+    (await form.locator('.picked-up-choice[data-quality="500"]').getAttribute("aria-checked")) === "true",
     "500 choice should set quality 500",
   );
   const tags = page.locator("#entry-list .entry-row .source-tag");
@@ -83,7 +83,7 @@ try {
 
   await form.getByRole("radio", { name: "Picked up" }).click();
   await form.locator('.picked-up-choice[data-quality="0"]').click();
-  await form.locator('input[name="quantity"]').fill("4");
+  await form.getByTestId("lot-quantity").first().fill("4");
   await form.getByRole("button", { name: "Add entry" }).click();
   await page.waitForFunction(
     (n) => document.querySelectorAll("#entry-list .entry-row .source-tag").length > n,

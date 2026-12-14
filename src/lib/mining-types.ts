@@ -12,8 +12,15 @@ export function isPickedUpQuality(value: number): boolean {
   return (PICKED_UP_QUALITIES as readonly number[]).includes(value);
 }
 
+/**
+ * One lot: a quantity of one material at one quality in one state (unrefined
+ * or refined, told apart by the stored name/type). An entry (run/session) is
+ * the set of lots sharing a run_id.
+ */
 export type MiningEntry = {
   id: string;
+  /** Groups the lots of one entry. Null/absent on old rows: the lot is its own entry. */
+  run_id?: string | null;
   material_name: string;
   material_type: string | null;
   quantity: number;
@@ -35,15 +42,54 @@ export type MiningEntry = {
   updated_at: string;
 };
 
-export type MiningInput = {
+/** One lot of a run as submitted by the form. */
+export type MiningLotInput = {
+  /** Existing lot to keep (edit); omitted for a new lot. */
+  id?: string;
+  /** Stored name; the unrefined variant carries its "(Ore)" / "(Raw)" suffix. */
   materialName: string;
   materialType?: string;
   quantity: number;
   /** In-game ore quality 0-1000. */
   oreQuality: number;
+};
+
+/** A run/session with one or more lots; the fields besides `lots` are shared by all of them. */
+export type MiningRunInput = {
   source?: MiningSource;
   location?: string;
   sessionName?: string;
   notes?: string;
   minedAt?: string;
+  lots: MiningLotInput[];
 };
+
+/** A saved entry: its lots plus the fields they share. */
+export type MiningRun = {
+  id: string;
+  lots: MiningEntry[];
+  source: MiningSource;
+  location: string | null;
+  session_name: string | null;
+  notes: string | null;
+  mined_at: string;
+};
+
+/** What it takes to put a refine back: lots keep their ids, so undo is exact. */
+export type RefineUndo =
+  | {
+      kind: "convert";
+      id: string;
+      fromName: string;
+      fromType: string | null;
+    }
+  | {
+      kind: "split";
+      sourceId: string;
+      targetId: string;
+      quantity: number;
+    };
+
+export type RefineResult =
+  | { ok: true; undo: RefineUndo[]; refined: number; message: string }
+  | { ok: false; error: string; undo?: RefineUndo[] };

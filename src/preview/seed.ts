@@ -33,17 +33,20 @@ type HaulSeed = {
   session: string;
   notes?: string;
   daysAgo: number;
+  /** Lots with the same run key are one entry (a run/session with several lots). */
+  run?: string;
 };
 
 const HAULS: HaulSeed[] = [
-  { material: "Iron", type: "Refined · Metal", quantity: 40, quality: 82, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9 },
-  { material: "Tungsten", type: "Refined · Metal", quantity: 24, quality: 77, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9 },
+  { material: "Iron", type: "Refined · Metal", quantity: 40, quality: 82, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9, run: "halo" },
+  { material: "Iron", type: "Refined · Metal", quantity: 12, quality: 64, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9, run: "halo" },
+  { material: "Tungsten", type: "Refined · Metal", quantity: 24, quality: 77, location: "Aaron Halo", session: "Halo haul night", daysAgo: 9, run: "halo" },
   { material: "Ouratite", type: "Raw · Minteral", quantity: 6, quality: 91, location: "Yela belt", session: "Yela sprint", notes: "Lucky cluster near Grim HEX.", daysAgo: 7 },
-  { material: "Agricium", type: "Refined · Metal", quantity: 18, quality: 68, location: "Daymar", session: "Surface run", daysAgo: 6 },
-  { material: "Copper", type: "Refined · Metal", quantity: 22, quality: 54, legacy: true, location: "Daymar", session: "Surface run", daysAgo: 6 },
+  { material: "Agricium", type: "Refined · Metal", quantity: 18, quality: 68, location: "Daymar", session: "Surface run", daysAgo: 6, run: "surface" },
+  { material: "Copper", type: "Refined · Metal", quantity: 22, quality: 54, legacy: true, location: "Daymar", session: "Surface run", daysAgo: 6, run: "surface" },
   { material: "Titanium", type: "Refined · Metal", quantity: 15, quality: 63, location: "Cellin", session: "Moon hop", daysAgo: 5 },
-  { material: "Taranite", type: "Refined · Mineral", quantity: 9, quality: 88, location: "Pyro belt", session: "Pyro scout", daysAgo: 4 },
-  { material: "Quantainium (Raw)", type: "Raw · Mineral", quantity: 12, quality: 95, location: "Pyro belt", session: "Pyro scout", notes: "Hauled before it destabilised.", daysAgo: 4 },
+  { material: "Taranite", type: "Refined · Mineral", quantity: 9, quality: 88, location: "Pyro belt", session: "Pyro scout", daysAgo: 4, run: "pyro" },
+  { material: "Quantainium (Raw)", type: "Raw · Mineral", quantity: 12, quality: 95, location: "Pyro belt", session: "Pyro scout", notes: "Hauled before it destabilised.", daysAgo: 4, run: "pyro" },
   { material: "Gold (Ore)", type: "Raw · Metal", quantity: 8, quality: 71, location: "Lyria", session: "Moon hop", daysAgo: 3 },
   { material: "Hadanite", type: "Refined · Mineral", quantity: 5, quality: 86, location: "Aberdeen", session: "Gem hunt", daysAgo: 2 },
   { material: "Aslarite", type: "Refined · Mineral", quantity: 14, quality: 59, location: "Wala", session: "Gem hunt", daysAgo: 1 },
@@ -94,6 +97,7 @@ export function buildSeed(now: number): PreviewState {
 
   const mining: MiningEntry[] = HAULS.map((haul, index) => ({
     id: id("haul", index),
+    run_id: haul.run ? `demo-run-${haul.run}` : id("haul", index),
     material_name: haul.material,
     material_type: haul.type,
     quantity: haul.quantity,
@@ -103,7 +107,10 @@ export function buildSeed(now: number): PreviewState {
     location: haul.location,
     session_name: haul.session,
     notes: haul.notes ?? null,
-    mined_at: stamp(haul.daysAgo * DAY + index * HOUR),
+    mined_at: stamp(
+      haul.daysAgo * DAY +
+        (haul.run ? HAULS.findIndex((other) => other.run === haul.run) : index) * HOUR,
+    ),
     created_at: stamp(haul.daysAgo * DAY),
     updated_at: stamp(haul.daysAgo * DAY),
   }));

@@ -18,6 +18,7 @@ function readStored(): PreviewState | null {
       ...merged,
       mining: merged.mining.map((entry) => ({
         ...entry,
+        run_id: entry.run_id ?? entry.id,
         ore_quality: entry.ore_quality ?? null,
         quality: entry.quality ?? null,
         source: entry.source === "picked_up" ? "picked_up" : "mined",

@@ -1,0 +1,312 @@
+/* Multi-material, multi-lot entries: the form, run cards and refine controls. */
+
+.run-form .run-materials {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.run-materials-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.run-materials-head h3 {
+  margin: 0;
+}
+
+.run-summary,
+.entry-run-total {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-summary strong,
+.entry-run-total strong {
+  color: var(--text);
+}
+
+.run-material {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.run-material-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+}
+
+.run-material-pick {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.run-kind {
+  flex: 0 0 auto;
+}
+
+.run-remove {
+  margin-left: auto;
+}
+
+.run-lots {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-lot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.lot-state {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.lot-state .form-filter-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lot-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lot-quality.picked-up-choices {
+  display: inline-flex;
+  grid-template-columns: none;
+  gap: var(--space-2);
+}
+
+.lot-quality.picked-up-choices .picked-up-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+}
+
+.lot-quality.picked-up-choices .picked-up-choice .band-chip-value {
+  font-size: var(--text-sm);
+}
+
+.lot-quality input[type="number"],
+.lot-qty input[type="number"],
+.refine-partial input[type="number"],
+.lot-band-select {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  outline: none;
+}
+
+.lot-quality input[type="number"] {
+  width: 5.5rem;
+}
+
+.lot-qty input[type="number"] {
+  width: 6rem;
+}
+
+.lot-quality input:focus,
+.lot-qty input:focus,
+.refine-partial input:focus,
+.lot-band-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.lot-band-select {
+  width: 6.5rem;
+  color: var(--text-muted);
+}
+
+.lot-qty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lot-unit {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lot-remove {
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+}
+
+.run-add,
+.run-add-material {
+  justify-self: start;
+}
+
+.run-add {
+  padding: 0.25rem 0.5rem;
+  color: var(--accent);
+}
+
+.lot-state-raw.active {
+  border-color: var(--tone-ore);
+  color: var(--tone-ore);
+}
+
+/* Run cards in the entry list. */
+
+.entry-materials,
+.entry-lots {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-materials {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.entry-material {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-1) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+@container (max-width: 520px) {
+  .entry-material {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.entry-material-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.entry-lots {
+  gap: var(--space-1);
+}
+
+.entry-lot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 0.2rem var(--space-2);
+  border-left: 3px solid var(--b, var(--band-legacy));
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--b, var(--band-legacy)) 7%, transparent);
+}
+
+.entry-lot-qty {
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+
+.entry-hidden {
+  color: var(--text-faint);
+}
+
+.entry-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Refine */
+
+.refine-actions,
+.refine-partial {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.entry-lot .btn-secondary,
+.entry-lot .btn-ghost,
+.refine-partial .btn-secondary,
+.refine-partial .btn-ghost,
+.detail-refine .btn-secondary,
+.detail-refine .btn-ghost {
+  padding: 0.2rem 0.6rem;
+  font-size: var(--text-sm);
+}
+
+.refine-partial input[type="number"] {
+  width: 6.5rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.detail-refine {
+  margin-top: var(--space-1);
+  white-space: nowrap;
+}
+
+.detail-refine:empty {
+  display: none;
+}
+
+.refine-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-size: var(--text-sm);
+}
+
+.refine-notice > span {
+  flex: 1 1 auto;
+}
+
+.refine-notice-success {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+
+.refine-notice-error {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.refine-notice .btn-secondary,
+.refine-notice .btn-ghost {
+  padding: 0.2rem 0.6rem;
+}

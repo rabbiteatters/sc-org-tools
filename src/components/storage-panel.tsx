@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
+import { RefineLotButton, RefineNoticeBar, useRefine } from "@/components/refine-lot";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
@@ -355,6 +356,7 @@ function StorageDetail({
   crewmates: Crewmate[];
 }) {
   const stock = useMemo(() => stockByMaterialBand(entries), [entries]);
+  const refining = useRefine();
   const sorted = useMemo(
     () =>
       [...entries].sort(
@@ -463,6 +465,12 @@ function StorageDetail({
 
       <section aria-label="Entries">
         <h4 className="detail-heading">Entries ({sorted.length})</h4>
+        <RefineNoticeBar
+          notice={refining.notice}
+          busy={refining.busy}
+          onUndo={refining.undo}
+          onDismiss={refining.dismiss}
+        />
         {sorted.length === 0 ? (
           <p className="empty-state compact">No entries logged.</p>
         ) : (
@@ -492,6 +500,13 @@ function StorageDetail({
                             classifyMaterialForm({ name: entry.material_name }),
                           ]}
                         />
+                        <div className="detail-refine">
+                          <RefineLotButton
+                            lot={entry}
+                            busy={refining.busy}
+                            onRefine={refining.refine}
+                          />
+                        </div>
                       </td>
                     ) : null}
                     <td>

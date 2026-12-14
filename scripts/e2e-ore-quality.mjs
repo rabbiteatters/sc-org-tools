@@ -26,7 +26,7 @@ async function openTab(name) {
 
 async function pickMaterial(name) {
   const form = page.locator("#add-entry form");
-  const input = form.locator(".material-selector-control input >> nth=0");
+  const input = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await input.click();
   await input.fill(name);
   const unrefined = /\((Ore|Raw)\)$/.test(name);
@@ -41,13 +41,13 @@ async function logHaul({ material, quantity, quality }) {
   const form = page.locator("#add-entry form");
   await openTab("Add entry");
   await pickMaterial(material);
-  await form.locator('input[name="quantity"]').fill(String(quantity));
-  await form.locator('input[name="quality"]').fill(String(quality));
+  await form.getByTestId("lot-quantity").first().fill(String(quantity));
+  await form.getByTestId("lot-quality").first().fill(String(quality));
   const live = await form.locator('[data-testid="live-band"]').innerText();
   await form.getByRole("button", { name: "Add entry" }).click();
   await openTab("View entry list");
   await page
-    .locator("#entry-list .entry-row", { hasText: material })
+    .locator("#entry-list .entry-row", { hasText: material.replace(/ \((Ore|Raw)\)$/, "") })
     .first()
     .waitFor({ timeout: 20_000 });
   return live;
@@ -59,20 +59,24 @@ try {
 
   const form = page.locator("#add-entry form");
   await pickMaterial("Iron (Ore)");
-  const ironChips = await form.locator(".band-chip-value").allInnerTexts();
+  const bandValues = () =>
+    form.locator(".lot-band-select option").evaluateAll((options) =>
+      options.slice(1).map((option) => option.value),
+    );
+  const ironChips = await bandValues();
   assert(
     ironChips.join(",") === "325,521,664,710,874,907,970,1000",
     `Iron chips: ${ironChips}`,
   );
   await pickMaterial("Gold");
-  const goldChips = await form.locator(".band-chip-value").allInnerTexts();
+  const goldChips = await bandValues();
   assert(
     goldChips.join(",") === "264,553,644,786,864,916,959,1000",
     `Gold chips: ${goldChips}`,
   );
-  await form.locator(".band-chip.band-tone-4").click();
+  await form.locator(".lot-band-select").first().selectOption({ index: 4 });
   assert(
-    (await form.locator('input[name="quality"]').inputValue()) === "786",
+    (await form.getByTestId("lot-quality").first().inputValue()) === "786",
     "Gold band 4 chip should set quality 786",
   );
 
@@ -81,7 +85,7 @@ try {
     quantity: 12,
     quality: 710,
   });
-  assert(/B4/.test(ironLive) && /710/.test(ironLive), `live band: ${ironLive}`);
+  assert(/B4/.test(ironLive), `live band: ${ironLive}`);
   const goldLive = await logHaul({ material: "Gold", quantity: 5, quality: 786 });
   assert(/B4/.test(goldLive), `gold live band: ${goldLive}`);
   await logHaul({ material: "Gold", quantity: 3, quality: 1000 });
@@ -121,7 +125,7 @@ try {
   if (screenshot) {
     await openTab("Add entry");
     await pickMaterial("Gold");
-    await form.locator('input[name="quality"]').fill("786");
+    await form.getByTestId("lot-quality").first().fill("786");
     const out = path.resolve(screenshot);
     await mkdir(path.dirname(out), { recursive: true });
     await page.locator("#add-entry").screenshot({ path: out });

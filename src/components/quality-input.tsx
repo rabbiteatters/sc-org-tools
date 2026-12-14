@@ -3,199 +3,115 @@
 import {
   QUALITY_BANDS,
   QUALITY_MAX,
+  bandForQuality,
   bandLabel,
   bandTone,
-  bandTrackGradient,
   clampQuality,
-  bandForQuality,
   formatBandRange,
-  matchOreQuality,
   oreValueForBand,
   type OreQualityEntry,
 } from "@/lib/ore-quality-types";
-
 import { PICKED_UP_QUALITIES } from "@/lib/mining-types";
 
-type QualityInputProps = {
+type LotQualityProps = {
   value: string;
   onChange: (value: string) => void;
   ore: OreQualityEntry | null;
-  materialName: string;
-  legacyPurity?: number | null;
+  label: string;
 };
 
-export function QualityInput({
-  value,
-  onChange,
-  ore,
-  materialName,
-  legacyPurity,
-}: QualityInputProps) {
+/**
+ * Compact quality field for one lot: the 0-1000 value, its live band and a
+ * band picker that fills in the ore's own in-game value for that band.
+ */
+export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps) {
   const parsed = value.trim() === "" ? null : Number(value);
-  const valid = parsed != null && Number.isFinite(parsed);
-  const quality = valid ? clampQuality(parsed) : null;
-  const match = quality != null ? matchOreQuality(quality, ore) : null;
-  const oreName = ore?.name ?? (materialName.trim() || "this ore");
+  const quality = parsed != null && Number.isFinite(parsed) ? clampQuality(parsed) : null;
+  const band = quality != null ? bandForQuality(quality) : null;
+  const oreName = ore?.name ?? "this ore";
 
   return (
-    <div className="field field-span quality-field">
-      <span>Quality (0–1000)</span>
-      <div className="quality-input-row">
-        <input
-          name="quality"
-          type="number"
-          inputMode="numeric"
-          step="1"
-          min="0"
-          max={QUALITY_MAX}
-          required
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder="710"
-          aria-label="Quality value 0 to 1000"
-        />
-        <input
-          type="range"
-          className={`quality-slider ${bandTone(match?.band.band)}`}
-          style={{ "--band-track": bandTrackGradient() } as React.CSSProperties}
-          min="0"
-          max={QUALITY_MAX}
-          step="1"
-          value={quality ?? 0}
-          onChange={(event) => onChange(event.target.value)}
-          aria-label="Quality slider"
-        />
-        {match ? (
-          <span
-            className={`band-badge ${bandTone(match.band.band)} band-badge-lg`}
-            data-testid="live-band"
-          >
-            <span className="band-badge-band">{bandLabel(match.band.band)}</span>
-            <span className="band-badge-value">{quality}</span>
-          </span>
-        ) : (
-          <span className="band-badge band-badge-empty band-badge-lg">B–</span>
-        )}
-      </div>
-
-      <div
-        className="band-chip-row"
-        role="group"
-        aria-label={`Quality bands for ${oreName}`}
+    <div className="lot-quality">
+      <input
+        type="number"
+        inputMode="numeric"
+        step="1"
+        min="0"
+        max={QUALITY_MAX}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="710"
+        aria-label={`Quality 0 to 1000 for ${label}`}
+        data-testid="lot-quality"
+      />
+      {band ? (
+        <span
+          className={`band-badge ${bandTone(band.band)}`}
+          data-testid="live-band"
+          title={`Band ${band.band} (${formatBandRange(band)})`}
+        >
+          <span className="band-badge-band">{bandLabel(band.band)}</span>
+        </span>
+      ) : (
+        <span className="band-badge band-badge-empty">B–</span>
+      )}
+      <select
+        className="lot-band-select"
+        aria-label={`Quality band for ${label}`}
+        value=""
+        onChange={(event) => {
+          if (event.target.value !== "") onChange(event.target.value);
+        }}
       >
-        {QUALITY_BANDS.map((band) => {
-          const oreValue = ore ? oreValueForBand(ore, band.band) : null;
-          const target = oreValue ?? band.min;
-          const active = match?.band.band === band.band;
+        <option value="">Band…</option>
+        {QUALITY_BANDS.map((entry) => {
+          const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
           return (
-            <button
-              key={band.band}
-              type="button"
-              className={`band-chip ${bandTone(band.band)}${active ? " active" : ""}`}
-              onClick={() => onChange(String(target))}
-              title={
-                oreValue != null
-                  ? `${oreName} band ${band.band}: raw ${formatBandRange(band)} → quality ${oreValue}`
-                  : `Band ${band.band}: quality ${formatBandRange(band)}`
-              }
-            >
-              <span className="band-chip-label">{bandLabel(band.band)}</span>
-              <span className="band-chip-value">
-                {oreValue ?? formatBandRange(band)}
-              </span>
-            </button>
+            <option key={entry.band} value={oreValue ?? entry.min}>
+              {bandLabel(entry.band)} · {oreValue ?? formatBandRange(entry)}
+              {oreValue != null ? ` (${oreName})` : ""}
+            </option>
           );
         })}
-      </div>
-
-      <p className="quality-hint" role="status">
-        {match ? (
-          <>
-            <strong>Band {match.band.band}</strong> of 8 (quality{" "}
-            {formatBandRange(match.band)}
-            {match.oreValue != null ? (
-              <>
-                ) ·{" "}
-                {match.exact ? (
-                  <>
-                    exactly {oreName}&apos;s in-game value
-                  </>
-                ) : (
-                  <>
-                    {oreName} drops at <strong>{match.oreValue}</strong> in this
-                    band
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                ) · no per-ore table for {oreName}; band uses the shared cut-offs
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            Enter the in-game quality (0–1000).
-          </>
-        )}
-        {legacyPurity != null ? (
-          <>
-            {" "}
-            <span className="quality-legacy-note">
-              Legacy purity {legacyPurity}% is not a 0–1000 quality; set the
-              in-game value
-              {quality == null
-                ? ` (≈${Math.round(legacyPurity * 10)} if it was a percent of 1000)`
-                : ""}
-              .
-            </span>
-          </>
-        ) : null}
-      </p>
+      </select>
     </div>
   );
 }
 
-export function PickedUpQualityInput({
+/** Picked up items only come at quality 0 or 500. */
+export function LotPickedUpQuality({
   value,
   onChange,
+  label,
 }: {
   value: string;
   onChange: (value: string) => void;
+  label: string;
 }) {
   return (
-    <div className="field field-span quality-field">
-      <span>Quality of the picked up item</span>
-      <input type="hidden" name="quality" value={value} required />
-      <div
-        className="picked-up-choices"
-        role="radiogroup"
-        aria-label="Picked up quality"
-      >
-        {PICKED_UP_QUALITIES.map((quality) => {
-          const band = bandForQuality(quality);
-          const active = value === String(quality);
-          return (
-            <button
-              key={quality}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              className={`band-chip picked-up-choice ${bandTone(band.band)}${active ? " active" : ""}`}
-              onClick={() => onChange(String(quality))}
-              data-quality={quality}
-            >
-              <span className="band-chip-label">{bandLabel(band.band)}</span>
-              <span className="band-chip-value">{quality}</span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="quality-hint" role="status">
-        {value === ""
-          ? "Quality shown on the item: 0 or 500."
-          : `Picked up at quality ${value}.`}
-      </p>
+    <div
+      className="lot-quality picked-up-choices"
+      role="radiogroup"
+      aria-label={`Picked up quality for ${label}`}
+    >
+      {PICKED_UP_QUALITIES.map((quality) => {
+        const band = bandForQuality(quality);
+        const active = value === String(quality);
+        return (
+          <button
+            key={quality}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            className={`band-chip picked-up-choice ${bandTone(band.band)}${active ? " active" : ""}`}
+            onClick={() => onChange(String(quality))}
+            data-quality={quality}
+          >
+            <span className="band-chip-label">{bandLabel(band.band)}</span>
+            <span className="band-chip-value">{quality}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

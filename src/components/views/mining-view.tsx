@@ -35,7 +35,7 @@ export function MiningView({
 
       <PageHeader
         title="Mining"
-        description="Log mining runs, review entries and see org storage."
+        description="Log mining runs with several materials and qualities, mark ore refined and see org storage."
       />
 
       <StockDock
@@ -50,7 +50,7 @@ export function MiningView({
             headingId="add-run-heading"
             title="Add entry"
             narrow
-            description="Pick a material and enter its in-game quality (0–1000)."
+            description="One run, any number of materials. Add a lot per quality (0–1000) and mark each unrefined or refined."
           >
             <MiningForm
               minables={minables}
@@ -63,7 +63,7 @@ export function MiningView({
           <Panel
             headingId="runs-heading"
             title="Entry list"
-            description="Newest first. Edit or delete to correct."
+            description="Newest first. Edit or delete to correct, and mark unrefined lots refined."
           >
             <MiningEntryList
               entries={entries}

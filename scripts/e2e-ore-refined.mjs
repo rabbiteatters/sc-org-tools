@@ -7,27 +7,36 @@ const page = await browser.newPage({
   colorScheme: "dark",
 });
 
+async function openMenu() {
+  if (await page.locator(".material-selector-menu").count()) return;
+  await page
+    .locator("#add-entry [data-testid=run-material] .material-selector-control input")
+    .first()
+    .click();
+  await page.waitForSelector(".material-selector-menu");
+}
+
 async function logHaul({ material, type, quantity, quality }) {
   const form = page.locator("#add-entry form");
-  const input = form.locator(".material-selector-control input >> nth=0");
+  const input = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await input.click();
   await input.fill(material);
   await page
     .locator(".material-selector-option", { hasText: material })
     .first()
     .click();
-  await form.locator('input[name="quantity"]').fill(String(quantity));
-  await form.locator('input[name="quality"]').fill(String(quality));
-  // Ensure type landed from selector
-  const typeVal = await form.locator('input[name="materialType"]').inputValue();
-  if (!typeVal) {
-    await form.locator('input[name="materialType"]').fill(type);
-  }
+  await form
+    .getByTestId("run-lot")
+    .first()
+    .getByRole("radio", { name: /\((Ore|Raw)\)$/.test(material) ? "Unrefined" : "Refined", exact: true })
+    .click();
+  await form.getByTestId("lot-quantity").first().fill(String(quantity));
+  await form.getByTestId("lot-quality").first().fill(String(quality));
   await form.getByRole("button", { name: "Add entry" }).click();
   await page
     .locator("#entry-list")
     .getByRole("heading", {
-      name: new RegExp(material.replace(/[()]/g, "\\$&")),
+      name: material.replace(/ \((Ore|Raw)\)$/, ""),
       includeHidden: true,
     })
     .first()
@@ -39,8 +48,9 @@ try {
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
   // Selector filters
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^Ore \(/ }).click();
-  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
+  await openMenu();
+  await page.locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^Ore \(/ }).click();
+  await openMenu();
   await page.waitForSelector(".material-selector-menu");
   const oreOnly = await page.locator(".material-selector-option .form-badge-ore").count();
   const refinedInOre = await page
@@ -50,8 +60,9 @@ try {
     throw new Error(`Ore filter failed ore=${oreOnly} refined=${refinedInOre}`);
   }
 
+  await openMenu();
   await page
-    .locator("#add-entry .form-filter-btn", { hasText: /^All \(/ })
+    .locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^All \(/ })
     .click();
 
   await logHaul({
