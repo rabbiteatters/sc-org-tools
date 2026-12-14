@@ -75,6 +75,15 @@ try {
   if (!names.includes("Ouratite") || !names.includes("Hadanite")) {
     throw new Error("Refined and gems should be in one list");
   }
+  const columnCount = () =>
+    page.locator(".stock-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  const originalViewport = page.viewportSize();
+  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5]]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cols = await columnCount();
+    if (cols < expected) throw new Error(`Expected ${expected} summary columns at ${width}px, got ${cols}`);
+  }
+  if (originalViewport) await page.setViewportSize(originalViewport);
   await stockLists.getByRole("button", { name: "Quality", exact: true }).click();
   const lowFirst = await cells.first().innerText();
   if (!/Aslarite/.test(lowFirst)) {
