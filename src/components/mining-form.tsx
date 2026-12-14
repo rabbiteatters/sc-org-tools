@@ -14,13 +14,14 @@ import {
 } from "@/components/material-selector";
 import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
-import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
+import type { MinablesPayload } from "@/lib/minable-types";
 import {
   MINING_SOURCES,
   isPickedUpQuality,
   type MiningEntry,
   type MiningSource,
 } from "@/lib/mining-types";
+import { classifyMaterialForm, isGemName, materialTypeForForm } from "@/lib/material-form";
 import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
 import { OreQualityStatusBanner } from "@/components/quality-band";
 import {
@@ -35,6 +36,18 @@ type MiningFormProps = {
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
 };
+
+type MaterialKind = "ore" | "gem";
+
+const KIND_OPTIONS: { value: MaterialKind; label: string }[] = [
+  { value: "ore", label: "Ore" },
+  { value: "gem", label: "Gem" },
+];
+
+function kindFor(name: string, storedType?: string | null): MaterialKind {
+  if (isGemName(name) || /\bgem/i.test(storedType ?? "")) return "gem";
+  return "ore";
+}
 
 function toLocalInputValue(iso: string | undefined): string {
   if (!iso) {
@@ -61,7 +74,11 @@ export function MiningForm({
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [materialName, setMaterialName] = useState(entry?.material_name ?? "");
-  const [materialType, setMaterialType] = useState(entry?.material_type ?? "");
+  const [kind, setKind] = useState<MaterialKind>(
+    entry
+      ? kindFor(entry.material_name, entry.material_type)
+      : "ore",
+  );
   const [quality, setQuality] = useState(
     entry?.ore_quality != null ? String(entry.ore_quality) : "",
   );
@@ -73,23 +90,29 @@ export function MiningForm({
   const [location, setLocation] = useState(entry?.location ?? "");
   const route = useMiningRoute();
   const prefill = !entry && route.tab === "add" ? route.arg : null;
+  const prefillKey = prefill ? JSON.stringify([prefill, route.params]) : null;
   const [appliedPrefill, setAppliedPrefill] = useState<string | null>(null);
-  if (prefill !== appliedPrefill && (prefill || appliedPrefill)) {
-    setAppliedPrefill(prefill);
+  if (prefillKey !== appliedPrefill && (prefillKey || appliedPrefill)) {
+    setAppliedPrefill(prefillKey);
     if (prefill) {
       const match = minables.materials.find(
         (material) => material.name.toLowerCase() === prefill.toLowerCase(),
       );
-      setMaterialName(match?.name ?? prefill);
-      if (match) setMaterialType(match.materialType);
+      const name = match?.name ?? prefill;
+      setMaterialName(name);
+      setKind(kindFor(name));
+      const { location: prefillLocation, source: prefillSource } = route.params;
+      if (prefillLocation) setLocation(prefillLocation);
+      if (MINING_SOURCES.some((option) => option.value === prefillSource)) {
+        setSource(prefillSource as MiningSource);
+        setQuality("");
+      }
     }
   }
 
-  function handleMaterialChange(name: string, material?: MinableMaterial) {
+  function handleMaterialChange(name: string) {
     setMaterialName(name);
-    if (material) {
-      setMaterialType(material.materialType);
-    }
+    setKind(kindFor(name));
   }
 
   function handleSourceChange(next: MiningSource) {
@@ -116,7 +139,11 @@ export function MiningForm({
       return;
     }
     formData.set("materialName", materialName);
-    formData.set("materialType", materialType);
+    const form =
+      minables.materials.find(
+        (material) => material.name.toLowerCase() === materialName.trim().toLowerCase(),
+      )?.form ?? classifyMaterialForm({ name: materialName });
+    formData.set("materialType", materialTypeForForm(form, kind === "gem" ? "Gem" : "Ore"));
     formData.set("location", location);
     const minedAt = String(formData.get("minedAt") ?? "").trim();
     if (minedAt) {
@@ -152,16 +179,23 @@ export function MiningForm({
           />
         </label>
 
-        <label className="field">
+        <div className="field">
           <span>Type</span>
-          <input
-            name="materialType"
-            value={materialType}
-            onChange={(event) => setMaterialType(event.target.value)}
-            placeholder="Raw · Metal / Refined · Mineral"
-            autoComplete="off"
-          />
-        </label>
+          <div className="kind-toggle" role="radiogroup" aria-label="Material type">
+            {KIND_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={kind === option.value}
+                className={kind === option.value ? "form-filter-btn active" : "form-filter-btn"}
+                onClick={() => setKind(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="field field-span">
           <span>Source</span>

@@ -1332,7 +1332,8 @@ a {
   font-weight: 700;
 }
 
-.source-toggle {
+.source-toggle,
+.kind-toggle {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -2240,6 +2241,18 @@ a {
 .stock-seg-sort .stock-seg-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.stock-searchbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stock-searchbar .stock-search {
+  flex: 1;
+  max-width: none;
+  min-width: 0;
 }
 
 .stock-tools {

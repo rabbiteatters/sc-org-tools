@@ -39,6 +39,28 @@ try {
   }
   await modeButton("Mixed").click();
 
+  const search = dock.getByTestId("stock-search");
+  await search.click();
+  await search.pressSequentially("quan");
+  const filled = await search.inputValue();
+  if (!/^quan/i.test(filled) || filled.length <= 4 || !byMode.mixed.some((r) => r.name.toLowerCase() === filled.toLowerCase())) {
+    fail(`Search should auto fill the best match, got "${filled}"`);
+  }
+  await search.press("Backspace");
+  if ((await search.inputValue()) !== "quan") fail("Backspace should drop the auto filled part");
+  await search.pressSequentially("t");
+  await search.press("ArrowRight");
+  const accepted = await search.inputValue();
+  if (accepted.toLowerCase() !== filled.toLowerCase()) fail(`ArrowRight should accept the match, got "${accepted}"`);
+  await search.fill("");
+  const searchBox = await search.boundingBox();
+  const bandsBox = await dock.getByTestId("stock-bands-toggle").boundingBox();
+  const dockBox = await dock.boundingBox();
+  if (Math.abs(searchBox.y - bandsBox.y) > 12) fail("Bands should sit on the search row");
+  if (dockBox.x + dockBox.width - (bandsBox.x + bandsBox.width) > 24 || bandsBox.x - (searchBox.x + searchBox.width) > 24) {
+    fail("Search should span the row up to the Bands button");
+  }
+
   const bandsToggle = dock.getByTestId("stock-bands-toggle");
   if (await dock.getByTestId("stock-band-ref").count()) fail("Band reference should start closed");
   if ((await bandsToggle.getAttribute("aria-expanded")) !== "false") fail("Bands toggle should start collapsed");

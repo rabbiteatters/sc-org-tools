@@ -346,6 +346,16 @@ function StorageDetail({
   }
 
   const total = summarize(material, material.variants);
+  const latest = sorted[0];
+  const latestVariant = latest
+    ? material.variants.find(
+        (variant) => variant.name.toLowerCase() === latest.material_name.toLowerCase(),
+      )
+    : undefined;
+  const addEntryHref = miningHref("add", (latestVariant ?? material.variants[0]).name, {
+    location: latest?.location,
+    source: latest?.source,
+  });
   const multiple = material.variants.length > 1;
 
   return (
@@ -362,17 +372,9 @@ function StorageDetail({
       </div>
 
       <div className="form-actions">
-        {material.variants.map((variant) => (
-          <a
-            key={variant.form}
-            className="btn-primary"
-            href={miningHref("add", variant.name)}
-          >
-            {multiple
-              ? `Add ${formLabel(variant.form).toLowerCase()} entry`
-              : "Add entry for this material"}
-          </a>
-        ))}
+        <a className="btn-primary" href={addEntryHref}>
+          Add entry
+        </a>
       </div>
 
       <dl className="detail-stats">

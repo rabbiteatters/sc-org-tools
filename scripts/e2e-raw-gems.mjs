@@ -23,10 +23,9 @@ async function logHaul({ material, type, quantity, quality }) {
   await page.locator("#add-entry h2").click();
   await form.locator('input[name="quantity"]').fill(String(quantity));
   await form.locator('input[name="quality"]').fill(String(quality));
-  const typeVal = await form.locator('input[name="materialType"]').inputValue();
-  if (!typeVal) {
-    await form.locator('input[name="materialType"]').fill(type);
-  }
+  const kind = await form.locator('[aria-label="Material type"] [aria-checked=true]').innerText();
+  const expectedKind = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material) ? "Gem" : "Ore";
+  if (kind !== expectedKind) throw new Error(`Type for ${material} should be ${expectedKind}, got ${kind}`);
   await form.getByRole("button", { name: "Add entry" }).click();
   await page
     .locator("#entry-list")

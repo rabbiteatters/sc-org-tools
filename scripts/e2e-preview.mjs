@@ -243,13 +243,21 @@ try {
   }
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("storage-detail").waitFor();
-  await page.getByRole("link", { name: /^Add (\w+ )?entry( for this material)?$/ }).last().click();
+  const addLinks = page.getByTestId("storage-detail").getByRole("link", { name: "Add entry", exact: true });
+  if ((await addLinks.count()) !== 1) throw new Error("Storage view should have a single Add entry button");
+  await addLinks.click();
   const prefilled = await page
     .locator('#add-entry input[type="hidden"][name="materialName"]')
     .inputValue();
   if (!/Quantainium/.test(prefilled)) {
     throw new Error(`Add entry not prefilled: ${prefilled}`);
   }
+  if (!/location=/.test(new URL(page.url()).hash)) {
+    throw new Error(`Add entry should prefill the last location: ${page.url()}`);
+  }
+  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label="Material type"]');
+  const typeLabels = await typeGroup.getByRole("radio").allInnerTexts();
+  if (typeLabels.join() !== "Ore,Gem") throw new Error(`Type should be Ore or Gem: ${typeLabels}`);
   step("storage-list-detail");
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   step("mining-seeded");

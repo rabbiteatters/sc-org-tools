@@ -338,6 +338,8 @@ export function StockLists({
   const [mode, setMode] = useState<StockMode>("mixed");
   const [query, setQuery] = useState("");
   const [bandsOpen, setBandsOpen] = useState(false);
+  const [noComplete, setNoComplete] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const bandsId = useId();
 
   const materials = useMemo(
@@ -358,6 +360,23 @@ export function StockLists({
       : rows;
     return sortRows(matching, sortKey, dir);
   }, [rows, sortKey, dir, query]);
+  const completion = useMemo(() => {
+    const needle = query.toLowerCase();
+    if (noComplete || !needle.trim()) return "";
+    const best = rows
+      .map((row) => row.name)
+      .filter((name) => name.toLowerCase().startsWith(needle) && name.length > needle.length)
+      .sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+    return best ? best.slice(query.length) : "";
+  }, [rows, query, noComplete]);
+
+  useLayoutEffect(() => {
+    const input = searchRef.current;
+    if (completion && input && document.activeElement === input) {
+      input.setSelectionRange(query.length, query.length + completion.length);
+    }
+  }, [completion, query]);
+
   const labels = useMemo(
     () =>
       shortLabels([
@@ -420,8 +439,6 @@ export function StockLists({
   }, [cap, onCappedChange]);
 
   const collapsed = cap != null && !expanded;
-  const stockedCount = rows.filter((row) => row.state === "stocked").length;
-  const unrefinedCount = rows.filter((row) => row.state === "unrefined").length;
   const dirLabel =
     sortKey === "name"
       ? dir === "asc"
@@ -437,15 +454,44 @@ export function StockLists({
       data-testid="stock-lists"
       title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
     >
-      <input
-        type="search"
-        className="stock-search"
-        data-testid="stock-search"
-        placeholder="Search materials"
-        aria-label="Filter dock materials"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className="stock-searchbar">
+        <input
+          ref={searchRef}
+          type="search"
+          className="stock-search"
+          data-testid="stock-search"
+          placeholder="Search materials"
+          aria-label="Filter dock materials"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={query + completion}
+          onChange={(event) => {
+            const native = event.nativeEvent as InputEvent;
+            setNoComplete(Boolean(native.inputType?.startsWith("delete")));
+            setQuery(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (!completion) return;
+            if (event.key === "Enter" || event.key === "ArrowRight" || event.key === "Tab") {
+              if (event.key !== "Tab") event.preventDefault();
+              setQuery(query + completion);
+              setNoComplete(true);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={bandsOpen ? "stock-seg-btn stock-bands-btn active" : "stock-seg-btn stock-bands-btn"}
+          data-testid="stock-bands-toggle"
+          aria-expanded={bandsOpen}
+          aria-controls={bandsId}
+          title="Quality band reference"
+          onClick={() => setBandsOpen((open) => !open)}
+        >
+          Bands <span aria-hidden="true">{bandsOpen ? "▴" : "▾"}</span>
+        </button>
+      </div>
       <div className="stock-toolbar">
         <div className="stock-controls">
           <div className="stock-seg" role="group" aria-label="Dock mode" data-testid="stock-mode">
@@ -486,17 +532,6 @@ export function StockLists({
               <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span>
             </button>
           </div>
-          <button
-            type="button"
-            className={bandsOpen ? "stock-seg-btn stock-bands-btn active" : "stock-seg-btn stock-bands-btn"}
-            data-testid="stock-bands-toggle"
-            aria-expanded={bandsOpen}
-            aria-controls={bandsId}
-            title="Quality band reference"
-            onClick={() => setBandsOpen((open) => !open)}
-          >
-            Bands <span aria-hidden="true">{bandsOpen ? "▴" : "▾"}</span>
-          </button>
         </div>
       </div>
       {bandsOpen ? (

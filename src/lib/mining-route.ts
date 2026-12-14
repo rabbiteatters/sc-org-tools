@@ -26,6 +26,8 @@ export type MiningRoute = {
   tab: MiningTab;
   /** Material name for `#storage/<name>` (detail) and `#add-entry/<name>` (prefill). */
   arg: string | null;
+  /** Extra prefill fields for `#add-entry/<name>?location=...&source=...`. */
+  params: Record<string, string>;
 };
 
 function safeDecode(value: string): string {
@@ -39,14 +41,29 @@ function safeDecode(value: string): string {
 export function parseMiningHash(hash: string): MiningRoute {
   const [head, ...rest] = hash.replace(/^#/, "").split("/");
   const tab = HASH_ALIASES[head] ?? DEFAULT_MINING_TAB;
-  const arg = rest.length > 0 ? safeDecode(rest.join("/")).trim() : "";
+  const [rawArg, rawQuery = ""] = rest.join("/").split("?");
+  const arg = rawArg ? safeDecode(rawArg).trim() : "";
   const takesArg = tab === "storage" || tab === "add";
-  return { tab, arg: takesArg && arg ? arg : null };
+  const params: Record<string, string> = {};
+  if (tab === "add" && rawQuery) {
+    for (const [key, value] of new URLSearchParams(rawQuery)) params[key] = value;
+  }
+  return { tab, arg: takesArg && arg ? arg : null, params };
 }
 
-export function miningHref(tab: MiningTab, arg?: string | null): string {
+export function miningHref(
+  tab: MiningTab,
+  arg?: string | null,
+  params?: Record<string, string | null | undefined>,
+): string {
   const id = MINING_TAB_IDS[tab];
-  return arg ? `#${id}/${encodeURIComponent(arg)}` : `#${id}`;
+  if (!arg) return `#${id}`;
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value) query.set(key, value);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return `#${id}/${encodeURIComponent(arg)}${suffix}`;
 }
 
 const listeners = new Set<() => void>();
