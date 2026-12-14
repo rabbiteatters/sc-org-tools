@@ -29,7 +29,9 @@ try {
   const pick = async (block, name) => {
     const input = block.locator(".material-selector-control input").first();
     await input.click();
-    await block.locator(".selector-top .category-chip", { hasText: /^All/ }).click();
+    for (const chip of await block.locator(".selector-top .category-chip").all()) {
+      if ((await chip.getAttribute("aria-pressed")) !== "true") await chip.click();
+    }
     await input.fill(name);
     await page.locator(".material-selector-option", { hasText: name }).first().click();
   };

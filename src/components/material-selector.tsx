@@ -21,6 +21,7 @@ import {
   type MaterialRarity,
 } from "@/lib/material-rarity";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
+import { RarityRange } from "@/components/rarity-range";
 
 type MaterialSelectorProps = {
   name?: string;
@@ -40,6 +41,8 @@ type MaterialSelectorProps = {
 };
 
 export type MaterialKind = "ore" | "gem";
+
+const RANGE_RARITIES = RARITY_ORDER.filter((rarity) => rarity !== "unknown");
 
 type Entry = MaterialGroup<MinableMaterial> & {
   rarity: MaterialRarity;
@@ -83,8 +86,10 @@ export function MaterialSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
-  const [rarities, setRarities] = useState<MaterialRarity[]>([]);
-  const [kinds, setKinds] = useState<MaterialKind[]>(kind ? [kind] : []);
+  const [rarityLow, setRarityLow] = useState(0);
+  const [rarityHigh, setRarityHigh] = useState(RANGE_RARITIES.length - 1);
+  const [includeUnknown, setIncludeUnknown] = useState(true);
+  const [kinds, setKinds] = useState<MaterialKind[]>(kind ? [kind] : ["ore", "gem"]);
 
   const toggleIn = <T,>(list: T[], item: T) =>
     list.includes(item) ? list.filter((entry) => entry !== item) : [...list, item];
@@ -96,14 +101,20 @@ export function MaterialSelector({
     setOpen(true);
   };
 
-  const chooseRarities = (next: MaterialRarity[]) => {
-    setRarities(next);
+  const chooseRange = (low: number, high: number) => {
+    setRarityLow(low);
+    setRarityHigh(high);
     setHighlight(0);
     setOpen(true);
   };
 
-  const inKind = (entry: Entry) =>
-    kinds.length === 0 || kinds.includes(entry.isGem ? "gem" : "ore");
+  const inKind = (entry: Entry) => kinds.includes(entry.isGem ? "gem" : "ore");
+
+  const inRarity = (entry: Entry) => {
+    if (entry.rarity === "unknown") return includeUnknown;
+    const index = RANGE_RARITIES.indexOf(entry.rarity);
+    return index >= rarityLow && index <= rarityHigh;
+  };
 
   useEffect(() => {
     setQuery(value);
@@ -164,7 +175,7 @@ export function MaterialSelector({
     return entries
       .filter((entry) => {
         if (!inKind(entry)) return false;
-        if (rarities.length > 0 && !rarities.includes(entry.rarity)) return false;
+        if (!inRarity(entry)) return false;
         if (!q) return true;
         const hay = `${variantsOf(entry)
           .map((variant) => `${variant.name} ${variant.materialType}`)
@@ -173,7 +184,7 @@ export function MaterialSelector({
       })
       .slice(0, 120);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, query, rarities, kinds]);
+  }, [entries, query, rarityLow, rarityHigh, includeUnknown, kinds]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -259,16 +270,6 @@ export function MaterialSelector({
 
   const typeTabs = (
     <div className="selector-top selector-top-even" role="group" aria-label="Material type">
-      <button
-        type="button"
-        className="category-chip"
-        aria-pressed={kinds.length === 0}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => chooseKinds([])}
-      >
-        <span>All</span>
-        <span className="category-count">{entries.length}</span>
-      </button>
       {kindOptions.map(([key, label]) => (
         <button
           key={key}
@@ -288,36 +289,35 @@ export function MaterialSelector({
   const sideFilters = (
     <div className="selector-side">
       <p className="selector-side-title">Rarity</p>
-      <div className="side-check-list" role="group" aria-label="Rarity">
+      <RarityRange
+        label="Rarity range"
+        stops={RANGE_RARITIES.map((rarity) => ({
+          key: rarity,
+          label: rarityLabel(rarity),
+          count: rarityCounts[rarity],
+        }))}
+        low={rarityLow}
+        high={rarityHigh}
+        onChange={chooseRange}
+      />
+      {rarityCounts.unknown > 0 ? (
         <label
-          className="category-option category-option-all"
+          className="category-option rarity-btn rarity-btn-unknown"
           onMouseDown={(event) => event.preventDefault()}
         >
           <input
             type="checkbox"
-            checked={rarities.length === 0}
-            onChange={() => chooseRarities([])}
+            checked={includeUnknown}
+            onChange={() => {
+              setIncludeUnknown((current) => !current);
+              setHighlight(0);
+              setOpen(true);
+            }}
           />
-          <span>All rarities</span>
+          <span>{rarityLabel("unknown")}</span>
+          <span className="category-count">{rarityCounts.unknown}</span>
         </label>
-        {RARITY_ORDER.filter(
-          (r) => r !== "unknown" || rarityCounts.unknown > 0,
-        ).map((rarity) => (
-          <label
-            key={rarity}
-            className={`category-option rarity-btn rarity-btn-${rarity}`}
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            <input
-              type="checkbox"
-              checked={rarities.includes(rarity)}
-              onChange={() => chooseRarities(toggleIn(rarities, rarity))}
-            />
-            <span>{rarityLabel(rarity)}</span>
-            <span className="category-count">{rarityCounts[rarity]}</span>
-          </label>
-        ))}
-      </div>
+      ) : null}
     </div>
   );
 

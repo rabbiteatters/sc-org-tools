@@ -21,11 +21,9 @@ async function logHaul({ material, type, quantity, quality }) {
   const input = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await input.click();
   const isGem = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material);
-  await form
-    .getByTestId("run-material")
-    .first()
-    .locator(".selector-top .category-chip", { hasText: /^All/ })
-    .click();
+  for (const chip of await form.getByTestId("run-material").first().locator(".selector-top .category-chip").all()) {
+    if ((await chip.getAttribute("aria-pressed")) !== "true") await chip.click();
+  }
   await input.fill(material);
   const option = page
     .locator(".material-selector-option", { hasText: material.replace(/ \((Ore|Raw)\)$/, "") })
@@ -53,6 +51,10 @@ async function logHaul({ material, type, quantity, quality }) {
     .waitFor({ state: "attached", timeout: 20_000 });
 }
 
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
@@ -61,8 +63,17 @@ try {
 
   // Ore chip: every option offers an unrefined chip
   await openMenu();
-  await page.locator(top, { hasText: /^All/ }).click();
-  await page.locator(top, { hasText: /^Ore/ }).click();
+  const setKinds = async (ore, gem) => {
+    for (const [name, want] of [["Ore", ore], ["Gem", gem]]) {
+      const chip = page.locator(top, { hasText: new RegExp(`^${name}`) });
+      if (((await chip.getAttribute("aria-pressed")) === "true") !== want) await chip.click();
+    }
+  };
+  assert(
+    (await page.locator(top, { hasText: /^All/ }).count()) === 0,
+    "Ore and Gem are separate toggles with no All chip",
+  );
+  await setKinds(true, false);
   const optionCount = await page.locator(".material-selector-option").count();
   const stateChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-raw")
@@ -72,8 +83,7 @@ try {
   }
 
   // Gem chip alone keeps gems (they are just refined materials with a marker)
-  await page.locator(top, { hasText: /^Ore/ }).click();
-  await page.locator(top, { hasText: /^Gem/ }).click();
+  await setKinds(false, true);
   const refinedChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-refined")
     .count();
@@ -86,20 +96,17 @@ try {
   const gemOnly = refinedGems;
 
   // Ore and Gem together list both
-  await page.locator(top, { hasText: /^Ore/ }).click();
+  await setKinds(true, true);
   const both = await page.locator(".material-selector-option").count();
   const bothGems = await page.locator(".material-selector-option:has(.stock-gem)").count();
   if (both <= bothGems || bothGems < 1) {
     throw new Error(`Ore+Gem together should list ores and gems: total=${both} gems=${bothGems}`);
   }
-  await page.locator(top, { hasText: /^Gem/ }).click();
   const rawOnly = optionCount;
 
   // Legendary rarity (with All category)
   await openMenu();
-  await page
-    .locator("#add-entry [data-testid=run-material] .category-option", { hasText: /^Legendary/ })
-    .click();
+  await page.locator("#add-entry [data-testid=run-material] [role=slider][data-handle=low]").press("End");
   await openMenu();
   await page.waitForSelector(".material-selector-menu");
   const legendaryBadges = await page
@@ -110,9 +117,7 @@ try {
   }
 
   await openMenu();
-  await page
-    .locator("#add-entry [data-testid=run-material] .category-option", { hasText: /^All rarities/ })
-    .click();
+  await page.locator("#add-entry [data-testid=run-material] [role=slider][data-handle=low]").press("Home");
 
   await logHaul({
     material: "Aluminum (Ore)",
