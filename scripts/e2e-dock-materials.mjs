@@ -1,0 +1,110 @@
+/**
+ * Dock materials check (static preview): every material has two states,
+ * unrefined (raw/ore) and refined, and the dock groups them consistently.
+ * Also checks the phone layout: equal cell heights, quality and quantity on
+ * one line, no overflow.
+ *
+ *   BASE_URL=http://127.0.0.1:3201/sc-org-tools node scripts/e2e-dock-materials.mjs
+ */
+import { chromium } from "playwright";
+
+const base = (process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools").replace(/\/$/, "");
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+const fail = (message) => {
+  throw new Error(message);
+};
+
+try {
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
+  const dock = page.getByTestId("stock-lists");
+  await dock.waitFor();
+  const cells = dock.locator("li.stock-cell");
+  const read = () =>
+    cells.evaluateAll((items) =>
+      items.map((item) => ({
+        name: item.querySelector(".stock-name")?.getAttribute("aria-label") ?? "",
+        title: item.querySelector(".stock-name")?.getAttribute("title") ?? "",
+        empty: item.classList.contains("stock-cell-empty"),
+        raw: !!item.querySelector(".stock-raw"),
+      })),
+    );
+  const modeButton = (label) =>
+    dock.getByTestId("stock-mode").getByRole("button", { name: label, exact: true });
+
+  const byMode = {};
+  for (const [key, label] of [["mixed", "Mixed"], ["unrefined", "Unrefined"], ["refined", "Refined"]]) {
+    await modeButton(label).click();
+    byMode[key] = await read();
+  }
+  await modeButton("Mixed").click();
+
+  const names = (rows) => rows.map((row) => row.name);
+  const mixedNames = names(byMode.mixed);
+  if (new Set(mixedNames).size !== mixedNames.length) fail("Duplicate materials in Mixed");
+  for (const name of mixedNames) {
+    if (/\(\s*(ore|raw|pure)\s*\)/i.test(name)) fail(`Variant not grouped under its base name: ${name}`);
+  }
+
+  const inMixed = new Set(mixedNames);
+  const union = new Set([...names(byMode.unrefined), ...names(byMode.refined)]);
+  for (const name of union) if (!inMixed.has(name)) fail(`${name} is in a mode list but not in Mixed`);
+  for (const name of inMixed) if (!union.has(name)) fail(`${name} has neither an unrefined nor a refined form`);
+  if (byMode.refined.some((row) => row.raw)) fail("Refined mode must not show RAW cells");
+  if (byMode.unrefined.some((row) => row.raw)) fail("Unrefined mode must not show RAW tags");
+  if (byMode.unrefined.some((row) => /Unrefined only/.test(row.title))) {
+    fail("Unrefined mode should not use the Mixed fallback hint");
+  }
+
+  const stocked = (rows) => new Set(rows.filter((row) => !row.empty).map((row) => row.name));
+  const refinedStocked = stocked(byMode.refined);
+  const unrefinedStocked = stocked(byMode.unrefined);
+  const mixedRaw = new Set(byMode.mixed.filter((row) => row.raw).map((row) => row.name));
+  const mixedStocked = stocked(byMode.mixed);
+  for (const name of mixedRaw) {
+    if (refinedStocked.has(name)) fail(`${name} has refined stock but shows RAW in Mixed`);
+    if (!unrefinedStocked.has(name)) fail(`${name} shows RAW in Mixed without unrefined stock`);
+  }
+  for (const name of [...refinedStocked, ...unrefinedStocked]) {
+    if (!mixedStocked.has(name)) fail(`${name} has stock but is greyed out in Mixed`);
+  }
+  for (const name of mixedStocked) {
+    if (!refinedStocked.has(name) && !mixedRaw.has(name)) fail(`${name} is stocked in Mixed but in neither form`);
+  }
+
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await dock.getByTestId("stock-more").click().catch(() => {});
+    const layout = await cells.evaluateAll((items) => {
+      const heights = new Set(items.map((item) => Math.round(item.getBoundingClientRect().height)));
+      let sameLine = 0;
+      let stockedCells = 0;
+      let overflow = 0;
+      for (const item of items) {
+        const box = item.getBoundingClientRect();
+        const band = item.querySelector(".stock-band");
+        const qty = item.querySelector(".stock-qty");
+        if (item.classList.contains("stock-cell-empty")) continue;
+        stockedCells += 1;
+        const bandVisible = band && getComputedStyle(band).display !== "none";
+        const bandBox = band?.getBoundingClientRect();
+        const qtyBox = qty.getBoundingClientRect();
+        if (!bandVisible || Math.abs(bandBox.top + bandBox.height / 2 - (qtyBox.top + qtyBox.height / 2)) < 4) sameLine += 1;
+        if (qtyBox.right > box.right + 1 || qty.scrollWidth > qty.clientWidth + 1) overflow += 1;
+      }
+      return { heights: [...heights], sameLine, stockedCells, overflow };
+    });
+    if (layout.heights.length !== 1) fail(`Cells should share one height at ${width}px: ${layout.heights}`);
+    if (layout.sameLine !== layout.stockedCells) fail(`Quality and quantity should share a line at ${width}px: ${JSON.stringify(layout)}`);
+    if (layout.overflow) fail(`Quantity overflows at ${width}px: ${JSON.stringify(layout)}`);
+  }
+  console.log(JSON.stringify({
+    ok: true,
+    materials: mixedNames.length,
+    refinedStocked: refinedStocked.size,
+    unrefinedStocked: unrefinedStocked.size,
+    rawInMixed: mixedRaw.size,
+  }));
+} finally {
+  await browser.close();
+}
