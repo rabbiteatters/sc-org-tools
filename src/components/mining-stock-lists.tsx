@@ -279,30 +279,30 @@ type StockProps = {
  * The heading collapses the list to 3-5 rows, but only when the full list does
  * not fit in a third of the viewport.
  */
-export function SummaryPanel(props: StockProps) {
+export function StockDock(props: StockProps) {
   const [expanded, setExpanded] = useState(false);
   const [capped, setCapped] = useState(false);
   const listId = useId();
   return (
-    <section className="stock-dock" aria-labelledby="summary-heading">
+    <section className="stock-dock" aria-labelledby="dock-heading">
       <div className="stock-dock-head">
-        <h2 id="summary-heading" className="stock-dock-title">
+        <h2 id="dock-heading" className="stock-dock-title">
           {capped ? (
             <button
               type="button"
-              className="summary-toggle"
+              className="dock-toggle"
               aria-expanded={expanded}
               aria-controls={listId}
-              data-testid="summary-toggle"
+              data-testid="dock-toggle"
               onClick={() => setExpanded((value) => !value)}
             >
-              Summary
-              <span className="summary-toggle-hint" aria-hidden="true">
+              Dock
+              <span className="dock-toggle-hint" aria-hidden="true">
                 {expanded ? "Show less ▲" : "Show all ▼"}
               </span>
             </button>
           ) : (
-            "Summary"
+            "Dock"
           )}
         </h2>
         <p className="stock-dock-lead">Best quality and quantity per material.</p>
@@ -436,10 +436,64 @@ export function StockLists({
         className="stock-search"
         data-testid="stock-search"
         placeholder="Search materials"
-        aria-label="Filter summary materials"
+        aria-label="Filter dock materials"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      <div className="stock-toolbar">
+        <div className="stock-controls">
+        <div className="filter-group" role="group" aria-label="Dock mode" data-testid="stock-mode">
+          <span className="filter-label">Show</span>
+          {MODE_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={mode === option.key}
+              className={
+                mode === option.key ? "form-filter-btn active" : "form-filter-btn"
+              }
+              onClick={() => setMode(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className="filter-group" role="group" aria-label="Sort dock">
+          <span className="filter-label">Sort</span>
+          {SORT_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={sortKey === option.key}
+              className={
+                sortKey === option.key
+                  ? "form-filter-btn active"
+                  : "form-filter-btn"
+              }
+              onClick={() => setSortKey(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="form-filter-btn"
+            data-testid="stock-sort-dir"
+            aria-label={`Order: ${dirLabel}. Click to reverse.`}
+            onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
+          >
+            <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span> {dirLabel}
+          </button>
+        </div>
+        </div>
+        <span className="stock-count">
+          {query.trim()
+            ? `${sorted.length} of ${rows.length}`
+            : mode === "mixed"
+              ? `${stockedCount} refined · ${unrefinedCount} unrefined`
+              : `${stockedCount}/${rows.length} in storage`}
+        </span>
+      </div>
       <div
         className={collapsed ? "stock-viewport stock-viewport-capped" : "stock-viewport"}
         style={collapsed && cap ? { maxHeight: cap.height } : undefined}
@@ -511,60 +565,6 @@ export function StockLists({
           {expanded ? "Show less" : `Show all ${sorted.length} materials`}
         </button>
       ) : null}
-      <div className="stock-toolbar">
-        <div className="stock-controls">
-        <div className="filter-group" role="group" aria-label="Summary mode" data-testid="stock-mode">
-          <span className="filter-label">Show</span>
-          {MODE_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={mode === option.key}
-              className={
-                mode === option.key ? "form-filter-btn active" : "form-filter-btn"
-              }
-              onClick={() => setMode(option.key)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <div className="filter-group" role="group" aria-label="Sort summary">
-          <span className="filter-label">Sort</span>
-          {SORT_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={sortKey === option.key}
-              className={
-                sortKey === option.key
-                  ? "form-filter-btn active"
-                  : "form-filter-btn"
-              }
-              onClick={() => setSortKey(option.key)}
-            >
-              {option.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="form-filter-btn"
-            data-testid="stock-sort-dir"
-            aria-label={`Order: ${dirLabel}. Click to reverse.`}
-            onClick={() => setDir((current) => (current === "asc" ? "desc" : "asc"))}
-          >
-            <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span> {dirLabel}
-          </button>
-        </div>
-        </div>
-        <span className="stock-count">
-          {query.trim()
-            ? `${sorted.length} of ${rows.length}`
-            : mode === "mixed"
-              ? `${stockedCount} refined · ${unrefinedCount} unrefined`
-              : `${stockedCount}/${rows.length} in storage`}
-        </span>
-      </div>
     </div>
   );
 }

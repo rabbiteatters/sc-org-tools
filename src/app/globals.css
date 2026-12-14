@@ -2137,7 +2137,7 @@ a {
   pointer-events: none;
 }
 
-.summary-toggle {
+.dock-toggle {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-3);
@@ -2149,11 +2149,11 @@ a {
   cursor: pointer;
 }
 
-.summary-toggle:hover .summary-toggle-hint {
+.dock-toggle:hover .dock-toggle-hint {
   color: var(--text);
 }
 
-.summary-toggle-hint {
+.dock-toggle-hint {
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-weight: 400;

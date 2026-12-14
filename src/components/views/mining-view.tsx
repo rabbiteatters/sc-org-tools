@@ -1,6 +1,6 @@
 import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
-import { SummaryPanel } from "@/components/mining-stock-lists";
+import { StockDock } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -36,7 +36,7 @@ export function MiningView({
         description="Log each mining run with its in-game quality, quantity and location, then review the entry list and what the org has in storage."
       />
 
-      <SummaryPanel minables={minables} inventory={inventory} entries={entries} />
+      <StockDock minables={minables} inventory={inventory} entries={entries} />
 
       <MiningTabs
         add={

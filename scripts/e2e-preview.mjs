@@ -142,7 +142,7 @@ try {
   await mode("Mixed").click();
   if ((await readCells()).length !== mixedCount) throw new Error("Mixed mode should list every material");
   const viewport = stockLists.getByTestId("stock-viewport");
-  const toggle = page.getByTestId("summary-toggle");
+  const toggle = page.getByTestId("dock-toggle");
   await page.setViewportSize({ width: 1280, height: 1100 });
   if ((await viewport.getAttribute("data-capped")) !== "false" || (await toggle.count()) !== 0) {
     throw new Error("A list that fits in a third of the page should not be capped");
@@ -157,10 +157,10 @@ try {
   if (cappedRows < 3 || cappedRows > 5 || cappedHeight > 844 / 3 + cellHeight) {
     throw new Error(`Capped list should show 3-5 rows within a third of the page, got ${cappedRows} rows, ${cappedHeight}px`);
   }
-  if ((await toggle.getAttribute("aria-expanded")) !== "false") throw new Error("Summary should start collapsed");
+  if ((await toggle.getAttribute("aria-expanded")) !== "false") throw new Error("Dock should start collapsed");
   await toggle.click();
   if ((await viewport.getAttribute("data-capped")) !== "false" || (await viewport.evaluate((el) => el.getBoundingClientRect().height)) <= cappedHeight) {
-    throw new Error("Pressing Summary should expand the full list");
+    throw new Error("Pressing Dock should expand the full list");
   }
   await stockLists.getByTestId("stock-more").click();
   if ((await viewport.getAttribute("data-capped")) !== "true") {
@@ -214,8 +214,8 @@ try {
   const searchBox = await search.boundingBox();
   const listBox = await stockLists.getByTestId("stock-viewport").boundingBox();
   const modeBox = await modeGroup.boundingBox();
-  if (!(searchBox.y < listBox.y && listBox.y < modeBox.y)) {
-    throw new Error("Dock order should be search, list, then mode and sort controls");
+  if (!(searchBox.y < modeBox.y && modeBox.y < listBox.y)) {
+    throw new Error("Dock order should be search, mode and sort controls, then the list");
   }  await page.getByRole("tab", { name: "View storage", exact: true }).click();
   await stockLists.waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
