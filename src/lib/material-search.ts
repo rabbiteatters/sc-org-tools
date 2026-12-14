@@ -14,7 +14,7 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
  * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
  * The exact words ore / gem (or ores / gems) filter by material type.
- * A "+" between two terms (or on its own) joins them: terms of the same kind are
+ * A "+" or "," between two terms (or on its own) joins them: terms of the same kind are
  * alternatives (common + uncommon shows both), different kinds must all match
  * (epic+900++ = epic AND 900++). Separate words (spaces only) must all match.
  */
@@ -91,7 +91,7 @@ export function parseSearch(query: string): ParsedSearch {
   const chains: Chain[] = [];
   const kinds: MaterialKind[] = [];
   let joinNext = false;
-  for (const token of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const token of query.toLowerCase().replace(/,/g, " + ").split(/\s+/).filter(Boolean)) {
     if (token === "+") {
       joinNext = chains.length > 0;
       continue;

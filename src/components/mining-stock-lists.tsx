@@ -476,7 +476,7 @@ export function StockLists({
           className="stock-search"
           data-testid="stock-search"
           placeholder="Search materials, gems, rare+, >900…"
-          title="Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon = either"
+          title="Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon or common, uncommon = either"
           aria-label="Filter dock materials"
           autoComplete="off"
           autoCapitalize="off"
