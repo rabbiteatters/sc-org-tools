@@ -200,6 +200,22 @@ try {
   const names2 = (await readCells()).map((item) => item.name);
   if (names2[0].localeCompare(names2[names2.length - 1], undefined, { sensitivity: "base" }) < 0) {
     throw new Error("Name descending should start with Z");
+  }
+  const search = stockLists.getByTestId("stock-search");
+  await search.fill("ouRat");
+  const found = await readCells();
+  if (found.length !== 1 || !/Ouratite/i.test(found[0].title)) {
+    throw new Error(`Search should narrow to Ouratite: ${JSON.stringify(found)}`);
+  }
+  await search.fill("zzzz-none");
+  if ((await readCells()).length !== 0) throw new Error("Search with no match should list nothing");
+  await search.fill("");
+  if ((await readCells()).length < 20) throw new Error("Clearing search should restore the list");
+  const searchBox = await search.boundingBox();
+  const listBox = await stockLists.getByTestId("stock-viewport").boundingBox();
+  const modeBox = await modeGroup.boundingBox();
+  if (!(searchBox.y < listBox.y && listBox.y < modeBox.y)) {
+    throw new Error("Dock order should be search, list, then mode and sort controls");
   }  await page.getByRole("tab", { name: "View storage", exact: true }).click();
   await stockLists.waitFor({ state: "visible" });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
