@@ -159,17 +159,19 @@ function refineIn(
 ): { state: PreviewState; step: Done } {
   const lot = state.mining.find((entry) => entry.id === item.id);
   if (!lot) throw new Error("Entry not found.");
-  const record = resolveRefineRecord(item, lot.material_name);
+  const suggested = resolveRefineRecord(item, lot.material_name);
   const siblings = state.mining.filter(
     (entry) => runIdOf(entry) === runIdOf(lot),
   );
-  const plan = planRefine(lot, siblings, item.quantity, record);
+  const plan = planRefine(lot, siblings, item.quantity, suggested, item.output);
+  const record = plan.record;
   const now = new Date().toISOString();
   const done: RefineDone = {
     name: plan.targetName,
     input: plan.inputQuantity,
     output: plan.quantity,
     record,
+    adjusted: plan.adjusted,
   };
   if (plan.mode === "convert") {
     return {

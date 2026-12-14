@@ -320,14 +320,34 @@ try {
     "back to Levski: 4.86",
   );
   assert(/value/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should show a value or say it is unknown");
+  // The suggested amount can be edited before saving: 4.7 instead of 4.86.
+  const outputInput = dialog.getByTestId("refine-output-input");
+  assert((await outputInput.inputValue()) === "4.86", "The result field should start at the suggestion");
+  await outputInput.fill("99");
+  assert(await dialog.getByTestId("refine-confirm").isDisabled(), "More refined than put in must be rejected");
+  await outputInput.fill("4.7");
+  await until(
+    async () => /4\.70 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
+    "typed result is used",
+  );
+  assert(/adjusted; suggested 48\.6%/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should show the adjusted yield");
+  await dialog.getByTestId("refine-output-reset").click();
+  assert((await outputInput.inputValue()) === "4.86", "Use suggested should restore 4.86");
+  await outputInput.fill("4.7");
   await dialog.getByTestId("refine-confirm").click();
-  await page.getByTestId("refine-notice").getByText(/Refined 10 SCU of Iron into 4\.86 SCU at Levski/).waitFor({ timeout: 15_000 });
+  await page.getByTestId("refine-notice").getByText(/Refined 10 SCU of Iron into 4\.7 SCU at Levski.*47% yield \(amount adjusted\)/).waitFor({ timeout: 15_000 });
   await until(
     async () =>
       (await lotSummary("Iron")).some(
-        (lot) => lot.form === "refined" && lot.quality === 500 && lot.qty === 4.86,
+        (lot) => lot.form === "refined" && lot.quality === 500 && lot.qty === 4.7,
       ),
-    "Iron should be 4.86 SCU refined",
+    "Iron should be 4.7 SCU refined",
+  );
+  assert(
+    /Levski · Dinyx Solventation, 47% yield/.test(
+      await page.locator(`${LOT}[data-form=refined][data-quality='500']`).getByTestId("refine-meta").last().innerText(),
+    ),
+    "The stored yield should be the one actually achieved",
   );
   await page.getByTestId("refine-undo").click();
   await until(
@@ -343,8 +363,17 @@ try {
     async () => /6\.75 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
     "preview should show 6.75 SCU for both lots",
   );
+  // Edit one lot's result: 10 SCU -> 4 instead of 4.5, so the total is 4 + 2.25 = 6.25.
+  const lotOutputs = dialog.getByTestId("refine-lot-output");
+  assert((await lotOutputs.count()) === 2, "Each lot should have an editable result");
+  const values = [await lotOutputs.nth(0).inputValue(), await lotOutputs.nth(1).inputValue()];
+  await lotOutputs.nth(values.indexOf("4.50")).fill("4");
+  await until(
+    async () => /6\.25 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
+    "edited lot result changes the total to 6.25",
+  );
   await dialog.getByTestId("refine-confirm").click();
-  await page.getByTestId("refine-notice").getByText(/Refined 15 SCU across 2 lots into 6\.75 SCU at MIC-L1 Shallow Frontier Station \(Dinyx Solventation\)/).waitFor({ timeout: 15_000 });
+  await page.getByTestId("refine-notice").getByText(/Refined 15 SCU across 2 lots into 6\.25 SCU at MIC-L1 Shallow Frontier Station \(Dinyx Solventation\) \(amount adjusted\)/).waitFor({ timeout: 15_000 });
   await until(async () => (await page.locator(`${LOT}[data-form=raw]`).count()) === 0, "nothing left unrefined");
   await page.getByTestId("refine-undo").click();
   await until(async () => (await page.locator(`${LOT}[data-form=raw]`).count()) === 2, "undo puts both Iron lots back");

@@ -476,3 +476,31 @@
   padding: 0 0.4rem;
   font-size: inherit;
 }
+
+.refine-output-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.refine-output-row label {
+  font-size: 0.8rem;
+  color: var(--muted, #8a97a6);
+}
+
+.refine-output-row input,
+.refine-lot-output {
+  width: 6rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.refine-lot-output {
+  width: 5rem;
+}
+
+.refine-output-row input.invalid,
+.refine-lot-output.invalid {
+  border-color: #e5484d;
+}

@@ -192,14 +192,16 @@ async function refineOne(
 ): Promise<{ undo: RefineUndo; done: RefineDone }> {
   const lot = await getMiningEntry(item.id);
   if (!lot) throw new Error("Entry not found.");
-  const record = resolveRefineRecord(item, lot.material_name, bonuses);
+  const suggested = resolveRefineRecord(item, lot.material_name, bonuses);
   const siblings = await listRunLots(runIdOf(lot));
-  const plan = planRefine(lot, siblings, item.quantity, record);
+  const plan = planRefine(lot, siblings, item.quantity, suggested, item.output);
+  const record = plan.record;
   const done: RefineDone = {
     name: plan.targetName,
     input: plan.inputQuantity,
     output: plan.quantity,
     record,
+    adjusted: plan.adjusted,
   };
   if (plan.mode === "convert") {
     await sql(

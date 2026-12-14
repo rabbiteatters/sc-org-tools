@@ -312,8 +312,10 @@ try {
   if (!/yield \d+(\.\d+)?%/.test(await dialog.getByTestId("refine-preview").innerText())) {
     throw new Error("The preview should show the yield");
   }
+  const suggestedOut = Number(await dialog.getByTestId("refine-output-input").inputValue());
+  await dialog.getByTestId("refine-output-input").fill(String(Math.round((suggestedOut / 2) * 100) / 100));
   await dialog.getByTestId("refine-confirm").click();
-  await page.getByTestId("refine-notice").getByText(/^Refined .* at Levski \(Dinyx Solventation\)/).waitFor({ timeout: 10_000 });
+  await page.getByTestId("refine-notice").getByText(/^Refined .* at Levski \(Dinyx Solventation\).*\(amount adjusted\)/).waitFor({ timeout: 10_000 });
   if ((await page.locator("#entry-list [data-testid=refine-meta]").count()) < 1) {
     throw new Error("The refined lot should show its refinery and method");
   }

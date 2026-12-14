@@ -168,6 +168,8 @@ export type RefinePlan =
       /** Refined SCU produced (input times yield). */
       quantity: number;
       record: RefineRecord;
+      /** True when the refined SCU was typed in instead of using the suggested yield. */
+      adjusted: boolean;
     }
   | {
       mode: "split";
@@ -176,6 +178,7 @@ export type RefinePlan =
       inputQuantity: number;
       quantity: number;
       record: RefineRecord;
+      adjusted: boolean;
       /** Remaining unrefined quantity left on the source lot. */
       remaining: number;
       /** Refined lot of the same entry, quality and refine record to add to instead of creating one. */
@@ -195,14 +198,16 @@ function sameRecord(entry: MiningEntry, record: RefineRecord): boolean {
 /**
  * Decides how to refine `quantity` of a lot (null or the whole amount converts
  * the lot in place; less splits it). The refined quantity is the input times
- * the record's yield. Splits join an existing refined lot of the same entry,
+ * the record's yield, unless `outputOverride` gives the refined SCU the user
+ * chose; the yield actually achieved is then stored. Splits join an existing refined lot of the same entry,
  * name, quality, source, holder and refine record instead of creating a twin.
  */
 export function planRefine(
   lot: MiningEntry,
   siblings: MiningEntry[],
   quantity: number | null,
-  record: RefineRecord,
+  suggested: RefineRecord,
+  outputOverride?: number | null,
 ): RefinePlan {
   const target = refinedTarget(lot);
   if (!target) {
@@ -220,7 +225,17 @@ export function planRefine(
   if (amount > total) {
     throw new Error(`Only ${total} SCU of ${lot.material_name} to refine.`);
   }
-  const output = refinedQuantity(amount, record.yield);
+  const adjusted = outputOverride != null;
+  const output = adjusted ? roundQty(outputOverride) : refinedQuantity(amount, suggested.yield);
+  if (adjusted && (!Number.isFinite(output) || output <= 0)) {
+    throw new Error("Refined quantity must be greater than zero.");
+  }
+  if (adjusted && output > amount + 1e-9) {
+    throw new Error(`${output} SCU refined is more than the ${amount} SCU put in.`);
+  }
+  const record: RefineRecord = adjusted
+    ? { ...suggested, yield: Math.round((output / amount) * 1e6) / 1e6 }
+    : suggested;
   if (!(output > 0)) {
     throw new Error(`${amount} SCU of ${lot.material_name} yields less than 0.01 SCU refined.`);
   }
@@ -232,6 +247,7 @@ export function planRefine(
       inputQuantity: total,
       quantity: output,
       record,
+      adjusted,
     };
   }
   const twin = siblings.find(
@@ -253,6 +269,7 @@ export function planRefine(
     inputQuantity: amount,
     quantity: output,
     record,
+    adjusted,
     remaining: roundQty(total - amount),
     mergeIntoId: twin?.id ?? null,
   };
@@ -263,6 +280,7 @@ export type RefineDone = {
   input: number;
   output: number;
   record: RefineRecord;
+  adjusted: boolean;
 };
 
 export function refineMessage(done: RefineDone[]): string {
@@ -274,9 +292,10 @@ export function refineMessage(done: RefineDone[]): string {
       d.record.refineryLocation === first.refineryLocation &&
       d.record.method === first.method,
   );
+  const adjusted = done.some((d) => d.adjusted) ? " (amount adjusted)" : "";
   const where = uniform ? ` at ${first.refineryLocation} (${first.method})` : "";
   if (done.length === 1) {
-    return `Refined ${input} SCU of ${done[0].name} into ${output} SCU${where}, ${formatPercent(first.yield)} yield.`;
+    return `Refined ${input} SCU of ${done[0].name} into ${output} SCU${where}, ${formatPercent(first.yield)} yield${adjusted}.`;
   }
-  return `Refined ${input} SCU across ${done.length} lots into ${output} SCU${where}.`;
+  return `Refined ${input} SCU across ${done.length} lots into ${output} SCU${where}${adjusted}.`;
 }

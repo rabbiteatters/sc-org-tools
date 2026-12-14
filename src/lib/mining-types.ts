@@ -89,6 +89,8 @@ export type RefineItem = {
   quantity: number | null;
   refineryLocation: string;
   method: string;
+  /** Refined SCU typed in by the user; null/absent uses the suggested yield. */
+  output?: number | null;
 };
 
 /** What it takes to put a refine back: lots keep their ids, so undo is exact. */

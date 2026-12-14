@@ -253,6 +253,7 @@ function RefineDialogBody({
   );
   const [refineryName, setRefineryName] = useState("");
   const [methodId, setMethodId] = useState(storedMethodId);
+  const [outputs, setOutputs] = useState<Record<string, string>>({});
   const [baseError, setBaseError] = useState<string | null>(null);
   const [savingBase, setSavingBase] = useState(false);
   const firstField = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
@@ -272,32 +273,45 @@ function RefineDialogBody({
       Number.isFinite(parsed) && parsed > 0 && parsed <= lot.quantity + 1e-9;
     const quantity = valid ? Math.min(parsed, lot.quantity) : 0;
     const price = prices.get(baseMaterialName(lot.material_name).toLowerCase()) ?? null;
+    const estimate = estimateRefine({
+      materialName: lot.material_name,
+      quantity,
+      method,
+      refinery,
+      price,
+      bonuses,
+    });
+    const typed = outputs[lot.id];
+    const override = typed !== undefined && typed.trim() !== "" ? Number(typed) : null;
+    const outputValid =
+      override == null || (Number.isFinite(override) && override > 0 && override <= quantity + 1e-9);
+    const adjusted = override != null && outputValid && valid;
+    const output = adjusted ? Math.round(override * 100) / 100 : estimate.output;
     return {
       lot,
       refinery,
       reason: chosenRefinery ? null : fallback.reason,
       valid,
       quantity,
-      estimate: estimateRefine({
-        materialName: lot.material_name,
-        quantity,
-        method,
-        refinery,
-        price,
-        bonuses,
-      }),
+      estimate,
+      typed,
+      outputValid,
+      adjusted,
+      output,
+      fraction: quantity > 0 ? output / quantity : estimate.fraction,
+      value: price != null && price > 0 ? Math.round(output * price) : null,
     };
   });
 
-  const allValid = rows.every((row) => row.valid && row.estimate.output > 0);
+  const allValid = rows.every((row) => row.valid && row.outputValid && row.output > 0);
   const totals = rows.reduce(
     (sum, row) => ({
       input: sum.input + row.quantity,
-      output: sum.output + row.estimate.output,
+      output: sum.output + row.output,
       fee: sum.fee + row.estimate.fee,
       minutes: Math.max(sum.minutes, row.estimate.minutes),
-      value: row.estimate.value == null ? sum.value : (sum.value ?? 0) + row.estimate.value,
-      priced: sum.priced + (row.estimate.value == null ? 0 : 1),
+      value: row.value == null ? sum.value : (sum.value ?? 0) + row.value,
+      priced: sum.priced + (row.value == null ? 0 : 1),
     }),
     { input: 0, output: 0, fee: 0, minutes: 0, value: null as number | null, priced: 0 },
   );
@@ -331,6 +345,7 @@ function RefineDialogBody({
           row.quantity >= row.lot.quantity - 1e-9 ? null : row.quantity,
         refineryLocation: row.refinery.name,
         method: method.name,
+        output: row.adjusted ? row.output : null,
       })),
     );
   }
@@ -384,7 +399,10 @@ function RefineDialogBody({
                 min="0.001"
                 max={single.quantity}
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                onChange={(event) => {
+                  setAmount(event.target.value);
+                  setOutputs({});
+                }}
                 placeholder={`of ${formatQty(single.quantity)}`}
                 aria-label={`SCU of ${single.material_name} to refine, up to ${formatQty(single.quantity)}`}
                 data-testid="refine-amount"
@@ -392,7 +410,10 @@ function RefineDialogBody({
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => setAmount(String(Math.round(single.quantity * 1e6) / 1e6))}
+                onClick={() => {
+                  setAmount(String(Math.round(single.quantity * 1e6) / 1e6));
+                  setOutputs({});
+                }}
               >
                 All {formatQty(single.quantity)}
               </button>
@@ -410,10 +431,24 @@ function RefineDialogBody({
                   ) : null}
                 </span>
                 <span className="refine-lot-qty">
-                  {formatQty(row.lot.quantity)} SCU → {formatQty(row.estimate.output)} SCU
+                  {formatQty(row.lot.quantity)} SCU →{" "}
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    className={row.outputValid ? "refine-lot-output" : "refine-lot-output invalid"}
+                    value={row.typed ?? formatQty(row.estimate.output)}
+                    onChange={(event) =>
+                      setOutputs((prev) => ({ ...prev, [row.lot.id]: event.target.value }))
+                    }
+                    aria-label={`Refined SCU of ${baseMaterialName(row.lot.material_name)} ${row.lot.ore_quality ?? ""}`}
+                    data-testid="refine-lot-output"
+                  />{" "}
+                  SCU
                 </span>
                 <span className="refine-lot-where">
-                  {row.refinery.name} · {formatPercent(row.estimate.fraction)}
+                  {row.refinery.name} · {formatPercent(row.fraction)}
+                  {row.adjusted ? " (adjusted)" : ""}
                 </span>
               </li>
             ))}
@@ -429,7 +464,10 @@ function RefineDialogBody({
                 if (!partial) firstField.current = node;
               }}
               value={refineryName}
-              onChange={(event) => setRefineryName(event.target.value)}
+              onChange={(event) => {
+                setRefineryName(event.target.value);
+                setOutputs({});
+              }}
               data-testid="refine-refinery"
             >
               <option value="">{defaultText}</option>
@@ -487,7 +525,10 @@ function RefineDialogBody({
           <select
             id="refine-method"
             value={method.id}
-            onChange={(event) => setMethodId(event.target.value)}
+            onChange={(event) => {
+              setMethodId(event.target.value);
+              setOutputs({});
+            }}
             data-testid="refine-method"
           >
             {REFINE_METHODS.map((option) => (
@@ -501,19 +542,54 @@ function RefineDialogBody({
 
         <div className="refine-preview" data-testid="refine-preview" aria-live="polite">
           {single ? (
-            <p className="refine-preview-main">
-              <strong data-testid="refine-output">
-                {allValid ? formatQty(rows[0].estimate.output) : "–"} SCU refined
-              </strong>{" "}
-              from {allValid ? formatQty(rows[0].quantity) : "–"} SCU unrefined
-              <span className="refine-yield">
-                {" "}
-                · yield {formatPercent(rows[0].estimate.fraction)}
-                {rows[0].estimate.bonusPercent !== 0
-                  ? ` (${formatPercent(rows[0].estimate.base)} ${rows[0].estimate.bonusPercent > 0 ? "+" : "−"} ${Math.abs(rows[0].estimate.bonusPercent)}% station bonus)`
-                  : ` (${rows[0].refinery.name} has no UEX bonus for this ore)`}
-              </span>
-            </p>
+            <>
+              <div className="refine-output-row">
+                <label htmlFor="refine-output-input">Refined result (SCU)</label>
+                <input
+                  id="refine-output-input"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  className={rows[0].outputValid ? undefined : "invalid"}
+                  value={rows[0].typed ?? (allValid ? formatQty(rows[0].estimate.output) : "")}
+                  onChange={(event) =>
+                    setOutputs({ [rows[0].lot.id]: event.target.value })
+                  }
+                  disabled={!rows[0].valid}
+                  data-testid="refine-output-input"
+                />
+                {rows[0].adjusted ? (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setOutputs({})}
+                    data-testid="refine-output-reset"
+                  >
+                    Use suggested {formatQty(rows[0].estimate.output)}
+                  </button>
+                ) : null}
+              </div>
+              {!rows[0].outputValid ? (
+                <p className="form-error" role="alert">
+                  The refined result must be above 0 and no more than the SCU put in.
+                </p>
+              ) : null}
+              <p className="refine-preview-main">
+                <strong data-testid="refine-output">
+                  {allValid ? formatQty(rows[0].output) : "–"} SCU refined
+                </strong>{" "}
+                from {allValid ? formatQty(rows[0].quantity) : "–"} SCU unrefined
+                <span className="refine-yield">
+                  {" "}
+                  · yield {allValid ? formatPercent(rows[0].fraction) : "–"}
+                  {rows[0].adjusted
+                    ? ` (adjusted; suggested ${formatPercent(rows[0].estimate.fraction)})`
+                    : rows[0].estimate.bonusPercent !== 0
+                      ? ` (${formatPercent(rows[0].estimate.base)} ${rows[0].estimate.bonusPercent > 0 ? "+" : "−"} ${Math.abs(rows[0].estimate.bonusPercent)}% station bonus)`
+                      : ` (${rows[0].refinery.name} has no UEX bonus for this ore)`}
+                </span>
+              </p>
+            </>
           ) : (
             <p className="refine-preview-main">
               <strong data-testid="refine-output">
@@ -533,7 +609,7 @@ function RefineDialogBody({
           <p className="refine-hint">
             Station bonuses are from UEX (unlisted ones count as 0%). Method yield, fee and time
             are community estimates for game {REFINERY_DATA.gameVersion}, not verified against the
-            game. Fees are shown for information only.
+            game. Fees are shown for information only. You can type a different refined result.
           </p>
         </div>
 
