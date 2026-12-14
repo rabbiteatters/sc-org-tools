@@ -250,9 +250,9 @@ try {
   step("summary-stock-lists");
 
   await page.getByRole("tab", { name: "View storage", exact: true }).click();
-  await page.getByRole("group", { name: "Sort dock", exact: true }).getByRole("button", { name: "Rarity", exact: true }).click();
-  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Legendary first") {
-    await page.getByTestId("stock-sort-dir").click();
+  await page.getByRole("group", { name: "Sort storage list", exact: true }).getByRole("button", { name: "Rarity", exact: true }).click();
+  if ((await page.getByTestId("storage-sort-dir").getAttribute("title")) !== "Legendary first") {
+    await page.getByTestId("storage-sort-dir").click();
   }
   const storageRows = page.locator("#storage .storage-row");
   await page.waitForFunction(() => document.querySelector("#storage .storage-row")?.textContent?.includes("Quantainium"), null, { timeout: 5000 }).catch(() => {});

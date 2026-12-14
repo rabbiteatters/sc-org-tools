@@ -11,7 +11,7 @@ import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import { locationIndex } from "@/lib/material-locations";
-import { compareMaterials } from "@/lib/material-sort";
+import { compareMaterials, DEFAULT_MATERIAL_SORT, type MaterialSort } from "@/lib/material-sort";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
 import {
@@ -531,7 +531,7 @@ export function StoragePanel({
   crewmates,
   category = NO_CATEGORIES,
   includeEmpty,
-  sortFromDock,
+  nameRaritySort,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
@@ -544,8 +544,8 @@ export function StoragePanel({
   catalogNames?: string[];
   /** Set by the Storage page, which owns the "show empty" switch; hides the panel's own toggle. */
   includeEmpty?: boolean;
-  /** Order by the dock's Name / Rarity controls (shared state) instead of the local sort. */
-  sortFromDock?: boolean;
+  /** Order with the compact Name / Rarity controls (its own state, separate from the dock) instead of the column sort. */
+  nameRaritySort?: boolean;
 }) {
   const allItems = catalogNames != null;
   const route = useMiningRoute();
@@ -555,7 +555,8 @@ export function StoragePanel({
     : null;
   const shared = useMiningSearch();
   const query = shared?.query ?? "";
-  const dockSort = sortFromDock && shared ? shared : null;
+  const [listOrder, setListOrder] = useState<MaterialSort>(DEFAULT_MATERIAL_SORT);
+  const dockSort = nameRaritySort ? { sort: listOrder, setSort: setListOrder } : null;
   const dockOrder = dockSort?.sort;
   const [stateFilter, setStateFilter] = useState<string[]>([]);
   const [rarityFilter, setRarityFilter] = useState<string[]>([]);

@@ -109,7 +109,7 @@ try {
     throw new Error(`Default sort should match the dock (name A to Z): ${defaultNames.join(",")}`);
   }
 
-  // The list uses the dock sort: same Name / Rarity controls, one shared state.
+  // The list and the dock use the same Name / Rarity controls, each with its own state.
   const dockSort = page.getByRole("group", { name: "Sort dock", exact: true });
   const listSort = page.getByRole("group", { name: "Sort storage list", exact: true });
   const pressed = async (group, label) =>
@@ -119,8 +119,17 @@ try {
     throw new Error("Dock and list should both start on Name");
   }
   await dockSort.getByRole("button", { name: "Rarity", exact: true }).click();
-  if (!(await pressed(listSort, "Rarity"))) throw new Error("Choosing Rarity in the dock should switch the list control too");
-  await page.getByTestId("stock-sort-dir").click();
+  if (!(await pressed(dockSort, "Rarity")) || !(await pressed(listSort, "Name"))) {
+    throw new Error("Choosing Rarity in the dock must not change the list sort");
+  }
+  const namesAfterDock = await listNames();
+  if (namesAfterDock.join("|") !== defaultNames.join("|")) throw new Error("The dock sort must not reorder the storage list");
+  await dockSort.getByRole("button", { name: "Name", exact: true }).click();
+  await listSort.getByRole("button", { name: "Rarity", exact: true }).click();
+  if (!(await pressed(listSort, "Rarity")) || !(await pressed(dockSort, "Name"))) {
+    throw new Error("Choosing Rarity in the list must not change the dock sort");
+  }
+  await listSort.getByTestId("storage-sort-dir").click();
   const chipRanks = async () =>
     (await page.locator("#storage .storage-row .rarity-chip").allInnerTexts()).map((t) => rank[t.trim().toLowerCase()]);
   const byRarityDesc = await chipRanks();
@@ -129,25 +138,25 @@ try {
   }
   if (byRarityDesc[0] !== 5) throw new Error(`Legendary should come first: ${byRarityDesc}`);
   await listSort.getByTestId("storage-sort-dir").click();
+  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "A to Z") {
+    throw new Error("Reversing the list must not reverse the dock");
+  }
   const byRarityAsc = (await chipRanks()).filter((value) => value !== 0);
   if (byRarityAsc.some((value, i) => i > 0 && value < byRarityAsc[i - 1])) {
     throw new Error(`Rarity, common first, expected: ${byRarityAsc}`);
   }
-  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Common first") {
-    throw new Error("Reversing the order in the list should reverse the dock too");
-  }
   await listSort.getByRole("button", { name: "Name", exact: true }).click();
-  await page.getByTestId("stock-sort-dir").click();
-  await page.getByTestId("stock-sort-dir").click();
-  if (!(await pressed(dockSort, "Name"))) throw new Error("Choosing Name in the list should switch the dock too");
-  if ((await listNames()).join("|") !== defaultNames.join("|") && (await page.getByTestId("stock-sort-dir").getAttribute("title")) === "A to Z") {
-    throw new Error("Name A to Z should restore the default order");
-  }
+  if (!(await pressed(dockSort, "Name"))) throw new Error("Choosing Name in the list must leave the dock alone");
   await dockSort.getByRole("button", { name: "Rarity", exact: true }).click();
-  if ((await page.getByTestId("stock-sort-dir").getAttribute("title")) !== "Common first") {
-    throw new Error("Direction should carry over when the sort key changes");
-  }
   await page.getByTestId("stock-sort-dir").click();
+  if (!(await pressed(listSort, "Name")) || (await listNames()).join("|") !== defaultNames.join("|")) {
+    throw new Error("The list should keep Name A to Z while the dock sorts by rarity");
+  }
+  await dockSort.getByRole("button", { name: "Name", exact: true }).click();
+  await listSort.getByRole("button", { name: "Rarity", exact: true }).click();
+  if ((await page.getByTestId("storage-sort-dir").getAttribute("title")) !== "Legendary first") {
+    await page.getByTestId("storage-sort-dir").click();
+  }
 
   await page.getByTestId("storage-filter-rarity").click();
   for (const name of ["common", "uncommon", "rare", "epic", "legendary"]) {

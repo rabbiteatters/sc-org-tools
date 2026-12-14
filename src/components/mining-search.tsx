@@ -7,7 +7,7 @@ import type { MiningTab } from "@/lib/mining-route";
 type MiningSearch = {
   query: string;
   setQuery: (query: string) => void;
-  /** Name / rarity order shared by the dock and the Mining storage list. */
+  /** Name / rarity order of the dock lists; the storage list keeps its own. */
   sort: MaterialSort;
   setSort: (sort: MaterialSort) => void;
 };
