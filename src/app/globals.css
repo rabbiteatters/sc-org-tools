@@ -2481,7 +2481,7 @@ a {
 
 .stock-band-ref {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr));
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -2491,13 +2491,13 @@ a {
 }
 
 .stock-band-ref li {
-  justify-content: center;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.1rem 0.4rem;
+  gap: 0.05rem;
+  padding: 0.15rem 0.3rem;
   border: 1px solid color-mix(in srgb, var(--b) 40%, transparent);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--b) 10%, transparent);
   white-space: nowrap;
 }
