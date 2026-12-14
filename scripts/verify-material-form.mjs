@@ -37,12 +37,13 @@ const RARITY_BY_BASE = {
   quantainium: "legendary",
   jaclium: "legendary",
   janalite: "legendary",
+  carinite: "uncommon",
 };
 
 function baseName(name) {
   return String(name)
     .trim()
-    .replace(/\s*\(\s*(ore|raw|pure)\s*\)\s*$/i, "")
+    .replace(/\s*\(\s*(ore|raw)\s*\)\s*$/i, "")
     .trim()
     .toLowerCase();
 }
@@ -50,7 +51,7 @@ function baseName(name) {
 function classify({ name, materialType, isRaw }) {
   const trimmed = name.trim();
   if (RAW_NAME_RE.test(trimmed)) return "raw";
-  if (GEM_BASE.has(baseName(trimmed))) return "refined";
+  if (GEM_BASE.has(baseName(trimmed).replace(/\s*\(\s*pure\s*\)$/, ""))) return "refined";
   if (isRaw === true) return "raw";
   if (RAW_ONLY.has(trimmed.toLowerCase())) return "raw";
   const type = materialType?.trim() ?? "";
@@ -62,7 +63,8 @@ function classify({ name, materialType, isRaw }) {
 }
 
 function classifyRarity(name) {
-  return RARITY_BY_BASE[baseName(name)] ?? "unknown";
+  const base = baseName(name);
+  return RARITY_BY_BASE[base] ?? RARITY_BY_BASE[base.replace(/\s*\(\s*pure\s*\)$/, "")] ?? "unknown";
 }
 
 const cases = [
@@ -77,6 +79,7 @@ const cases = [
   [{ name: "Jaclium (Ore)", isRaw: true }, "raw"],
   [{ name: "Jaclium" }, "refined"],
   [{ name: "Janalite" }, "refined"],
+  [{ name: "Carinite (Pure)" }, "refined"],
   [{ name: "Quantainium (Raw)", isRaw: true }, "raw"],
   [{ name: "Quantainium" }, "refined"],
   [{ name: "Saldynium (Ore)", isRaw: false }, "raw"],
@@ -96,6 +99,7 @@ const rarityCases = [
   ["Hadanite", "epic"],
   ["Quantainium (Raw)", "legendary"],
   ["Jaclium (Ore)", "legendary"],
+  ["Carinite (Pure)", "uncommon"],
 ];
 
 let failed = 0;
@@ -124,10 +128,10 @@ if (keys.size !== 4) {
 
 // One material, two states: variants collapse to a single base name
 const bases = new Set(
-  ["Quantainium", "Quantainium (Raw)", "Jaclium (Ore)", "Jaclium", "Carinite (Pure)"].map(baseName),
+  ["Quantainium", "Quantainium (Raw)", "Jaclium (Ore)", "Jaclium", "Carinite", "Carinite (Pure)"].map(baseName),
 );
-if (bases.size !== 3) {
-  console.error("FAIL variants should collapse to 3 materials, got", [...bases]);
+if (bases.size !== 4) {
+  console.error("FAIL (Ore)/(Raw) collapse into the plain material but (Pure) stays separate (want 4), got", [...bases]);
   failed += 1;
 }
 

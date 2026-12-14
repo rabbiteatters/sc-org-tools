@@ -76,11 +76,13 @@ try {
       throw new Error(`Full name should be the hover hint: ${item.title}`);
     }
   }
-  const labels = items.map((item) => item.label.toLowerCase());
+  const labels = items
+    .filter((item) => !/\(\s*pure\s*\)$/i.test(item.name))
+    .map((item) => item.label.toLowerCase());
   if (new Set(labels).size !== labels.length) {
     throw new Error(`Short names must be unique: ${labels.join(", ")}`);
   }
-  if (names.some((name) => /\(\s*(raw|ore|pure)\s*\)/i.test(name))) {
+  if (names.some((name) => /\(\s*(raw|ore)\s*\)/i.test(name))) {
     throw new Error(`Form variants must not be listed separately: ${names.join(", ")}`);
   }
   const lower = names.map((name) => name.toLowerCase());

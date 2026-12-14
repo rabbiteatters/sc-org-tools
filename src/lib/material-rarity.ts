@@ -5,7 +5,7 @@
  * community mining references (STARVEIN / VerseBase-style Common→Legendary).
  */
 
-import { baseMaterialName } from "./material-form";
+import { baseMaterialName, withoutPure } from "./material-form";
 
 export type MaterialRarity =
   | "common"
@@ -80,7 +80,7 @@ export function rarityLabel(rarity: MaterialRarity): string {
 export function classifyMaterialRarity(name: string): MaterialRarity {
   const base = baseMaterialName(name).toLowerCase();
   if (!base) return "unknown";
-  return RARITY_BY_BASE[base] ?? "unknown";
+  return RARITY_BY_BASE[base] ?? RARITY_BY_BASE[withoutPure(base)] ?? "unknown";
 }
 
 export function partitionByRarity<T>(

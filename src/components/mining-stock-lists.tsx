@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Panel } from "@/components/panel";
 import type { InventoryRow } from "@/lib/inventory";
-import { baseMaterialName, classifyMaterialForm, isGemName } from "@/lib/material-form";
+import {
+  baseMaterialName,
+  classifyMaterialForm,
+  isGemName,
+  isPureName,
+  withoutPure,
+} from "@/lib/material-form";
 import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/material-rarity";
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
@@ -26,6 +32,7 @@ type Material = {
   key: string;
   name: string;
   isGem: boolean;
+  isPure: boolean;
   rarity: MaterialRarity;
   /** Null when the material has no refined (or no unrefined) variant at all. */
   refined: FormStock | null;
@@ -39,6 +46,7 @@ type StockRow = {
   /** Exact stored material name to open in Storage. */
   linkName: string;
   isGem: boolean;
+  isPure: boolean;
   rarity: MaterialRarity;
   /** Which form of the material the cell shows. */
   state: StockState;
@@ -179,6 +187,7 @@ function buildMaterials(
       key,
       name,
       isGem: isGemName(base),
+      isPure: isPureName(base),
       rarity: classifyMaterialRarity(name),
       refined: refinedNames.length > 0 ? refined : null,
       unrefined: unrefinedNames.length > 0 ? unrefined : null,
@@ -196,6 +205,7 @@ function project(material: Material, mode: StockMode): StockRow | null {
     key: material.key,
     name: material.name,
     isGem: material.isGem,
+    isPure: material.isPure,
     rarity: material.rarity,
     refinedStock: refined?.stock ?? 0,
     unrefinedStock: unrefined?.stock ?? 0,
@@ -243,7 +253,12 @@ function sortRows(rows: StockRow[], key: SortKey, dir: SortDir): StockRow[] {
 }
 
 function cellTitle(row: StockRow, mode: StockMode): string {
-  const parts = [row.name, row.isGem ? "Gem" : "Material", rarityLabel(row.rarity)];
+  const parts = [
+    row.name,
+    row.isGem ? "Gem" : "Material",
+    ...(row.isPure ? ["Pure (separate from the plain material)"] : []),
+    rarityLabel(row.rarity),
+  ];
   if (row.state === "unrefined") {
     parts.push(
       `Unrefined only: ${formatQty(row.unrefinedStock)} SCU raw/ore in storage, none refined yet`,
@@ -335,7 +350,10 @@ export function StockLists({
     return sortRows(matching, sortKey, dir);
   }, [rows, sortKey, dir, query]);
   const labels = useMemo(
-    () => shortLabels(materials.map((material) => material.name)),
+    () =>
+      shortLabels([
+        ...new Set(materials.map((material) => withoutPure(material.name))),
+      ]),
     [materials],
   );
   const gridRef = useRef<HTMLUListElement>(null);
@@ -498,8 +516,13 @@ export function StockLists({
               title={cellTitle(row, mode)}
             >
               <span className="stock-name-text" aria-hidden="true">
-                {labels.get(row.name) ?? row.name}
+                {labels.get(withoutPure(row.name)) ?? withoutPure(row.name)}
               </span>
+              {row.isPure ? (
+                <span className="stock-pure" role="img" aria-label="Pure">
+                  PURE
+                </span>
+              ) : null}
               {row.isGem ? (
                 <span className="stock-gem" role="img" aria-label="Gem">
                   ◆

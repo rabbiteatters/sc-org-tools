@@ -43,8 +43,18 @@ try {
   const mixedNames = names(byMode.mixed);
   if (new Set(mixedNames).size !== mixedNames.length) fail("Duplicate materials in Mixed");
   for (const name of mixedNames) {
-    if (/\(\s*(ore|raw|pure)\s*\)/i.test(name)) fail(`Variant not grouped under its base name: ${name}`);
+    if (/\(\s*(ore|raw)\s*\)/i.test(name)) fail(`Variant not grouped under its base name: ${name}`);
   }
+  for (const name of mixedNames.filter((n) => /\(\s*pure\s*\)$/i.test(n))) {
+    const plain = name.replace(/\s*\(\s*pure\s*\)$/i, "");
+    if (!mixedNames.includes(plain)) fail(`${plain} should be listed next to ${name}`);
+    const cell = dock.locator(`.stock-name[aria-label="${name}"]`);
+    if ((await cell.locator(".stock-pure").count()) !== 1) fail(`${name} needs a PURE tag`);
+    if ((await dock.locator(`.stock-name[aria-label="${plain}"] .stock-pure`).count()) !== 0) {
+      fail(`${plain} must not carry the PURE tag`);
+    }
+  }
+  if (!mixedNames.includes("Carinite (Pure)")) fail("Carinite (Pure) should be its own material in the dock");
 
   const inMixed = new Set(mixedNames);
   const union = new Set([...names(byMode.unrefined), ...names(byMode.refined)]);

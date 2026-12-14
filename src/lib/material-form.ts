@@ -64,18 +64,33 @@ const RAW_NAME_RE = /\(\s*(ore|raw)\s*\)/i;
 const RAW_TYPE_RE = /\b(ore|raw|unrefined)\b/i;
 const REFINED_TYPE_RE = /\b(refined|pure|processed)\b/i;
 
-/** Strip UEX form suffixes to get the commodity base name. */
+/**
+ * Strip the "(Ore)" / "(Raw)" state suffix to get the material name. "(Pure)"
+ * is not a state: "Carinite (Pure)" is its own material, separate from
+ * "Carinite", so it keeps its suffix.
+ */
 export function baseMaterialName(name: string): string {
   return name
     .trim()
-    .replace(/\s*\(\s*(ore|raw|pure)\s*\)\s*$/i, "")
+    .replace(/\s*\(\s*(ore|raw)\s*\)\s*$/i, "")
     .trim();
+}
+
+const PURE_SUFFIX_RE = /\s*\(\s*pure\s*\)\s*$/i;
+
+export function isPureName(name: string): boolean {
+  return PURE_SUFFIX_RE.test(name);
+}
+
+/** Name without a "(Pure)" suffix, for sharing a label or rarity with the plain material. */
+export function withoutPure(name: string): string {
+  return name.trim().replace(PURE_SUFFIX_RE, "").trim();
 }
 
 export function isGemName(name: string): boolean {
   const trimmed = name.trim().toLowerCase();
   if (GEM_KEYS.has(trimmed)) return true;
-  return GEM_BASE_KEYS.has(baseMaterialName(name).toLowerCase());
+  return GEM_BASE_KEYS.has(withoutPure(baseMaterialName(name)).toLowerCase());
 }
 
 export function formLabel(form: MaterialForm): string {
