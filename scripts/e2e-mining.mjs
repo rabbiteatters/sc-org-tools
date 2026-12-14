@@ -435,6 +435,25 @@ try {
   if (phoneLayout.widths.length !== 1 || phoneLayout.maxOff > 1.5 || phoneLayout.clipped || phoneLayout.cols.length !== 1) {
     throw new Error(`Rarity chips and quantity columns should stay uniform at 390px: ${JSON.stringify(phoneLayout)}`);
   }
+  const sameRow = () => page.evaluate(() => {
+    const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const filters = [...document.querySelectorAll("#storage .storage-toolbar .category-dd")];
+    const group = document.querySelector("[data-testid=storage-group]");
+    const sort = document.querySelector("[data-testid=storage-sort-dock]");
+    return {
+      filtersOneRow: filters.length >= 3 && filters.every((f) => Math.abs(mid(f) - mid(filters[0])) < 3),
+      groupSortOneRow: Math.abs(mid(group) - mid(sort)) < 3,
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    };
+  });
+  for (const width of [390, 360, 900]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(300);
+    const row = await sameRow();
+    if (!row.filtersOneRow || !row.groupSortOneRow || row.overflow) {
+      throw new Error(`Filters and Group by / Sort by should each stay on one line at ${width}px: ${JSON.stringify(row)}`);
+    }
+  }
   await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.waitForTimeout(600);
