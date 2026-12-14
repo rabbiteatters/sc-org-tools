@@ -39,9 +39,13 @@ export function MiningView({
       <Panel
         headingId="summary-heading"
         title="Summary"
-        description="Refined materials and gems in storage: highest quality on hand and the quantity at that quality."
+        description="All refined materials and gems: highest quality in storage and the quantity at that quality."
       >
-        <StockLists inventory={inventory} entries={entries} />
+        <StockLists
+          minables={minables}
+          inventory={inventory}
+          entries={entries}
+        />
       </Panel>
 
       <MiningTabs

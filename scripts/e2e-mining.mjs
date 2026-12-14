@@ -37,7 +37,7 @@ try {
     throw new Error("Mining entry did not appear after save");
   }
   await page.getByRole("heading", { name: "Summary", level: 2 }).waitFor({ state: "visible" });
-  if (await page.getByTestId("stock-lists").getByText("Quantainium").count()) {
+  if (await page.getByTestId("stock-lists").getByText("Quantainium (Raw)").count()) {
     throw new Error("Raw materials must not appear in the summary lists");
   }
   await page.goto(`${base}/#storage`, { waitUntil: "networkidle" });

@@ -40,8 +40,8 @@ try {
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
   await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
   const stockLists = page.getByTestId("stock-lists");
-  const refinedRows = await stockLists.getByRole("region", { name: "Refined in storage" }).locator("tbody tr").allInnerTexts();
-  const gemRows = await stockLists.getByRole("region", { name: "Gems in storage" }).locator("tbody tr").allInnerTexts();
+  const refinedRows = await stockLists.getByRole("region", { name: "Refined in storage" }).locator("li.stock-cell").allInnerTexts();
+  const gemRows = await stockLists.getByRole("region", { name: "Gems in storage" }).locator("li.stock-cell").allInnerTexts();
   const ouratite = refinedRows.find((text) => /Ouratite/.test(text));
   const hadanite = gemRows.find((text) => /Hadanite/.test(text));
   if (!ouratite || !/910/.test(ouratite) || !/5\.33/.test(ouratite)) {
@@ -49,6 +49,13 @@ try {
   }
   if (!hadanite || !/860/.test(hadanite) || !/\b5\b/.test(hadanite)) {
     throw new Error(`Gem summary row wrong: ${gemRows.join(" | ")}`);
+  }
+  const aphorite = gemRows.find((text) => /Aphorite/.test(text));
+  if (!aphorite || !/\b0\b/.test(aphorite)) {
+    throw new Error(`Gems not in storage should be listed with 0: ${gemRows.join(" | ")}`);
+  }
+  if (await stockLists.locator(".stock-cell-empty").count() < 1) {
+    throw new Error("Materials not in storage should be dimmed");
   }
   if (refinedRows.some((text) => /\(Raw\)|\(Ore\)/.test(text))) {
     throw new Error("Raw materials must not appear in the refined list");
