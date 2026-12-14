@@ -522,26 +522,25 @@ function StorageDetail({
           <MaterialBadgesInline material={material} />
           <StateBadges forms={material.variants.map((variant) => variant.form)} />
         </div>
-        <a className="btn-ghost" href={miningHref("storage")}>
-          Close
-        </a>
-      </div>
-
-      <div className="form-actions">
-        {onAddPickedUp ? (
-          <button
-            type="button"
-            className="btn-primary"
-            data-testid="add-picked-up-material"
-            onClick={() => onAddPickedUp(addName)}
-          >
-            Add picked up
-          </button>
-        ) : (
-          <a className="btn-primary" href={addEntryHref}>
-            Add entry
+        <div className="detail-head-actions">
+          {onAddPickedUp ? (
+            <button
+              type="button"
+              className="btn-primary"
+              data-testid="add-picked-up-material"
+              onClick={() => onAddPickedUp(addName)}
+            >
+              Add picked up
+            </button>
+          ) : (
+            <a className="btn-primary" href={addEntryHref}>
+              Add entry
+            </a>
+          )}
+          <a className="btn-ghost" href={miningHref("storage")}>
+            Close
           </a>
-        )}
+        </div>
       </div>
 
       <dl className="detail-stats">
