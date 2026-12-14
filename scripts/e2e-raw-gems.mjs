@@ -113,7 +113,7 @@ try {
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })
     .innerText();
-  if (!/Aluminum/.test(inventoryText) || !/Aluminum\s+COMMON\s+UNREFINED\s*REFINED/i.test(inventoryText) || !/\d+ unref · \d+ ref/.test(inventoryText)) {
+  if (!/Aluminum/.test(inventoryText) || !/Aluminum\s+COMMON\s+\d+(\.\d+)?\s+\d+(\.\d+)?\s+B\d/i.test(inventoryText)) {
     throw new Error(`Inventory should show one Aluminum with both states: ${inventoryText}`);
   }
   if (/Aluminum \(Ore\)/.test(inventoryText)) {
@@ -129,9 +129,10 @@ try {
   if (summaryGems !== 1) {
     throw new Error("Summary gem list missing Hadanite");
   }
-  for (const form of ["raw", "refined"]) {
-    if ((await page.locator(`.storage-table .form-badge-${form}`).count()) === 0) {
-      throw new Error(`Storage list missing ${form} badge`);
+  const storageHeaders = (await page.locator(".storage-table thead th").allInnerTexts()).join(" ").replace(/\s+/g, "");
+  for (const label of ["Unrefined", "Refined", "Highestquality"]) {
+    if (!new RegExp(label, "i").test(storageHeaders)) {
+      throw new Error(`Storage table missing ${label} column: ${storageHeaders}`);
     }
   }
 

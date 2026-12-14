@@ -68,10 +68,13 @@ try {
     }
   }
   await page.getByRole("button", { name: "All", exact: true }).first().click();
-  const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.trim());
+  const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
-  if (at("rarity") < 0 || at("rarity") > at("state")) {
-    throw new Error(`Rarity column should come before State: ${headers}`);
+  if (at("rarity") < 0 || at("rarity") > at("unrefined") || at("unrefined") + 1 !== at("refined")) {
+    throw new Error(`Rarity should come before the split Unrefined / Refined quantities: ${headers}`);
+  }
+  if (at("highestquality") < 0 || at("avg") >= 0 || at("quantity") >= 0) {
+    throw new Error(`Storage should show Highest quality, not Avg quality or one Quantity: ${headers}`);
   }
   await page.getByLabel("Search materials").fill("legendary");
   const legendaryRows = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BandBadge, BandChip } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
@@ -35,7 +35,6 @@ type StorageVariant = {
   available: number;
   logged: number;
   used: number;
-  avgQuality: number | null;
   bestQuality: number | null;
 };
 
@@ -55,11 +54,12 @@ type StorageRow = {
   available: number;
   logged: number;
   used: number;
-  avgQuality: number | null;
+  rawQuantity: number | null;
+  refinedQuantity: number | null;
   bestQuality: number | null;
 };
 
-type SortKey = "name" | "rarity" | "quantity" | "quality";
+type SortKey = "name" | "rarity" | "raw" | "refined" | "quality";
 type SortState = { key: SortKey; dir: "asc" | "desc" };
 type StateFilter = "all" | MaterialForm;
 type RarityFilter = "all" | "rare-plus" | MaterialRarity;
@@ -113,21 +113,16 @@ function buildMaterials(
   inventory: InventoryRow[],
   entries: MiningEntry[],
 ): StorageMaterial[] {
-  const quality = new Map<string, { weighted: number; qty: number; best: number }>();
+  const bestQuality = new Map<string, number>();
   for (const entry of entries) {
     if (entry.ore_quality == null) continue;
     const key = entry.material_name.toLowerCase();
-    const row = quality.get(key) ?? { weighted: 0, qty: 0, best: 0 };
-    row.weighted += entry.ore_quality * entry.quantity;
-    row.qty += entry.quantity;
-    row.best = Math.max(row.best, entry.ore_quality);
-    quality.set(key, row);
+    bestQuality.set(key, Math.max(bestQuality.get(key) ?? 0, entry.ore_quality));
   }
   const materials = new Map<string, StorageMaterial>();
   for (const row of inventory) {
     const base = baseMaterialName(row.material_name);
     const key = base.toLowerCase();
-    const stats = quality.get(row.material_name.toLowerCase());
     const form = classifyMaterialForm({ name: row.material_name });
     const material = materials.get(key) ?? {
       key,
@@ -148,8 +143,7 @@ function buildMaterials(
         available: row.available_quantity,
         logged: row.mined_quantity,
         used: row.used_quantity,
-        avgQuality: stats && stats.qty > 0 ? stats.weighted / stats.qty : null,
-        bestQuality: stats ? stats.best : null,
+        bestQuality: bestQuality.get(row.material_name.toLowerCase()) ?? null,
       });
     }
     materials.set(key, material);
@@ -166,26 +160,24 @@ function summarize(
   material: StorageMaterial,
   variants: StorageVariant[],
 ): StorageRow {
-  let weighted = 0;
-  let weight = 0;
   let best: number | null = null;
   for (const variant of variants) {
-    if (variant.avgQuality != null) {
-      const w = Math.max(variant.logged, 0) || 1;
-      weighted += variant.avgQuality * w;
-      weight += w;
-    }
     if (variant.bestQuality != null) {
       best = Math.max(best ?? 0, variant.bestQuality);
     }
   }
+  const quantityOf = (form: MaterialForm) => {
+    const match = variants.find((variant) => variant.form === form);
+    return match ? match.available : null;
+  };
   return {
     material,
     variants,
     available: variants.reduce((sum, v) => sum + v.available, 0),
     logged: variants.reduce((sum, v) => sum + v.logged, 0),
     used: variants.reduce((sum, v) => sum + v.used, 0),
-    avgQuality: weight > 0 ? weighted / weight : null,
+    rawQuantity: quantityOf("raw"),
+    refinedQuantity: quantityOf("refined"),
     bestQuality: best,
   };
 }
@@ -197,11 +189,18 @@ function compareRows(a: StorageRow, b: StorageRow, sort: SortState) {
   switch (sort.key) {
     case "name":
       return sign * byName;
-    case "quantity":
-      return sign * (a.available - b.available) || byName;
+    case "raw":
+    case "refined": {
+      const av = sort.key === "raw" ? a.rawQuantity : a.refinedQuantity;
+      const bv = sort.key === "raw" ? b.rawQuantity : b.refinedQuantity;
+      if (av == null && bv == null) return byName;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return sign * (av - bv) || byName;
+    }
     case "quality": {
-      const av = a.avgQuality;
-      const bv = b.avgQuality;
+      const av = a.bestQuality;
+      const bv = b.bestQuality;
       if (av == null && bv == null) return byName;
       if (av == null) return 1;
       if (bv == null) return -1;
@@ -224,7 +223,7 @@ function SortHeader({
   onSort,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   sortKey: SortKey;
   sort: SortState;
   onSort: (key: SortKey) => void;
@@ -660,20 +659,13 @@ export function StoragePanel({
                 <tr>
                   <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} />
                   <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} />
-                  <th scope="col" className="col-form">
-                    State
-                  </th>
-                  <SortHeader
-                    label="Quantity"
-                    sortKey="quantity"
-                    sort={sort}
-                    onSort={handleSort}
-                    className="num"
-                  />
-                  <SortHeader label="Avg quality" sortKey="quality" sort={sort} onSort={handleSort} />
-                  <th scope="col" className="col-best">
-                    Best
-                  </th>
+                  {stateFilter !== "refined" ? (
+                    <SortHeader label={<>Unref<span className="th-extra">ined</span></>} sortKey="raw" sort={sort} onSort={handleSort} className="num" />
+                  ) : null}
+                  {stateFilter !== "raw" ? (
+                    <SortHeader label={<>Ref<span className="th-extra">ined</span></>} sortKey="refined" sort={sort} onSort={handleSort} className="num" />
+                  ) : null}
+                  <SortHeader label={<>Highest<span className="th-extra"> quality</span></>} sortKey="quality" sort={sort} onSort={handleSort} />
                 </tr>
               </thead>
               <tbody>
@@ -707,42 +699,17 @@ export function StoragePanel({
                           {rarityLabel(material.rarity)}
                         </span>
                       </td>
-                      <td className="col-form">
-                        <StateBadges forms={row.variants.map((variant) => variant.form)} />
-                      </td>
-                      <td
-                        className="num"
-                        title={
-                          row.variants.length > 1
-                            ? row.variants
-                                .map(
-                                  (variant) =>
-                                    `${formLabel(variant.form)} ${formatQty(variant.available)}`,
-                                )
-                                .join(" · ")
-                            : undefined
-                        }
-                      >
-                        {formatQty(row.available)}
-                        {row.variants.length > 1 ? (
-                          <span className="storage-split">
-                            {row.variants
-                              .map(
-                                (variant) =>
-                                  `${formatQty(variant.available)} ${variant.form === "raw" ? "unref" : "ref"}`,
-                              )
-                              .join(" · ")}
-                          </span>
-                        ) : null}
-                      </td>
+                      {stateFilter !== "refined" ? (
+                        <td className="num">
+                          {row.rawQuantity != null ? formatQty(row.rawQuantity) : "–"}
+                        </td>
+                      ) : null}
+                      {stateFilter !== "raw" ? (
+                        <td className="num">
+                          {row.refinedQuantity != null ? formatQty(row.refinedQuantity) : "–"}
+                        </td>
+                      ) : null}
                       <td>
-                        {row.avgQuality != null ? (
-                          <BandBadge quality={Math.round(row.avgQuality)} />
-                        ) : (
-                          "–"
-                        )}
-                      </td>
-                      <td className="col-best">
                         {row.bestQuality != null ? (
                           <BandBadge quality={row.bestQuality} />
                         ) : (
