@@ -41,25 +41,44 @@ try {
   await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
   const stockLists = page.getByTestId("stock-lists");
   const cells = stockLists.locator("li.stock-cell");
-  const rows = await cells.allInnerTexts();
-  const names = await stockLists.locator(".stock-name-text").allInnerTexts();
-  const ouratite = rows.find((text) => /Ouratite/.test(text));
-  const hadanite = rows.find((text) => /Hadanite/.test(text));
-  if (!ouratite || !/910/.test(ouratite) || !/5\.33/.test(ouratite)) {
-    throw new Error(`Refined summary row wrong: ${rows.join(" | ")}`);
+  const readCells = () =>
+    cells.evaluateAll((items) =>
+      items.map((item) => ({
+        name: item.querySelector(".stock-name")?.getAttribute("aria-label") ?? "",
+        label: item.querySelector(".stock-name-text")?.textContent ?? "",
+        title: item.querySelector(".stock-name")?.getAttribute("title") ?? "",
+        text: item.innerText,
+      })),
+    );
+  const items = await readCells();
+  const names = items.map((item) => item.name);
+  const find = (name) => items.find((item) => item.name === name);
+  const ouratite = find("Ouratite");
+  const hadanite = find("Hadanite");
+  if (!ouratite || !/910/.test(ouratite.text) || !/5\.33\s*SCU/.test(ouratite.text)) {
+    throw new Error(`Refined summary row wrong: ${JSON.stringify(ouratite)}`);
   }
-  if (!hadanite || !/860/.test(hadanite) || !/\b5\b/.test(hadanite)) {
-    throw new Error(`Gem summary row wrong: ${rows.join(" | ")}`);
+  if (!hadanite || !/860/.test(hadanite.text) || !/\b5\s*SCU/.test(hadanite.text)) {
+    throw new Error(`Gem summary row wrong: ${JSON.stringify(hadanite)}`);
   }
-  if (!/5\.33\s*SCU/.test(ouratite) || !/\b5\s*SCU/.test(hadanite)) {
-    throw new Error(`Quantities should be shown in SCU: ${ouratite} | ${hadanite}`);
-  }
-  const aphorite = rows.find((text) => /Aphorite/.test(text));
-  if (!aphorite || !/\b0\b/.test(aphorite)) {
-    throw new Error(`Gems not in storage should be listed with 0: ${rows.join(" | ")}`);
+  const aphorite = find("Aphorite");
+  if (!aphorite || !/\b0\s*SCU/.test(aphorite.text)) {
+    throw new Error(`Gems not in storage should be listed with 0 SCU: ${JSON.stringify(aphorite)}`);
   }
   if ((await stockLists.locator(".stock-cell-empty").count()) < 1) {
     throw new Error("Materials not in storage should be dimmed");
+  }
+  for (const item of items) {
+    if (item.label.length < 4 || item.label.length > 7 || !item.name.toLowerCase().startsWith(item.label.toLowerCase())) {
+      throw new Error(`Name should be a short prefix: ${item.label} for ${item.name}`);
+    }
+    if (!item.title.startsWith(item.name)) {
+      throw new Error(`Full name should be the hover hint: ${item.title}`);
+    }
+  }
+  const labels = items.map((item) => item.label.toLowerCase());
+  if (new Set(labels).size !== labels.length) {
+    throw new Error(`Short names must be unique: ${labels.join(", ")}`);
   }
   if (names.some((name) => /\(\s*(raw|ore|pure)\s*\)/i.test(name))) {
     throw new Error(`Form variants must not be listed separately: ${names.join(", ")}`);
@@ -75,31 +94,41 @@ try {
   if (!names.includes("Ouratite") || !names.includes("Hadanite")) {
     throw new Error("Refined and gems should be in one list");
   }
-  const columnCount = () =>
-    page.locator(".stock-grid").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  const perRow = () =>
+    cells.evaluateAll((nodes) => {
+      const tops = new Map();
+      for (const node of nodes) {
+        const top = Math.round(node.getBoundingClientRect().top);
+        tops.set(top, (tops.get(top) ?? 0) + 1);
+      }
+      return Math.max(...tops.values());
+    });
   const originalViewport = page.viewportSize();
-  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5]]) {
+  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5], [390, 3]]) {
     await page.setViewportSize({ width, height: 900 });
-    const cols = await columnCount();
-    if (cols < expected) throw new Error(`Expected ${expected} summary columns at ${width}px, got ${cols}`);
+    const count = await perRow();
+    if (count < expected) throw new Error(`Expected at least ${expected} materials per row at ${width}px, got ${count}`);
   }
   if (originalViewport) await page.setViewportSize(originalViewport);
+  const cellWidths = await cells.evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().width)))]);
+  if (cellWidths.length !== 1) {
+    throw new Error(`Items should have a fixed width, got ${cellWidths.join(", ")}`);
+  }
   await stockLists.getByRole("button", { name: "Quality", exact: true }).click();
-  const lowFirst = await cells.first().innerText();
-  if (!/Aslarite/.test(lowFirst)) {
-    throw new Error(`Quality ascending should start with the lowest quality: ${lowFirst}`);
+  const lowFirst = (await readCells())[0];
+  if (lowFirst.name !== "Aslarite") {
+    throw new Error(`Quality ascending should start with the lowest quality: ${lowFirst.name}`);
   }
   await stockLists.getByTestId("stock-sort-dir").click();
-  const highFirst = await cells.first().innerText();
-  if (!/Ouratite/.test(highFirst)) {
-    throw new Error(`Quality descending should start with the highest quality: ${highFirst}`);
+  const afterDesc = await readCells();
+  if (afterDesc[0].name !== "Ouratite") {
+    throw new Error(`Quality descending should start with the highest quality: ${afterDesc[0].name}`);
   }
-  const lastCell = await cells.last().innerText();
-  if (!/\b0\b/.test(lastCell)) {
+  if (!/\b0\s*SCU/.test(afterDesc[afterDesc.length - 1].text)) {
     throw new Error("Materials without quality should sort last");
   }
   await stockLists.getByRole("button", { name: "Name", exact: true }).click();
-  const names2 = await stockLists.locator(".stock-name-text").allInnerTexts();
+  const names2 = (await readCells()).map((item) => item.name);
   if (names2[0].localeCompare(names2[names2.length - 1], undefined, { sensitivity: "base" }) < 0) {
     throw new Error("Name descending should start with Z");
   }  await page.getByRole("tab", { name: "View storage", exact: true }).click();

@@ -121,8 +121,9 @@ try {
   }
   const summaryGems = await page
     .getByTestId("stock-lists")
-    .innerText();
-  if (!summaryGems.includes("Hadanite")) {
+    .locator(".stock-name[aria-label=\"Hadanite\"]")
+    .count();
+  if (summaryGems !== 1) {
     throw new Error("Summary gem list missing Hadanite");
   }
   for (const form of ["raw", "gem"]) {

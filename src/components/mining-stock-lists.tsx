@@ -23,6 +23,34 @@ type StockRow = {
   bestQuantity: number;
 };
 
+/** Shortest prefix (min 5 letters) that keeps every label unique. */
+function shortLabels(names: string[]): Map<string, string> {
+  const labels = new Map<string, string>();
+  const take = (name: string, length: number) => name.slice(0, length).trimEnd();
+  let length = 5;
+  const longest = Math.max(...names.map((name) => name.length), 5);
+  let pending = names;
+  while (pending.length > 0) {
+    const counts = new Map<string, number>();
+    for (const name of names) {
+      const label = take(name, length).toLowerCase();
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    const next: string[] = [];
+    for (const name of pending) {
+      const label = take(name, length);
+      if (counts.get(label.toLowerCase()) === 1 || length >= longest) {
+        labels.set(name, label);
+      } else {
+        next.push(name);
+      }
+    }
+    pending = next;
+    length += 1;
+  }
+  return labels;
+}
+
 type SortKey = "name" | "quality";
 type SortDir = "asc" | "desc";
 
@@ -150,6 +178,10 @@ export function StockLists({
     () => sortRows(rows, sortKey, dir),
     [rows, sortKey, dir],
   );
+  const labels = useMemo(
+    () => shortLabels(rows.map((row) => row.name)),
+    [rows],
+  );
   const inStockCount = rows.filter((row) => row.inStock).length;
   const dirLabel =
     sortKey === "name"
@@ -169,6 +201,7 @@ export function StockLists({
       <div className="stock-toolbar">
         <span className="stock-count">
           {inStockCount}/{rows.length} in storage
+          <span className="stock-hint"> · names are shortened, hover for the full name</span>
         </span>
         <div className="filter-group" role="group" aria-label="Sort summary">
           <span className="filter-label">Sort</span>
@@ -207,9 +240,12 @@ export function StockLists({
             <a
               className="stock-name storage-link"
               href={`#storage/${encodeURIComponent(row.linkName)}`}
+              aria-label={row.name}
               title={`${row.name} · ${row.isGem ? "Gem" : "Refined"} · ${rarityLabel(row.rarity)}`}
             >
-              <span className="stock-name-text">{row.name}</span>
+              <span className="stock-name-text" aria-hidden="true">
+                {labels.get(row.name) ?? row.name}
+              </span>
               {row.isGem ? (
                 <span className="stock-gem" role="img" aria-label="Gem">
                   ◆

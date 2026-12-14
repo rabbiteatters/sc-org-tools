@@ -1881,16 +1881,18 @@ a {
 }
 
 .stock-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-1);
   margin: 0;
-  padding: 1px;
+  padding: 0;
   list-style: none;
 }
 
 .stock-cell {
   display: grid;
+  flex: none;
+  width: 6.9rem;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "name name"
@@ -1898,12 +1900,14 @@ a {
   align-items: center;
   gap: 0 var(--space-1);
   min-width: 0;
-  padding: 0.2rem var(--space-2);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
+  padding: 0.1rem var(--space-2);
+  box-shadow: inset 2px 0 0 var(--tone);
   font-size: var(--text-sm);
 }
 
+.stock-cell:hover {
+  background: var(--surface-hover);
+}
 .stock-cell-empty,
 .stock-cell-empty .stock-name {
   color: var(--text-muted);
@@ -1937,9 +1941,9 @@ a {
 }
 
 .stock-quality .band-badge {
-  padding: 0 0.35rem;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
+  padding: 0 0.25rem;
+  gap: 0.15rem;
+  font-size: 0.7rem;
 }
 
 .stock-qty {
@@ -1951,24 +1955,13 @@ a {
 
 .stock-unit {
   color: var(--text-muted);
-  font-size: 0.65rem;
-}
-
-@media (min-width: 560px) {
-  .stock-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1280px) {
-  .stock-grid {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-  }
+  font-size: 0.58rem;
 }
 
 @media (max-width: 559px) {
   .stock-cell {
-    padding: 0.2rem 0.3rem;
+    width: 6.2rem;
+    padding: 0.1rem 0.3rem;
   }
 
   .stock-qty {
@@ -1976,6 +1969,10 @@ a {
   }
 
   .stock-quality .band-badge {
-    padding: 0 0.25rem;
+    padding: 0 0.2rem;
   }
+}
+
+.stock-hint {
+  color: var(--text-muted);
 }
