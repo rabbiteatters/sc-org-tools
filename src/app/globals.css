@@ -1775,6 +1775,12 @@ a {
   min-width: 7rem;
 }
 
+/* Breathing room between the last quantity column and the column after it. */
+.storage-table th.num + th:not(.num),
+.storage-table td.num + td:not(.num) {
+  padding-left: 1.5rem;
+}
+
 /* Zebra rows from the text token, so contrast follows the active theme. */
 .data-table-zebra tbody tr:nth-child(even):not(:hover):not([data-selected]) {
   background: color-mix(in srgb, var(--text) 7%, transparent);
@@ -2071,6 +2077,11 @@ a {
   .storage-table td.num {
     width: 3.4rem;
     min-width: 0;
+  }
+
+  .storage-table th.num + th:not(.num),
+  .storage-table td.num + td:not(.num) {
+    padding-left: 1rem;
   }
 
   .storage-table .storage-link,
@@ -2875,8 +2886,12 @@ a {
 }
 
 .rarity-range-stop .rarity-badge.rarity-range-tag {
+  box-sizing: border-box;
+  width: 5.5rem;
+  justify-content: center;
+  text-align: center;
   margin: 0;
-  padding: 0.1rem 0.5rem;
+  padding: 0.1rem 0;
   font-size: 0.7rem;
   opacity: 0.55;
 }
