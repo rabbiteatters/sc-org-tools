@@ -15,6 +15,7 @@ import {
 } from "@/lib/material-form";
 import {
   classifyMaterialRarity,
+  matchesMaterialQuery,
   rarityLabel,
   type MaterialRarity,
 } from "@/lib/material-rarity";
@@ -363,8 +364,8 @@ function StorageDetail({
       <div className="detail-head">
         <div className="detail-title">
           <h3>{material.name}</h3>
-          <StateBadges forms={material.variants.map((variant) => variant.form)} />
           <MaterialBadgesInline material={material} />
+          <StateBadges forms={material.variants.map((variant) => variant.form)} />
         </div>
         <a className="btn-ghost" href={miningHref("storage")}>
           Close
@@ -524,7 +525,7 @@ export function StoragePanel({
         if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
         return row.material.rarity === rarityFilter;
       })
-      .filter((row) => needle === "" || row.material.name.toLowerCase().includes(needle))
+      .filter((row) => matchesMaterialQuery(row.material.name, row.material.rarity, needle))
       .sort((a, b) => compareRows(a, b, sort));
   }, [rows, query, rarityFilter, showUsedUp, sort]);
 
@@ -587,7 +588,7 @@ export function StoragePanel({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Quantainium, Gold…"
+              placeholder="Quantainium, Gold, Legendary…"
               autoComplete="off"
             />
           </label>
@@ -658,10 +659,10 @@ export function StoragePanel({
               <thead>
                 <tr>
                   <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} />
+                  <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} />
                   <th scope="col" className="col-form">
                     State
                   </th>
-                  <SortHeader label="Rarity" sortKey="rarity" sort={sort} onSort={handleSort} />
                   <SortHeader
                     label="Quantity"
                     sortKey="quantity"
@@ -701,13 +702,13 @@ export function StoragePanel({
                           </span>
                         ) : null}
                       </td>
-                      <td className="col-form">
-                        <StateBadges forms={row.variants.map((variant) => variant.form)} />
-                      </td>
                       <td>
                         <span className={`rarity-badge rarity-badge-${material.rarity}`}>
                           {rarityLabel(material.rarity)}
                         </span>
+                      </td>
+                      <td className="col-form">
+                        <StateBadges forms={row.variants.map((variant) => variant.form)} />
                       </td>
                       <td
                         className="num"

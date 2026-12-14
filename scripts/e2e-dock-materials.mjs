@@ -61,6 +61,18 @@ try {
     fail("Search should span the row up to the Bands button");
   }
 
+  await search.fill("");
+  await search.pressSequentially("legen");
+  if ((await search.inputValue()).toLowerCase() !== "legendary") fail("Search should auto fill a rarity");
+  await search.press("ArrowRight");
+  const legendaryCells = await dock.locator("li.stock-cell").evaluateAll((items) =>
+    items.map((item) => item.className.match(/rarity-badge-(\w+)/)?.[1]),
+  );
+  if (legendaryCells.length < 1 || legendaryCells.some((r) => r !== "legendary")) {
+    fail(`Rarity search should only list legendary materials: ${legendaryCells}`);
+  }
+  await search.fill("");
+
   const bandsToggle = dock.getByTestId("stock-bands-toggle");
   if (await dock.getByTestId("stock-band-ref").count()) fail("Band reference should start closed");
   if ((await bandsToggle.getAttribute("aria-expanded")) !== "false") fail("Bands toggle should start collapsed");

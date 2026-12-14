@@ -68,6 +68,16 @@ try {
     }
   }
   await page.getByRole("button", { name: "All", exact: true }).first().click();
+  const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.trim());
+  const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
+  if (at("rarity") < 0 || at("rarity") > at("state")) {
+    throw new Error(`Rarity column should come before State: ${headers}`);
+  }
+  await page.getByLabel("Search materials").fill("legendary");
+  const legendaryRows = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
+    throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
+  }
   await page.getByLabel("Search materials").fill("quantainium");
   if ((await rows.count()) < 1 || (await rows.count()) > 3) {
     throw new Error("Search should narrow the list to Quantainium");

@@ -10,7 +10,12 @@ import {
   isPureName,
   withoutPure,
 } from "@/lib/material-form";
-import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/material-rarity";
+import {
+  RARITY_ORDER,
+  classifyMaterialRarity,
+  matchesMaterialQuery,
+  rarityLabel,
+} from "@/lib/material-rarity";
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
@@ -354,19 +359,24 @@ export function StockLists({
     [materials, mode],
   );
   const sorted = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = query.trim();
     const matching = needle
-      ? rows.filter((row) => row.name.toLowerCase().includes(needle))
+      ? rows.filter((row) => matchesMaterialQuery(row.name, row.rarity, needle))
       : rows;
     return sortRows(matching, sortKey, dir);
   }, [rows, sortKey, dir, query]);
   const completion = useMemo(() => {
     const needle = query.toLowerCase();
     if (noComplete || !needle.trim()) return "";
-    const best = rows
-      .map((row) => row.name)
-      .filter((name) => name.toLowerCase().startsWith(needle) && name.length > needle.length)
-      .sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+    const shortest = (candidates: string[]) =>
+      candidates
+        .filter((name) => name.toLowerCase().startsWith(needle) && name.length > needle.length)
+        .sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+    const best =
+      shortest(rows.map((row) => row.name)) ??
+      (needle.length >= 3 && !/\s/.test(needle)
+        ? shortest(RARITY_ORDER.map((rarity) => rarityLabel(rarity)))
+        : undefined);
     return best ? best.slice(query.length) : "";
   }, [rows, query, noComplete]);
 
@@ -460,7 +470,7 @@ export function StockLists({
           type="search"
           className="stock-search"
           data-testid="stock-search"
-          placeholder="Search materials"
+          placeholder="Search materials or rarity"
           aria-label="Filter dock materials"
           autoComplete="off"
           autoCapitalize="off"
