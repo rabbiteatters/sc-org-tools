@@ -543,6 +543,9 @@ export function MiningForm({
                 <div className="run-material-pick">
                   <MaterialSelector
                     value={draft.material}
+                    displayValue={
+                      draft.lots[0] ? nameFor(draft, draft.lots[0]) : draft.material
+                    }
                     onChange={(name, picked) => chooseMaterial(draft.key, name, picked)}
                     materials={minables.materials}
                     placeholder="Search Quantainium, Bexalite…"

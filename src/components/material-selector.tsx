@@ -26,6 +26,8 @@ import { RarityRange } from "@/components/rarity-range";
 type MaterialSelectorProps = {
   name?: string;
   value: string;
+  /** What the input shows for the chosen material, e.g. "Iron (Ore)"; defaults to value. */
+  displayValue?: string;
   onChange: (name: string, material?: MinableMaterial) => void;
   materials: MinableMaterial[];
   required?: boolean;
@@ -69,6 +71,7 @@ function defaultVariant(group: Entry, preferred?: MaterialForm): MinableMaterial
 export function MaterialSelector({
   name = "materialName",
   value,
+  displayValue,
   onChange,
   materials,
   required = false,
@@ -86,7 +89,8 @@ export function MaterialSelector({
   const inputId = id ?? generatedId;
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState(value);
+  const shown = value ? (displayValue ?? value) : "";
+  const [query, setQuery] = useState(shown);
   const [highlight, setHighlight] = useState(0);
   const [rarityLow, setRarityLow] = useState(0);
   const [rarityHigh, setRarityHigh] = useState(RANGE_RARITIES.length - 1);
@@ -119,19 +123,19 @@ export function MaterialSelector({
   };
 
   useEffect(() => {
-    setQuery(value);
-  }, [value]);
+    setQuery(shown);
+  }, [shown]);
 
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) {
         setOpen(false);
-        setQuery(value);
+        setQuery(shown);
       }
     }
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [value]);
+  }, [shown]);
 
   const entries = useMemo<Entry[]>(
     () =>
@@ -257,7 +261,7 @@ export function MaterialSelector({
     if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
-      setQuery(value);
+      setQuery(shown);
     }
   }
 
@@ -350,9 +354,10 @@ export function MaterialSelector({
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => {
+            const untouched = query === shown;
             window.setTimeout(() => {
               if (!rootRef.current?.contains(document.activeElement)) {
-                commitCustom();
+                if (!untouched) commitCustom();
                 setOpen(false);
               }
             }, 0);

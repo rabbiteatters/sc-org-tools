@@ -69,7 +69,11 @@ try {
     "The offending material is marked red",
   );
 
+  const firstName = blocks.nth(0).locator(".material-selector-control input").first();
+  assert(/Aluminum \(Ore\)/.test(await firstName.inputValue()), "Unrefined shows the unrefined name");
   await radio("Refined").click();
+  await page.waitForTimeout(200);
+  assert((await firstName.inputValue()) === "Aluminum", "Swapping to refined updates the selected material name");
   assert((await form.locator(".run-state-note").count()) === 0, "Back to refined: no notes");
 
   await radio("Unrefined").click();
