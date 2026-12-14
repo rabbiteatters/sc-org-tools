@@ -59,10 +59,13 @@ try {
 
   const form = page.locator("#add-entry form");
   await pickMaterial("Iron (Ore)");
-  const bandValues = () =>
-    form.locator(".lot-band-select option").evaluateAll((options) =>
-      options.slice(1).map((option) => option.value),
-    );
+  const bandValues = async () => {
+    await form.getByTestId("lot-quality").first().click();
+    const values = await form
+      .locator(".quality-selector-bar .band-chip")
+      .evaluateAll((chips) => chips.map((chip) => chip.getAttribute("data-value")));
+    return values;
+  };
   const ironChips = await bandValues();
   assert(
     ironChips.join(",") === "325,521,664,710,874,907,970,1000",
@@ -74,11 +77,22 @@ try {
     goldChips.join(",") === "264,553,644,786,864,916,959,1000",
     `Gold chips: ${goldChips}`,
   );
-  await form.locator(".lot-band-select").first().selectOption({ index: 4 });
+  await form.locator(".quality-selector-bar .band-chip[data-band='4']").first().click();
+  assert(
+    (await form.locator(".quality-selector-menu").count()) === 0,
+    "Picking a band closes the dropdown",
+  );
   assert(
     (await form.getByTestId("lot-quality").first().inputValue()) === "786",
     "Gold band 4 chip should set quality 786",
   );
+
+  await form.getByTestId("lot-quality").first().blur();
+  await form.getByTestId("lot-quality").first().focus();
+  assert((await form.locator(".quality-selector-menu").count()) === 1, "Focusing quality opens the band bar");
+  assert((await form.locator("select").count()) === 0, "Quality and band are one control, no separate band select");
+  await page.keyboard.press("Tab");
+  assert((await form.locator(".quality-selector-menu").count()) === 0, "Tabbing away closes the band bar");
 
   const ironLive = await logHaul({
     material: "Iron (Ore)",

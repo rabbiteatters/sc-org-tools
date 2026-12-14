@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
+
 import {
   QUALITY_BANDS,
   QUALITY_MAX,
@@ -21,59 +23,126 @@ type LotQualityProps = {
 };
 
 /**
- * Compact quality field for one lot: the 0-1000 value, its live band and a
- * band picker that fills in the ore's own in-game value for that band.
+ * One selection field for a lot's quality: type the 0-1000 value or open the
+ * band bar and pick a band, which fills in the ore's own value for that band.
  */
 export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
   const parsed = value.trim() === "" ? null : Number(value);
   const quality = parsed != null && Number.isFinite(parsed) ? clampQuality(parsed) : null;
   const band = quality != null ? bandForQuality(quality) : null;
   const oreName = ore?.name ?? "this ore";
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
   return (
-    <div className="lot-quality">
-      <input
-        type="number"
-        inputMode="numeric"
-        step="1"
-        min="0"
-        max={QUALITY_MAX}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="710"
-        aria-label={`Quality 0 to 1000 for ${label}`}
-        data-testid="lot-quality"
-      />
-      {band ? (
-        <span
-          className={`band-badge ${bandTone(band.band)}`}
-          data-testid="live-band"
-          title={`Band ${band.band} (${formatBandRange(band)})`}
+    <div
+      className="lot-quality quality-selector"
+      ref={rootRef}
+      onBlur={(event) => {
+        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <div className="quality-selector-control">
+        <input
+          type="number"
+          inputMode="numeric"
+          step="1"
+          min="0"
+          max={QUALITY_MAX}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          placeholder="710"
+          role="combobox"
+          aria-expanded={open}
+          aria-haspopup="true"
+          aria-controls={open ? menuId : undefined}
+          aria-label={`Quality 0 to 1000 for ${label}`}
+          data-testid="lot-quality"
+        />
+        {band ? (
+          <span
+            className={`band-badge ${bandTone(band.band)}`}
+            data-testid="live-band"
+            title={`Band ${band.band} (${formatBandRange(band)})`}
+          >
+            <span className="band-badge-band">{bandLabel(band.band)}</span>
+          </span>
+        ) : (
+          <span className="band-badge band-badge-empty">B–</span>
+        )}
+        <button
+          type="button"
+          className="quality-selector-caret"
+          aria-label={`Quality bands for ${label}`}
+          aria-expanded={open}
+          tabIndex={-1}
+          onClick={() => setOpen((current) => !current)}
         >
-          <span className="band-badge-band">{bandLabel(band.band)}</span>
-        </span>
-      ) : (
-        <span className="band-badge band-badge-empty">B–</span>
-      )}
-      <select
-        className="lot-band-select"
-        aria-label={`Quality band for ${label}`}
-        value=""
-        onChange={(event) => {
-          if (event.target.value !== "") onChange(event.target.value);
-        }}
-      >
-        <option value="">Band…</option>
-        {QUALITY_BANDS.map((entry) => {
-          const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
-          return (
-            <option key={entry.band} value={oreValue ?? entry.min}>
-              {bandLabel(entry.band)} · {oreValue ?? formatBandRange(entry)}
-              {oreValue != null ? ` (${oreName})` : ""}
-            </option>
-          );
-        })}
-      </select>
+          ▾
+        </button>
+      </div>
+      {open ? (
+        <div
+          className="quality-selector-menu"
+          id={menuId}
+          role="group"
+          aria-label={`Quality bands for ${oreName}`}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <div className="quality-selector-bar band-chip-row">
+            {QUALITY_BANDS.map((entry) => {
+              const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
+              const target = oreValue ?? entry.min;
+              const active = band?.band === entry.band;
+              return (
+                <button
+                  key={entry.band}
+                  type="button"
+                  className={`band-chip ${bandTone(entry.band)}${active ? " active" : ""}`}
+                  tabIndex={-1}
+                  data-band={entry.band}
+                  data-value={target}
+                  title={
+                    oreValue != null
+                      ? `${oreName} band ${entry.band}: quality ${formatBandRange(entry)} → ${oreValue}`
+                      : `Band ${entry.band}: quality ${formatBandRange(entry)}`
+                  }
+                  onClick={() => {
+                    onChange(String(target));
+                    setOpen(false);
+                  }}
+                >
+                  <span className="band-chip-label">{bandLabel(entry.band)}</span>
+                  <span className="band-chip-value">{oreValue ?? formatBandRange(entry)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="quality-hint">
+            {ore
+              ? `${oreName}: each band shows its in-game quality value.`
+              : "Shared band cut-offs; pick a band or type the in-game quality."}
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

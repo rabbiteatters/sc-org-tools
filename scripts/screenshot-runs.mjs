@@ -24,6 +24,7 @@ async function setLot(lot, { form, quality, quantity }) {
       .click();
   }
   await lot.getByTestId("lot-quality").fill(String(quality));
+  await lot.getByTestId("lot-quality").press("Escape");
   await lot.getByTestId("lot-quantity").fill(String(quantity));
 }
 

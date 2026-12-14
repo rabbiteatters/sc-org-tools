@@ -49,6 +49,7 @@ async function setLot(lot, { form, quality, quantity }) {
     );
   }
   await lot.getByTestId("lot-quality").fill(String(quality));
+  await lot.getByTestId("lot-quality").press("Escape");
   await lot.getByTestId("lot-quantity").fill(String(quantity));
   await pause(400);
 }

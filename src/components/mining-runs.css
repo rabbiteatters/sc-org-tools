@@ -124,8 +124,7 @@
 
 .lot-quality input[type="number"],
 .lot-qty input[type="number"],
-.refine-partial input[type="number"],
-.lot-band-select {
+.refine-partial input[type="number"] {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -145,15 +144,78 @@
 
 .lot-quality input:focus,
 .lot-qty input:focus,
-.refine-partial input:focus,
-.lot-band-select:focus {
+.refine-partial input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.lot-band-select {
-  width: 6.5rem;
-  color: var(--text-muted);
+.quality-selector {
+  position: relative;
+}
+
+.quality-selector-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.quality-selector-control:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.quality-selector-control input[type="number"] {
+  width: 4.5rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.quality-selector-control input:focus {
+  box-shadow: none;
+}
+
+.quality-selector-caret {
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.quality-selector-menu {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  display: grid;
+  gap: var(--space-2);
+  width: min(34rem, 86vw);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.quality-selector-bar {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.quality-selector-menu .quality-hint {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .quality-selector-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .lot-qty {
