@@ -550,20 +550,19 @@ export function MiningForm({
                     {formLabel(forms[0] ?? entryForm)} only
                   </span>
                 ) : null}
-                {materials.length > 1 ? (
-                  <button
-                    type="button"
-                    className="btn-ghost run-remove"
-                    aria-label={`Remove ${label}`}
-                    onClick={() =>
-                      setMaterials((current) =>
-                        current.filter((item) => item.key !== draft.key),
-                      )
-                    }
-                  >
-                    Remove
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  className="btn-ghost run-remove"
+                  aria-label={`Remove ${label}`}
+                  disabled={materials.length <= 1}
+                  onClick={() =>
+                    setMaterials((current) =>
+                      current.filter((item) => item.key !== draft.key),
+                    )
+                  }
+                >
+                  Remove
+                </button>
               </div>
 
               <ul className="run-lots" aria-label={`Quality lots for ${label}`}>
@@ -602,22 +601,21 @@ export function MiningForm({
                       />
                       <span className="lot-unit">SCU</span>
                     </label>
-                    {draft.lots.length > 1 ? (
-                      <button
-                        type="button"
-                        className="btn-ghost lot-remove"
-                        aria-label={`Remove lot of ${label}`}
-                        title="Remove this lot"
-                        onClick={() =>
-                          updateMaterial(draft.key, (current) => ({
-                            ...current,
-                            lots: current.lots.filter((item) => item.key !== lot.key),
-                          }))
-                        }
-                      >
-                        ×
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      className="btn-ghost lot-remove"
+                      aria-label={`Remove lot of ${label}`}
+                      disabled={draft.lots.length <= 1}
+                      title="Remove this lot"
+                      onClick={() =>
+                        updateMaterial(draft.key, (current) => ({
+                          ...current,
+                          lots: current.lots.filter((item) => item.key !== lot.key),
+                        }))
+                      }
+                    >
+                      ×
+                    </button>
                   </li>
                 ))}
               </ul>
