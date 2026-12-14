@@ -230,7 +230,13 @@
   min-width: 0;
 }
 
+.quality-selector-stacked-bar {
+  order: 10;
+  flex: 0 0 100%;
+}
+
 .quality-selector-inline-bar .quality-selector-bar {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: var(--space-1);
 }
 

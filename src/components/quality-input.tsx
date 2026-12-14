@@ -16,7 +16,9 @@ import {
 import { PICKED_UP_QUALITIES } from "@/lib/mining-types";
 
 /** Row width (px) at which the full band bar fits beside the quantity, so no dropdown is needed. */
-const INLINE_BAR_MIN_WIDTH = 600;
+const INLINE_BAR_MIN_WIDTH = 560;
+/** Below the inline width the bar drops to its own line; below this it becomes a dropdown. */
+const STACKED_BAR_MIN_WIDTH = 340;
 
 type LotQualityProps = {
   value: string;
@@ -34,7 +36,8 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [inline, setInline] = useState(false);
+  const [layout, setLayout] = useState<"inline" | "stacked" | "menu">("menu");
+  const inline = layout !== "menu";
   const menuId = useId();
   const parsed = value.trim() === "" ? null : Number(value);
   const quality = parsed != null && Number.isFinite(parsed) ? clampQuality(parsed) : null;
@@ -44,7 +47,12 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
   useEffect(() => {
     const row = rootRef.current?.parentElement;
     if (!row) return;
-    const measure = () => setInline(row.clientWidth >= INLINE_BAR_MIN_WIDTH);
+    const measure = () => {
+      const width = row.clientWidth;
+      setLayout(
+        width >= INLINE_BAR_MIN_WIDTH ? "inline" : width >= STACKED_BAR_MIN_WIDTH ? "stacked" : "menu",
+      );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(row);
@@ -180,7 +188,9 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
         ) : null}
       </div>
       {inline ? (
-        <div className="quality-selector-inline-bar" role="group" aria-label={`Quality bands for ${oreName}`}>
+        <div
+          className={`quality-selector-inline-bar${layout === "stacked" ? " quality-selector-stacked-bar" : ""}`}
+          role="group" aria-label={`Quality bands for ${oreName}`}>
           {bar}
         </div>
       ) : null}

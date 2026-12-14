@@ -90,7 +90,7 @@ try {
   assert(rowBox.x + rowBox.width - (qty.x + qty.width) < 60, "SCU quantity stays at the right of the lot row");
 
   // Narrow rows fall back to the dropdown
-  await page.setViewportSize({ width: 480, height: 1000 });
+  await page.setViewportSize({ width: 400, height: 1000 });
   await page.waitForSelector(".quality-selector-caret");
   assert((await form.locator(".quality-selector-inline-bar").count()) === 0, "Narrow rows hide the inline bar");
   await form.getByTestId("lot-quality").first().blur();
