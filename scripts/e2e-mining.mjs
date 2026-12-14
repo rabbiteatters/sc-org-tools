@@ -475,13 +475,19 @@ try {
       name: item.querySelector(".storage-link").textContent.trim(),
       raw: !!item.querySelector(".form-badge-raw"),
       raw_text: item.querySelector(".form-badge-raw")?.textContent.trim() ?? "",
-      qty: item.querySelectorAll("td.num").length,
+      qty: item.querySelectorAll(".storage-unit").length,
       quality: item.querySelector(".band-badge-value")?.textContent ?? null,
     })),
   );
   const qualitiesOf = (name) => lineInfo.filter((line) => line.name === name).map((line) => line.quality);
   if (new Set(qualitiesOf("Iron")).size < 2) throw new Error(`Iron should have a line per quality: ${JSON.stringify(lineInfo)}`);
-  if (lineInfo.some((line) => line.qty !== 1)) throw new Error("Each ungrouped line should have a single quantity column");
+  if (lineInfo.some((line) => line.qty !== 1)) throw new Error("Each ungrouped line should have a single quantity");
+  const rightEdge = await page.locator("#storage .storage-row").first().evaluate((row) => {
+    const table = row.closest("table").getBoundingClientRect();
+    const cells = [...row.querySelectorAll("td")].map((td) => td.getBoundingClientRect());
+    return table.right - cells[cells.length - 1].right;
+  });
+  if (rightEdge > 24) throw new Error(`Quantity should sit at the right edge in the ungrouped list: ${rightEdge}px away`);
   if (!lineInfo.some((line) => line.name === "Gold" && line.raw && line.raw_text === "Raw") || lineInfo.some((line) => line.name === "Agricium" && line.raw)) {
     throw new Error(`Unrefined stock should be tagged Raw, refined should not: ${JSON.stringify(lineInfo)}`);
   }
