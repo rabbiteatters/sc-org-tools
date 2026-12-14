@@ -138,7 +138,12 @@ try {
     throw new Error(`All should show every state option ticked: ${stateTicks}`);
   }
   await page.keyboard.press("Escape");
-  await dragRarity(page, "rare", "legendary");
+  await dragRarity(page, "legendary", "epic");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Common to Epic") {
+    throw new Error("Dragging from Legendary while All is selected should move only the bottom end");
+  }
+  await page.getByTestId("storage-filter-rarity-all").click();
+  await dragRarity(page, "common", "rare");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Legendary") {
     throw new Error("Dragging across the rarity tags should select that range: " + await page.getByTestId("storage-filter-rarity-value").innerText());
   }
@@ -160,16 +165,17 @@ try {
   await page.keyboard.press("Escape");
   await page.getByTestId("storage-filter-rarity").click();
   await page.getByTestId("storage-filter-rarity-all").click();
-  await dragRarity(page, "epic", "rare");
+  await dragRarity(page, "legendary", "epic");
+  await dragRarity(page, "common", "rare");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Epic") {
-    throw new Error("Dragging right to left should select the range too");
+    throw new Error("Dragging each end in turn should select the range");
   }
   const midChips = await page.locator("#storage .rarity-chip").allInnerTexts();
   if (midChips.length < 1 || midChips.some((t) => !/rare|epic/i.test(t))) {
     throw new Error(`Rare to Epic should hide other rarities: ${midChips}`);
   }
   await page.getByTestId("storage-filter-rarity-all").click();
-  await dragRarity(page, "rare", "legendary");
+  await dragRarity(page, "common", "rare");
   await dragRarity(page, "legendary", "uncommon");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Uncommon to Rare") {
     throw new Error("Dragging an end of the range should resize it");

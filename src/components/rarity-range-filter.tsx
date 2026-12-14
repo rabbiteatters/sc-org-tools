@@ -21,8 +21,9 @@ function fromRange(range: Range | null): string[] {
 
 /**
  * Point-to-point rarity selector: drag across the tags to pick a range, or click
- * one tag to pick only it. Dragging from inside or outside an existing range moves
- * whichever end is closer to the pointer and keeps the other end fixed.
+ * one tag to pick only it. Dragging moves whichever end of the range is closer to
+ * the pointer and keeps the other end fixed. "All" counts as the full range, so
+ * dragging from Legendary moves the bottom end and leaves the top end alone.
  * An empty selection means "no filter".
  */
 export function RarityRangeFilter({
@@ -71,10 +72,10 @@ export function RarityRangeFilter({
     if (event.button !== 0) return;
     const position = positionAt(event.clientY);
     const start = Math.min(STEPS.length - 1, Math.floor(position));
-    const closerToLow = range
-      ? Math.abs(position - (range.lo + 0.5)) < Math.abs(position - (range.hi + 0.5))
-      : false;
-    const anchor = range ? (closerToLow ? range.hi : range.lo) : start;
+    const current = range ?? { lo: 0, hi: STEPS.length - 1 };
+    const closerToLow =
+      Math.abs(position - (current.lo + 0.5)) < Math.abs(position - (current.hi + 0.5));
+    const anchor = closerToLow ? current.hi : current.lo;
     drag.current = { anchor, start, moved: false };
     setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);

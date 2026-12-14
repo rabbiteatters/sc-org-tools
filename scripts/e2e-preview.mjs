@@ -260,7 +260,7 @@ try {
   if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {
     throw new Error(`Storage should list Quantainium first (rarity desc): ${firstRow}`);
   }
-  await dragRarity(page, "rare", "legendary");
+  await dragRarity(page, "common", "rare");
   if ((await storageRows.count()) !== 5) {
     throw new Error(`Rare+ should show 5 demo materials, got ${await storageRows.count()}`);
   }
