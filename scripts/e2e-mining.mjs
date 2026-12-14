@@ -509,8 +509,7 @@ try {
   const daymarGroup = await page.locator("#storage tbody[data-group=Daymar] .storage-link").allInnerTexts();
   if (!daymarGroup.includes("Agricium") || daymarGroup.includes("Quantainium")) throw new Error(`Daymar group: ${daymarGroup}`);
   await page.getByTestId("storage-group-name").click();
-  const letterGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, ""));
-  if (letterGroups.join("") !== [...letterGroups].sort().join("") || !letterGroups.includes("A")) throw new Error(`Name groups: ${letterGroups}`);
+  if (await page.getByTestId("storage-group-label").count()) throw new Error("Name grouping should not show letter headings");
   await page.getByTestId("storage-group-none").click();
   if (await page.getByTestId("storage-group-label").count()) throw new Error("Ungroup should remove group headings");
 

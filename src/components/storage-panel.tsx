@@ -125,7 +125,7 @@ function groupRows(
   locationFilter: string[],
   rarityDescending: boolean,
 ): RowGroup[] {
-  if (by === "none") return [{ key: "all", label: "", rows }];
+  if (by === "none" || by === "name") return [{ key: "all", label: "", rows }];
   const groups = new Map<string, RowGroup>();
   const add = (key: string, label: string, row: StorageRow) => {
     const group = groups.get(key) ?? { key, label, rows: [] };
@@ -133,10 +133,7 @@ function groupRows(
     groups.set(key, group);
   };
   for (const row of rows) {
-    if (by === "name") {
-      const letter = row.material.name.trim().charAt(0).toUpperCase() || "#";
-      add(letter, letter, row);
-    } else if (by === "rarity") {
+    if (by === "rarity") {
       add(row.material.rarity, rarityLabel(row.material.rarity), row);
     } else if (by === "state") {
       if ((row.rawQuantity ?? 0) > 0) add("raw", "Unrefined", row);
@@ -1072,12 +1069,14 @@ export function StoragePanel({
                   })}
                 </tbody>
               ) : groups.map((group) => (
-                <tbody key={group.key} data-grouped data-group={group.key}>
-                  <tr className="storage-group-row">
-                    <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
-                      {group.label} <span className="th-count">{group.rows.length}</span>
-                    </th>
-                  </tr>
+                <tbody key={group.key} data-grouped={group.label ? true : undefined} data-group={group.key}>
+                  {group.label ? (
+                    <tr className="storage-group-row">
+                      <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
+                        {group.label} <span className="th-count">{group.rows.length}</span>
+                      </th>
+                    </tr>
+                  ) : null}
                   {group.rows.map((row) => {
                     const { material } = row;
                     return (
