@@ -14,6 +14,9 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
  * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
  * The exact words ore / gem (or ores / gems) filter by material type.
+ * Operators: "or" (or |) starts an alternative search; "and" (or &, "+", ",")
+ * joins terms as described below; "not" (or a leading !) negates the next term
+ * or group: e.g. gems not legendary, rare++ or >900.
  * A "+" or "," between two terms (or on its own) joins them: terms of the same kind are
  * alternatives (common + uncommon shows both), different kinds must all match
  * (epic+900++ = epic AND 900++). Separate words (spaces only) must all match.
@@ -27,13 +30,19 @@ type Operand = { kind: RangeKind; value: number };
 
 type MaterialKind = "ore" | "gem";
 
-type Chain = { words: string[]; ranges: RangeFilter[] };
+type Chain = { words: string[]; ranges: RangeFilter[]; negate: boolean };
 
-export type ParsedSearch = { chains: Chain[]; kinds: MaterialKind[] };
+type Alternative = { chains: Chain[]; kinds: MaterialKind[]; notKinds: MaterialKind[] };
+
+export type ParsedSearch = { alternatives: Alternative[] };
 
 export function searchIsEmpty(search: ParsedSearch): boolean {
-  return !search.chains.length && !search.kinds.length;
+  return search.alternatives.length === 0;
 }
+
+const OR_TOKENS = new Set(["or", "|", "||"]);
+const AND_TOKENS = new Set(["and", "&", "&&"]);
+const NOT_TOKENS = new Set(["not", "!"]);
 
 const KIND_WORDS: Record<string, MaterialKind> = { ore: "ore", ores: "ore", gem: "gem", gems: "gem" };
 
@@ -88,23 +97,56 @@ function parseTerm(word: string): RangeFilter | null {
 }
 
 export function parseSearch(query: string): ParsedSearch {
-  const chains: Chain[] = [];
-  const kinds: MaterialKind[] = [];
+  const alternatives: Alternative[] = [];
+  const blank = (): Alternative => ({ chains: [], kinds: [], notKinds: [] });
+  let current = blank();
+  const flush = () => {
+    if (current.chains.length || current.kinds.length || current.notKinds.length) {
+      alternatives.push(current);
+    }
+    current = blank();
+  };
   let joinNext = false;
-  for (const token of query.toLowerCase().replace(/,/g, " + ").split(/\s+/).filter(Boolean)) {
-    if (token === "+") {
-      joinNext = chains.length > 0;
+  let negateNext = false;
+  const tokens = query
+    .toLowerCase()
+    .replace(/,/g, " + ")
+    .split(/\s+/)
+    .filter(Boolean);
+  for (let token of tokens) {
+    if (OR_TOKENS.has(token)) {
+      flush();
+      joinNext = false;
+      negateNext = false;
       continue;
     }
+    if (token === "+" || AND_TOKENS.has(token)) {
+      joinNext = current.chains.length > 0;
+      continue;
+    }
+    if (NOT_TOKENS.has(token)) {
+      negateNext = true;
+      continue;
+    }
+    if (token.length > 1 && token.startsWith("!")) {
+      negateNext = true;
+      token = token.slice(1);
+    }
+    const negate = negateNext;
+    negateNext = false;
     const kind = KIND_WORDS[token];
     if (kind) {
-      if (!kinds.includes(kind)) kinds.push(kind);
+      const list = negate ? current.notKinds : current.kinds;
+      if (!list.includes(kind)) list.push(kind);
+      joinNext = false;
       continue;
     }
     const whole = parseTerm(token);
     const parts = whole ? [token] : token.split(/(?<=[^+])\+(?=[^+])/);
-    const chain: Chain = joinNext ? chains[chains.length - 1] : { words: [], ranges: [] };
-    if (!joinNext) chains.push(chain);
+    const chain: Chain = joinNext
+      ? current.chains[current.chains.length - 1]
+      : { words: [], ranges: [], negate };
+    if (!joinNext) current.chains.push(chain);
     joinNext = false;
     for (const part of parts) {
       const range = whole ?? parseTerm(part);
@@ -112,25 +154,27 @@ export function parseSearch(query: string): ParsedSearch {
       else chain.words.push(part);
     }
   }
-  return { chains, kinds };
+  flush();
+  return { alternatives };
 }
 
 export function matchesMaterialSearch(
   item: { name: string; rarity: MaterialRarity; quality: number | null; isGem: boolean },
   search: ParsedSearch | string,
 ): boolean {
-  const { chains, kinds } = typeof search === "string" ? parseSearch(search) : search;
-  if (kinds.length && !kinds.includes(item.isGem ? "gem" : "ore")) return false;
+  const { alternatives } = typeof search === "string" ? parseSearch(search) : search;
+  if (!alternatives.length) return true;
   const name = item.name.toLowerCase();
   const label = rarityLabel(item.rarity).toLowerCase();
   const rank = RANKED.indexOf(item.rarity);
+  const itemKind: MaterialKind = item.isGem ? "gem" : "ore";
   const rangeHit = (range: RangeFilter) => {
-    if (range.kind === "rarity") return rank >= range.min && rank <= range.max && rank >= 0;
+    if (range.kind === "rarity") return rank >= 0 && rank >= range.min && rank <= range.max;
     if (item.quality == null) return false;
     const value = range.kind === "band" ? bandForQuality(item.quality).band : item.quality;
     return value >= range.min && value <= range.max;
   };
-  return chains.every((chain) => {
+  const chainHit = (chain: Chain) => {
     const wordsOk =
       !chain.words.length ||
       chain.words.some((word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)));
@@ -139,5 +183,11 @@ export function matchesMaterialSearch(
       const ofKind = chain.ranges.filter((range) => range.kind === kind);
       return !ofKind.length || ofKind.some(rangeHit);
     });
-  });
+  };
+  return alternatives.some(
+    (alt) =>
+      (!alt.kinds.length || alt.kinds.includes(itemKind)) &&
+      !alt.notKinds.includes(itemKind) &&
+      alt.chains.every((chain) => chainHit(chain) !== chain.negate),
+  );
 }

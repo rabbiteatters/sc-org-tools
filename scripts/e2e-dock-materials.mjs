@@ -125,6 +125,33 @@ try {
   if (commaMixed.length < 1 || commaMixed.some((c) => !["epic", "legendary"].includes(c.rarity) || !(c.quality >= 900))) {
     fail("Comma between different kinds should require both");
   }
+  for (const term of ["common and uncommon", "common & uncommon"]) {
+    await search.fill(term);
+    const seen = new Set((await cellInfo()).map((c) => c.rarity));
+    if (seen.size !== 2) fail(`"${term}" should join like +`);
+  }
+  await search.fill("legendary or >900");
+  const orRows = await cellInfo();
+  const orLegendary = orRows.filter((c) => c.rarity === "legendary").length;
+  const orHigh = orRows.filter((c) => c.quality > 900).length;
+  if (orRows.some((c) => c.rarity !== "legendary" && !(c.quality > 900)) || !orLegendary || !orHigh) {
+    fail("or should union different kinds");
+  }
+  await search.fill("legendary | >900");
+  if ((await cellInfo()).length !== orRows.length) fail("| should equal or");
+  await search.fill("not common");
+  const notCommon = await cellInfo();
+  if (!notCommon.length || notCommon.some((c) => c.rarity === "common")) fail("not should negate a term");
+  await search.fill("!common");
+  if ((await cellInfo()).length !== notCommon.length) fail("! should equal not");
+  await search.fill("not common + uncommon");
+  if ((await cellInfo()).some((c) => ["common", "uncommon"].includes(c.rarity))) fail("not should negate a joined group");
+  await search.fill("gems not legendary");
+  const gemNot = await cellInfo();
+  const gemNotMarks = await gemMarks();
+  if (!gemNot.length || gemNot.some((c) => c.rarity === "legendary") || gemNotMarks.some((m) => !m)) fail("gems not legendary");
+  await search.fill("not gems");
+  if ((await gemMarks()).some((m) => m)) fail("not gems should hide gems");
   await search.fill("common uncommon");
   if ((await cellInfo()).length !== 0) fail("Space-separated rarity words should still all have to match");
   await search.fill("");
