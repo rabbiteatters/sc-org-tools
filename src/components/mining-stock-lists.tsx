@@ -435,7 +435,7 @@ export function StockLists({
             {mode === "mixed"
               ? " · grey = none refined; RAW = unrefined stock only"
               : " · grey = none in storage"}
-            {" "}· hover a name for details
+            {" "}· quantities in SCU · hover a name for details
           </span>
         </span>
         <div className="stock-controls">

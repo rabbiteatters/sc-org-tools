@@ -1883,6 +1883,7 @@ a {
 .stock-grid {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-2) var(--space-1);
   margin: 0;
   padding: 0;
@@ -2010,6 +2011,15 @@ a {
 
   .stock-qty {
     text-align: left;
+  }
+
+  /* Too little room: keep name, quality and quantity, drop the rest. The unit
+     is stated in the toolbar and in the hover hint. */
+  .stock-unit,
+  .stock-gem,
+  .stock-cell-empty .stock-quality,
+  .stock-cell-empty .stock-qty {
+    display: none;
   }
 
   .stock-raw {
