@@ -9,7 +9,7 @@ import { RepView } from "@/components/views/rep-view";
 import { StorageView } from "@/components/views/storage-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import { craftMaterialNames } from "@/lib/craft-materials";
-import { materialInventory } from "@/lib/holdings";
+import { materialInventory, minableInventory } from "@/lib/holdings";
 import { craftedItemNames, lootItemNames } from "@/lib/storage-items";
 import { buildLocationOptions } from "@/lib/location-groups";
 import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
@@ -82,27 +82,20 @@ export function PreviewMiningPage() {
   const state = usePreviewState();
   const derived = useDerived(state);
   const minables = useSnapshot("minables");
-  const catalog = useSnapshot("craft-catalog");
-  const craftMaterials = useMemo(
-    () =>
-      craftMaterialNames([
-        ...(catalog.status === "ready" ? catalog.data.recipes : []),
-        ...state.blueprints,
-      ]),
-    [catalog, state.blueprints],
-  );
 
-  if (minables.status !== "ready" || catalog.status !== "ready") {
-    return <Pending active="mining" results={[minables, catalog]} />;
+  if (minables.status !== "ready") {
+    return <Pending active="mining" results={[minables]} />;
   }
   return (
     <MiningView
       entries={derived.entries}
-      inventory={materialInventory(derived.inventory, state.stock, derived.entries)}
+      inventory={minableInventory(
+        materialInventory(derived.inventory, state.stock, derived.entries),
+        minables.data,
+      )}
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
-      craftMaterials={craftMaterials}
     />
   );
 }

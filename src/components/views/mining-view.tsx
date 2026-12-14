@@ -19,7 +19,6 @@ type MiningViewProps = {
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
-  craftMaterials?: string[];
 };
 
 export function MiningView({
@@ -28,7 +27,6 @@ export function MiningView({
   minables,
   oreQuality,
   locations,
-  craftMaterials,
 }: MiningViewProps) {
   return (
     <MiningSearchProvider>
@@ -44,7 +42,6 @@ export function MiningView({
         minables={minables}
         inventory={inventory}
         entries={entries}
-        craftMaterials={craftMaterials}
       />
 
       <MiningTabs

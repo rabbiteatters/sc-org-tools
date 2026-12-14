@@ -43,16 +43,21 @@ try {
     ["minables", "craft-catalog"].map((name) => fetch(`${base}/preview-data/${name}.json`).then((r) => r.json())),
   );
   const strip = (name) => name.replace(/\s*\((ore|raw)\)\s*$/i, "").trim().toLowerCase();
-  const expected = new Set([
-    ...minablesData.materials.map((m) => strip(m.name)),
-    ...catalogData.recipes
+  const minable = new Set(minablesData.materials.map((m) => strip(m.name)));
+  const blueprintOnly = new Set(
+    catalogData.recipes
       .filter((recipe) => recipe.kind === "blueprint")
-      .flatMap((recipe) => recipe.materials.map(([name]) => strip(name))),
-  ]);
+      .flatMap((recipe) => recipe.materials.map(([name]) => strip(name)))
+      .filter((name) => !minable.has(name)),
+  );
   const shown = new Set(byMode.mixed.map((r) => strip(r.name)));
-  const missing = [...expected].filter((name) => !shown.has(name));
-  if (missing.length) fail(`Dock is missing minable or blueprint materials: ${missing.join(", ")}`);
-  if (!shown.has("pressurized ice")) fail("Blueprint-only materials should be listed");
+  const missing = [...minable].filter((name) => !shown.has(name));
+  if (missing.length) fail(`Dock is missing minable materials: ${missing.join(", ")}`);
+  const extra = [...shown].filter((name) => !minable.has(name));
+  if (extra.length) fail(`Dock should list only minable materials, also found: ${extra.join(", ")}`);
+  if (!blueprintOnly.has("pressurized ice") || shown.has("pressurized ice")) {
+    fail("Blueprint-only materials such as Pressurized Ice must not be in the dock");
+  }
 
   const search = dock.getByTestId("stock-search");
   await search.click();

@@ -1,4 +1,6 @@
 import type { InventoryRow } from "./inventory";
+import { baseMaterialName } from "./material-form";
+import type { MinablesPayload } from "./minable-types";
 import type { MiningEntry } from "./mining-types";
 import type { Holding, StockItem } from "./stock-types";
 
@@ -61,4 +63,20 @@ export function materialInventory(
     const key = row.material_name.toLowerCase();
     return !items.has(key) || mined.has(key);
   });
+}
+
+/**
+ * Mining only deals in minable materials: drops stocked rows for anything the
+ * minables list does not know (blueprint ingredients, items counted by hand).
+ */
+export function minableInventory(
+  inventory: InventoryRow[],
+  minables: MinablesPayload,
+): InventoryRow[] {
+  const known = new Set(
+    minables.materials.map((material) => baseMaterialName(material.name).toLowerCase()),
+  );
+  return inventory.filter((row) =>
+    known.has(baseMaterialName(row.material_name).toLowerCase()),
+  );
 }
