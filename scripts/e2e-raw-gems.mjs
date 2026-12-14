@@ -20,6 +20,12 @@ async function logHaul({ material, type, quantity, quality }) {
   const form = page.locator("#add-entry form");
   const input = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await input.click();
+  const isGem = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material);
+  await form
+    .getByTestId("run-material")
+    .first()
+    .locator(".selector-top .form-filter-btn", { hasText: isGem ? /^Gem \(/ : /^Ore \(/ })
+    .click();
   await input.fill(material);
   const option = page
     .locator(".material-selector-option", { hasText: material.replace(/ \((Ore|Raw)\)$/, "") })
@@ -37,7 +43,11 @@ async function logHaul({ material, type, quantity, quality }) {
     .click();
   await form.getByTestId("lot-quantity").first().fill(String(quantity));
   await form.getByTestId("lot-quality").first().fill(String(quality));
-  const kind = await form.locator('[aria-label^="Material type"] [aria-checked=true]').innerText();
+  await input.click();
+  const kind = (
+    await form.getByTestId("run-material").first().locator('.selector-top [aria-pressed=true]').innerText()
+  ).replace(/\s*\(\d+\)$/, "");
+  await page.locator("#add-entry h2").click();
   const expectedKind = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material) ? "Gem" : "Ore";
   if (kind !== expectedKind) throw new Error(`Type for ${material} should be ${expectedKind}, got ${kind}`);
   await form.getByRole("button", { name: "Add entry" }).click();
@@ -73,6 +83,7 @@ try {
   // Refined filter keeps gems (they are just refined materials with a marker)
   await openMenu();
   await page.locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^Refined \(/ }).click();
+  await page.locator("#add-entry [data-testid=run-material] .selector-top .form-filter-btn", { hasText: /^Gem \(/ }).click();
   await openMenu();
   await page.waitForSelector(".material-selector-menu");
   const refinedChips = await page
@@ -84,6 +95,7 @@ try {
   if (refinedChips < 1 || refinedGems < 1) {
     throw new Error(`Refined filter failed refined=${refinedChips} gems=${refinedGems}`);
   }
+  await page.locator("#add-entry [data-testid=run-material] .selector-top .form-filter-btn", { hasText: /^Ore \(/ }).click();
   const rawOnly = optionCount;
   const gemOnly = refinedGems;
 

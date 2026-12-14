@@ -1,5 +1,5 @@
 /**
- * Browser check for picked up (looted) items: Mined / Picked up source toggle,
+ * Browser check for picked up (looted) items: picked up stock added from the Storage page,
  * one-click quality 0 and 500, Picked up tag in the ledger, summaries and
  * inventory. Works against the real app and the static preview.
  * Usage: BASE_URL=http://127.0.0.1:3200 node scripts/e2e-picked-up.mjs
@@ -22,8 +22,27 @@ try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
   const openTab = (name) =>
     page.getByRole("tab", { name, exact: true }).click();
+
   await openTab("Add entry");
-  const form = page.locator("#add-entry form");
+  const mined = page.locator("#add-entry form");
+  assert(
+    (await mined.locator(".source-toggle").count()) === 0,
+    "the mining form no longer offers a source choice",
+  );
+  assert(
+    (await mined.locator("label.field", { hasText: "Stored at" }).count()) === 1,
+    "location is labelled Stored at",
+  );
+
+  await page.getByRole("link", { name: "Storage", exact: true }).first().click();
+  await page.waitForURL(/\/storage\/?$/);
+  await page.getByTestId("add-picked-up").click();
+  const form = page.getByTestId("picked-up-form").locator("form");
+  await form.waitFor();
+  assert(
+    (await form.locator(".source-toggle").count()) === 0,
+    "picked up form has no source choice",
+  );
 
   const materialInput = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await materialInput.click();
@@ -33,23 +52,8 @@ try {
     .first()
     .locator(".material-state-btn.form-badge-raw")
     .click();
-  await page.locator("#add-entry h2").click();
+  await page.locator("#picked-up-heading").click();
 
-  assert(
-    (await form.locator(".source-toggle [role=radio]").count()) === 2,
-    "source toggle should offer Mined and Picked up",
-  );
-  assert(
-    (await form.locator(".source-toggle [aria-checked=true]").innerText()) ===
-      "Mined",
-    "Mined should be the default source",
-  );
-  assert(
-    (await form.locator(".lot-band-select option").count()) === 9,
-    "mined mode offers the 8 per-ore bands in the band picker",
-  );
-
-  await form.getByRole("radio", { name: "Picked up" }).click();
   assert(
     (await form.locator(".lot-band-select").count()) === 0,
     "picked up mode must hide the per-ore band picker",
@@ -63,7 +67,7 @@ try {
 
   await form.getByTestId("lot-quantity").first().fill("7");
   assert(
-    await form.getByRole("button", { name: "Add entry" }).isDisabled(),
+    await form.getByRole("button", { name: "Add picked up" }).isDisabled(),
     "submit stays disabled until 0 or 500 is chosen",
   );
 
@@ -72,25 +76,20 @@ try {
     (await form.locator('.picked-up-choice[data-quality="500"]').getAttribute("aria-checked")) === "true",
     "500 choice should set quality 500",
   );
-  const tags = page.locator("#entry-list .entry-row .source-tag");
-  const before = await tags.count();
-  await form.getByRole("button", { name: "Add entry" }).click();
-  await page.waitForFunction(
-    (n) => document.querySelectorAll("#entry-list .entry-row .source-tag").length > n,
-    before,
-    { timeout: 20_000 },
-  );
+  await form.getByRole("button", { name: "Add picked up" }).click();
+  await form.getByText(/Picked up stock added/).waitFor({ timeout: 20_000 });
 
-  await form.getByRole("radio", { name: "Picked up" }).click();
   await form.locator('.picked-up-choice[data-quality="0"]').click();
   await form.getByTestId("lot-quantity").first().fill("4");
-  await form.getByRole("button", { name: "Add entry" }).click();
+  await form.getByRole("button", { name: "Add picked up" }).click();
   await page.waitForFunction(
-    (n) => document.querySelectorAll("#entry-list .entry-row .source-tag").length > n,
-    before + 1,
+    () => document.querySelectorAll('[data-testid="picked-up-form"] .form-success').length > 0,
+    undefined,
     { timeout: 20_000 },
   );
 
+  await page.getByRole("link", { name: "Mining", exact: true }).first().click();
+  await page.waitForURL((url) => !/\/storage/.test(url.pathname));
   await openTab("View entry list");
   const pickedRows = page.locator("#entry-list .entry-row", {
     has: page.locator(".source-tag"),
@@ -124,11 +123,6 @@ try {
 
   await pickedRows.first().getByRole("button", { name: "Edit" }).click();
   const edit = page.locator("#entry-list .entry-row form");
-  assert(
-    (await edit.locator(".source-toggle [aria-checked=true]").innerText()) ===
-      "Picked up",
-    "edit form should keep the Picked up source",
-  );
   assert(
     (await edit.locator(".picked-up-choice").count()) === 2,
     "edit form should show the 0 / 500 choices",

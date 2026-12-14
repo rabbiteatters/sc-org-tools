@@ -354,12 +354,14 @@ function StorageDetail({
   entries,
   holdings,
   crewmates,
+  onAddPickedUp,
 }: {
   material: StorageMaterial | undefined;
   name: string;
   entries: MiningEntry[];
   holdings: Holding[] | undefined;
   crewmates: Crewmate[];
+  onAddPickedUp?: (material: string) => void;
 }) {
   const stock = useMemo(() => stockByMaterialBand(entries), [entries]);
   const refining = useRefine();
@@ -392,10 +394,8 @@ function StorageDetail({
         (variant) => variant.name.toLowerCase() === latest.material_name.toLowerCase(),
       )
     : undefined;
-  const addEntryHref = miningHref("add", (latestVariant ?? material.variants[0]).name, {
-    location: latest?.location,
-    source: latest?.source,
-  });
+  const addName = (latestVariant ?? material.variants[0]).name;
+  const addEntryHref = miningHref("add", addName, { location: latest?.location });
   const multiple = material.variants.length > 1;
 
   return (
@@ -412,9 +412,20 @@ function StorageDetail({
       </div>
 
       <div className="form-actions">
-        <a className="btn-primary" href={addEntryHref}>
-          Add entry
-        </a>
+        {onAddPickedUp ? (
+          <button
+            type="button"
+            className="btn-primary"
+            data-testid="add-picked-up-material"
+            onClick={() => onAddPickedUp(addName)}
+          >
+            Add picked up
+          </button>
+        ) : (
+          <a className="btn-primary" href={addEntryHref}>
+            Add entry
+          </a>
+        )}
       </div>
 
       <dl className="detail-stats">
@@ -554,7 +565,10 @@ export function StoragePanel({
   crewmates,
   category = NO_CATEGORIES,
   includeEmpty,
+  onAddPickedUp,
 }: {
+  /** Storage page: adds picked up stock for a material instead of linking to the mining form. */
+  onAddPickedUp?: (material: string) => void;
   inventory: InventoryRow[];
   entries: MiningEntry[];
   /** Selected category keys (see item-category.ts); empty shows everything. */
@@ -856,6 +870,7 @@ export function StoragePanel({
             entries={selectedEntries}
             holdings={selectedHoldings}
             crewmates={crewmates ?? []}
+            onAddPickedUp={onAddPickedUp}
           />
         </div>
       ) : null}

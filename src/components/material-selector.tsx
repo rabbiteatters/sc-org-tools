@@ -33,10 +33,13 @@ type MaterialSelectorProps = {
   id?: string;
   allowCustom?: boolean;
   disabled?: boolean;
-  /** Hide the state and rarity filters until the menu is open (several selectors on one form). */
-  compact?: boolean;
+  /** Ore or gem, when the form owns that choice; the dropdown then offers only these two. */
+  kind?: MaterialKind;
+  onKindChange?: (kind: MaterialKind) => void;
 };
 
+export type MaterialKind = "ore" | "gem";
+type KindFilter = "all" | MaterialKind;
 type StateFilter = "all" | MaterialForm;
 type RarityFilter = "all" | MaterialRarity;
 
@@ -72,7 +75,8 @@ export function MaterialSelector({
   id,
   allowCustom = true,
   disabled = false,
-  compact = false,
+  kind,
+  onKindChange,
 }: MaterialSelectorProps) {
   const listboxId = useId();
   const generatedId = useId();
@@ -83,6 +87,17 @@ export function MaterialSelector({
   const [highlight, setHighlight] = useState(0);
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
+  const [ownKind, setOwnKind] = useState<KindFilter>("all");
+  const kindFilter: KindFilter = kind ?? ownKind;
+  const chooseKind = (next: KindFilter) => {
+    setOwnKind(next);
+    if (next !== "all") onKindChange?.(next);
+    setHighlight(0);
+    setOpen(true);
+  };
+
+  const inKind = (entry: Entry) =>
+    kindFilter === "all" || (kindFilter === "gem") === entry.isGem;
 
   useEffect(() => {
     setQuery(value);
@@ -129,25 +144,28 @@ export function MaterialSelector({
   const stateCounts = useMemo(() => {
     const counts = { raw: 0, refined: 0 };
     for (const entry of entries) {
+      if (!inKind(entry)) continue;
       if (entry.raw) counts.raw += 1;
       if (entry.refined) counts.refined += 1;
     }
     return counts;
-  }, [entries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, kindFilter]);
 
   const inState = (entry: Entry) =>
-    stateFilter === "all" || entry[stateFilter] != null;
+    (stateFilter === "all" || entry[stateFilter] != null) && inKind(entry);
 
   const rarityCounts = useMemo(() => {
     const counts = Object.fromEntries(
       RARITY_ORDER.map((r) => [r, 0]),
     ) as Record<MaterialRarity, number>;
     for (const entry of entries) {
-      if (stateFilter !== "all" && entry[stateFilter] == null) continue;
+      if (!inState(entry)) continue;
       counts[entry.rarity] += 1;
     }
     return counts;
-  }, [entries, stateFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries, stateFilter, kindFilter]);
 
   const filtered = useMemo(() => {
     const q = normalize(query);
@@ -163,7 +181,7 @@ export function MaterialSelector({
       })
       .slice(0, 120);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, query, stateFilter, rarityFilter]);
+  }, [entries, query, stateFilter, rarityFilter, kindFilter]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -240,12 +258,39 @@ export function MaterialSelector({
 
   let optionIndex = -1;
 
-  const filterRows = (
-    <>
-      <div className="form-filter-row" role="group" aria-label="Material state">
+  const kindCount = (wanted: MaterialKind) =>
+    entries.filter((entry) => (wanted === "gem") === entry.isGem).length;
+  const kindOptions: [KindFilter, string][] = [
+    ...(kind ? [] : ([["all", `All (${entries.length})`]] as [KindFilter, string][])),
+    ["ore", `Ore (${kindCount("ore")})`],
+    ["gem", `Gem (${kindCount("gem")})`],
+  ];
+  const inKindCount = entries.filter(inKind).length;
+
+  const typeTabs = (
+    <div className="selector-top" role="group" aria-label="Material type">
+      {kindOptions.map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          className={kindFilter === key ? "form-filter-btn active" : "form-filter-btn"}
+          aria-pressed={kindFilter === key}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => chooseKind(key)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const sideFilters = (
+    <div className="selector-side">
+      <p className="selector-side-title">State</p>
+      <div className="side-filter-list" role="group" aria-label="Material state">
         {(
           [
-            ["all", `All (${entries.length})`],
+            ["all", `All (${inKindCount})`],
             ["raw", `${formFilterLabel("raw")} (${stateCounts.raw})`],
             ["refined", `${formFilterLabel("refined")} (${stateCounts.refined})`],
           ] as const
@@ -257,7 +302,6 @@ export function MaterialSelector({
               stateFilter === key ? "form-filter-btn active" : "form-filter-btn"
             }
             aria-pressed={stateFilter === key}
-            disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setStateFilter(key);
@@ -269,14 +313,14 @@ export function MaterialSelector({
           </button>
         ))}
       </div>
-      <div className="form-filter-row rarity-filter-row" role="group" aria-label="Rarity">
+      <p className="selector-side-title">Rarity</p>
+      <div className="side-filter-list" role="group" aria-label="Rarity">
         <button
           type="button"
           className={
             rarityFilter === "all" ? "form-filter-btn active" : "form-filter-btn"
           }
           aria-pressed={rarityFilter === "all"}
-          disabled={disabled}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setRarityFilter("all");
@@ -298,7 +342,6 @@ export function MaterialSelector({
                 : `form-filter-btn rarity-btn rarity-btn-${rarity}`
             }
             aria-pressed={rarityFilter === rarity}
-            disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setRarityFilter(rarity);
@@ -310,13 +353,12 @@ export function MaterialSelector({
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 
   return (
     <div className="material-selector" ref={rootRef}>
       <input type="hidden" name={name} value={value} required={required} />
-      {compact ? null : filterRows}
       <div className="material-selector-control">
         <input
           id={inputId}
@@ -365,8 +407,13 @@ export function MaterialSelector({
       </div>
 
       {open ? (
-        <div className="material-selector-menu" id={listboxId} role="listbox">
-          {compact ? filterRows : null}
+        <div
+          className="material-selector-menu selector-columns"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {typeTabs}
+          {sideFilters}
+          <div className="selector-list" id={listboxId} role="listbox">
           {filtered.length === 0 ? (
             <p className="material-selector-empty">
               {allowCustom
@@ -438,6 +485,7 @@ export function MaterialSelector({
               </div>
             ))
           )}
+          </div>
         </div>
       ) : null}
     </div>

@@ -17,8 +17,6 @@ import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import {
-  MINING_SOURCES,
-  isPickedUpQuality,
   type MiningLotInput,
   type MiningRun,
   type MiningSource,
@@ -40,6 +38,10 @@ import { LotPickedUpQuality, LotQualityInput } from "@/components/quality-input"
 type MiningFormProps = {
   /** Entry to edit; omitted to add a new one. */
   run?: MiningRun;
+  /** Source of a new entry: mining runs are "mined"; the Storage page adds "picked_up" stock. */
+  source?: MiningSource;
+  /** Material to start the first block with. */
+  initialMaterial?: string | null;
   onDone?: () => void;
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
@@ -65,11 +67,6 @@ type MaterialDraft = {
   kind: Kind;
   lots: LotDraft[];
 };
-
-const KINDS: { value: Kind; label: string }[] = [
-  { value: "ore", label: "Ore" },
-  { value: "gem", label: "Gem" },
-];
 
 const FORMS: MaterialForm[] = ["raw", "refined"];
 
@@ -131,8 +128,20 @@ function draftsFromRun(
   return [...byMaterial.values()];
 }
 
+function prefilledMaterial(
+  name: string | null | undefined,
+  groups: Map<string, MaterialGroup<MinableMaterial>>,
+): MaterialDraft {
+  if (!name) return emptyMaterial();
+  const base = baseMaterialName(name);
+  const material = groups.has(base.toLowerCase()) ? base : name;
+  return { ...emptyMaterial(material, classifyMaterialForm({ name })), kind: kindFor(name) };
+}
+
 export function MiningForm({
   run,
+  source: newSource = "mined",
+  initialMaterial,
   onDone,
   minables,
   oreQuality,
@@ -155,7 +164,7 @@ export function MiningForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<number | null>(null);
-  const [source, setSource] = useState<MiningSource>(run?.source ?? "mined");
+  const source: MiningSource = run?.source ?? newSource;
   const [location, setLocation] = useState(run?.location ?? "");
   const [sessionName, setSessionName] = useState(run?.session_name ?? "");
   const [notes, setNotes] = useState(run?.notes ?? "");
@@ -163,7 +172,7 @@ export function MiningForm({
   const [materials, setMaterials] = useState<MaterialDraft[]>(() =>
     run
       ? draftsFromRun(run, (base) => groups.has(base.toLowerCase()))
-      : [emptyMaterial()],
+      : [prefilledMaterial(initialMaterial, groups)],
   );
 
   function formsFor(material: string): MaterialForm[] {
@@ -222,7 +231,7 @@ export function MiningForm({
       return {
         ...draft,
         material,
-        kind: changed ? kindFor(name) : draft.kind,
+        kind: changed && (picked || groups.has(base.toLowerCase())) ? kindFor(name) : draft.kind,
         lots: changed
           ? draft.lots.map((lot) => ({ ...lot, origName: undefined, form: fit(form) }))
           : draft.lots,
@@ -263,28 +272,9 @@ export function MiningForm({
             : draft,
         );
       });
-      const { location: prefillLocation, source: prefillSource } = route.params;
+      const { location: prefillLocation } = route.params;
       if (prefillLocation) setLocation(prefillLocation);
-      if (MINING_SOURCES.some((option) => option.value === prefillSource)) {
-        applySource(prefillSource as MiningSource);
-      }
     }
-  }
-
-  function applySource(next: MiningSource) {
-    setSource(next);
-    setMaterials((current) =>
-      current.map((draft) => ({
-        ...draft,
-        lots: draft.lots.map((lot) => {
-          const value = Number(lot.quality);
-          const keep =
-            lot.quality.trim() !== "" &&
-            (next === "picked_up" ? isPickedUpQuality(value) : !isPickedUpQuality(value));
-          return keep ? lot : { ...lot, quality: "" };
-        }),
-      })),
-    );
   }
 
   const lotCount = materials.reduce((sum, draft) => sum + draft.lots.length, 0);
@@ -374,36 +364,17 @@ export function MiningForm({
       <OreQualityStatusBanner payload={oreQuality} />
 
       <div className="form-grid">
-        <div className="field field-span">
-          <span>Source</span>
-          <div className="source-toggle" role="radiogroup" aria-label="Source">
-            {MINING_SOURCES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={source === option.value}
-                className={
-                  source === option.value ? "form-filter-btn active" : "form-filter-btn"
-                }
-                onClick={() => option.value !== source && applySource(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <label className="field">
-          <span>Location</span>
+          <span>Stored at</span>
           <LocationSelector
             value={location}
             onChange={setLocation}
             locations={locations}
-            placeholder="Search Lyria, Port Tressler, Pyro…"
+            placeholder="Where is it stored? Search Lyria, Port Tressler…"
           />
         </label>
 
+        {pickedUp ? null : (
         <label className="field">
           <span>Session name</span>
           <input
@@ -414,6 +385,7 @@ export function MiningForm({
             autoComplete="off"
           />
         </label>
+        )}
 
         <label className="field">
           <span>Date and time</span>
@@ -449,31 +421,11 @@ export function MiningForm({
                     onChange={(name, picked) => chooseMaterial(draft.key, name, picked)}
                     materials={minables.materials}
                     placeholder="Search Quantainium, Bexalite…"
-                    compact
+                    kind={draft.kind}
+                    onKindChange={(next) =>
+                      updateMaterial(draft.key, (current) => ({ ...current, kind: next }))
+                    }
                   />
-                </div>
-                <div className="kind-toggle run-kind" role="radiogroup" aria-label={`Material type for ${label}`}>
-                  {KINDS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={draft.kind === option.value}
-                      className={
-                        draft.kind === option.value
-                          ? "form-filter-btn active"
-                          : "form-filter-btn"
-                      }
-                      onClick={() =>
-                        updateMaterial(draft.key, (current) => ({
-                          ...current,
-                          kind: option.value,
-                        }))
-                      }
-                    >
-                      {option.label}
-                    </button>
-                  ))}
                 </div>
                 {materials.length > 1 ? (
                   <button
@@ -615,8 +567,14 @@ export function MiningForm({
       {error ? <p className="form-error">{error}</p> : null}
       {added != null ? (
         <p className="form-success" role="status">
-          Entry added ({added} {added === 1 ? "lot" : "lots"}).{" "}
-          <a href="#entry-list">View entry list</a>
+          {pickedUp ? "Picked up stock added" : "Entry added"} ({added}{" "}
+          {added === 1 ? "lot" : "lots"}).
+          {pickedUp ? null : (
+            <>
+              {" "}
+              <a href="#entry-list">View entry list</a>
+            </>
+          )}
         </p>
       ) : null}
 
@@ -631,7 +589,7 @@ export function MiningForm({
               : undefined
           }
         >
-          {pending ? "Saving…" : run ? "Save changes" : "Add entry"}
+          {pending ? "Saving…" : run ? "Save changes" : pickedUp ? "Add picked up" : "Add entry"}
         </button>
         {run && onDone ? (
           <button

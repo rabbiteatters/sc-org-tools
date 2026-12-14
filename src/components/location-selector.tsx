@@ -198,53 +198,6 @@ export function LocationSelector({
   return (
     <div className="material-selector location-selector" ref={rootRef}>
       <input type="hidden" name={name} value={value} />
-      <div
-        className="form-filter-row"
-        role="group"
-        aria-label="Star system"
-      >
-        <button
-          type="button"
-          className={
-            systemFilter === "all"
-              ? "form-filter-btn active"
-              : "form-filter-btn"
-          }
-          aria-pressed={systemFilter === "all"}
-          disabled={disabled}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setSystemFilter("all");
-            setHighlight(0);
-            setOpen(true);
-          }}
-        >
-          All ({locations.length})
-        </button>
-        {SYSTEM_ORDER.filter((system) => systemCounts[system] > 0).map(
-          (system) => (
-            <button
-              key={system}
-              type="button"
-              className={
-                systemFilter === system
-                  ? "form-filter-btn active"
-                  : "form-filter-btn"
-              }
-              aria-pressed={systemFilter === system}
-              disabled={disabled}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setSystemFilter(system);
-                setHighlight(0);
-                setOpen(true);
-              }}
-            >
-              {SYSTEM_LABELS[system]} ({systemCounts[system]})
-            </button>
-          ),
-        )}
-      </div>
       <div className="material-selector-control">
         <input
           id={inputId}
@@ -301,7 +254,40 @@ export function LocationSelector({
       ) : null}
 
       {open ? (
-        <div className="material-selector-menu" id={listboxId} role="listbox">
+        <div
+          className="material-selector-menu selector-columns selector-no-top"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <div className="selector-side">
+            <p className="selector-side-title">Star system</p>
+            <div className="side-filter-list" role="group" aria-label="Star system">
+              {(
+                [
+                  ["all", `All (${locations.length})`],
+                  ...SYSTEM_ORDER.filter((system) => systemCounts[system] > 0).map(
+                    (system) =>
+                      [system, `${SYSTEM_LABELS[system]} (${systemCounts[system]})`] as const,
+                  ),
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={
+                    systemFilter === key ? "form-filter-btn active" : "form-filter-btn"
+                  }
+                  aria-pressed={systemFilter === key}
+                  onClick={() => {
+                    setSystemFilter(key);
+                    setHighlight(0);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="selector-list" id={listboxId} role="listbox">
           {optionCount === 0 ? (
             <p className="material-selector-empty">No matching locations.</p>
           ) : null}
@@ -370,6 +356,7 @@ export function LocationSelector({
               </button>
             </div>
           ) : null}
+          </div>
         </div>
       ) : null}
     </div>

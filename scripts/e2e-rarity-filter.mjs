@@ -14,7 +14,7 @@ try {
   const scope = page.locator("#add-entry");
   await scope.locator("[data-testid=run-material] .material-selector-control input").first().click();
   await page.waitForSelector(".material-selector-menu");
-  const rarityRow = scope.locator(".rarity-filter-row");
+  const rarityRow = scope.locator('.selector-side [aria-label="Rarity"]');
   const buttons = rarityRow.locator(".form-filter-btn");
   const labels = (await buttons.allInnerTexts()).map((text) => text.trim());
   const counts = Object.fromEntries(
@@ -32,7 +32,7 @@ try {
   }
 
   const result = { counts, unknownCount };
-  const formButtons = scope.locator("[data-testid=run-material] .form-filter-row:not(.rarity-filter-row) .form-filter-btn");
+  const formButtons = scope.locator('.selector-side [aria-label="Material state"] .form-filter-btn');
   const totalAll = await count(formButtons.filter({ hasText: /^All \(/ }).first());
   if (allRarityTotal !== totalAll) {
     throw new Error(`Rarity counts ${allRarityTotal} should add up to all materials ${totalAll}: ${labels.join(", ")}`);
