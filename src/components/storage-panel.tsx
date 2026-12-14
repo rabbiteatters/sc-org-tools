@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BandBadge, BandChip } from "@/components/quality-band";
+import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { InventoryRow } from "@/lib/inventory";
 import {
   baseMaterialName,
@@ -15,7 +16,6 @@ import {
 } from "@/lib/material-form";
 import {
   classifyMaterialRarity,
-  matchesMaterialQuery,
   rarityLabel,
   type MaterialRarity,
 } from "@/lib/material-rarity";
@@ -516,7 +516,7 @@ export function StoragePanel({
   const usedUpCount = rows.filter((row) => row.available <= 0).length;
 
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const search = parseSearch(query);
     return rows
       .filter((row) => showUsedUp || row.available > 0)
       .filter((row) => {
@@ -524,7 +524,12 @@ export function StoragePanel({
         if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
         return row.material.rarity === rarityFilter;
       })
-      .filter((row) => matchesMaterialQuery(row.material.name, row.material.rarity, needle))
+      .filter((row) =>
+        matchesMaterialSearch(
+          { name: row.material.name, rarity: row.material.rarity, quality: row.bestQuality },
+          search,
+        ),
+      )
       .sort((a, b) => compareRows(a, b, sort));
   }, [rows, query, rarityFilter, showUsedUp, sort]);
 
@@ -587,7 +592,8 @@ export function StoragePanel({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Quantainium, Gold, Legendary…"
+              placeholder="Quantainium, Legendary, rare+, >900…"
+              title="Ranges: rare+ epic- >rare common-rare · 900+ >800 <500 700-900 · b5+ >b4 b3-b6"
               autoComplete="off"
             />
           </label>

@@ -1,0 +1,105 @@
+import {
+  RARITY_ORDER,
+  rarityLabel,
+  type MaterialRarity,
+} from "@/lib/material-rarity";
+import { bandForQuality } from "@/lib/ore-quality-types";
+
+/**
+ * Material search: plain words match the name or a rarity label, and range
+ * terms filter by rarity, quality or band:
+ *   rare+  >=rare  >epic  <rare  common-rare      rarity
+ *   900+   >800    <=500  700-900                  highest quality (0-1000)
+ *   b5+    >b4     <b6    b3-b6                    quality band (1-8)
+ * "+" / ">=" mean at least, "-" / "<=" at most, ">" / "<" are exclusive.
+ */
+
+type RangeKind = "rarity" | "quality" | "band";
+
+type RangeFilter = { kind: RangeKind; min: number; max: number };
+
+type Operand = { kind: RangeKind; value: number };
+
+export type ParsedSearch = { words: string[]; ranges: RangeFilter[] };
+
+const RANKED: MaterialRarity[] = RARITY_ORDER.filter((rarity) => rarity !== "unknown");
+
+function parseOperand(text: string): Operand | null {
+  if (/^\d{1,4}$/.test(text)) {
+    const value = Number(text);
+    return value <= 1000 ? { kind: "quality", value } : null;
+  }
+  const band = /^b([1-8])$/.exec(text);
+  if (band) return { kind: "band", value: Number(band[1]) };
+  if (text.length >= 3) {
+    const index = RANKED.findIndex((rarity) => rarityLabel(rarity).toLowerCase().startsWith(text));
+    if (index >= 0) return { kind: "rarity", value: index };
+  }
+  return null;
+}
+
+function parseTerm(word: string): RangeFilter | null {
+  const between = /^([a-z0-9]+)-([a-z0-9]+)$/.exec(word);
+  if (between) {
+    const a = parseOperand(between[1]);
+    const b = parseOperand(between[2]);
+    if (a && b && a.kind === b.kind) {
+      return { kind: a.kind, min: Math.min(a.value, b.value), max: Math.max(a.value, b.value) };
+    }
+    return null;
+  }
+  const single = /^(>=|<=|>|<)?([a-z0-9]+)([+-])?$/.exec(word);
+  if (!single) return null;
+  const [, op, operandText, suffix] = single;
+  if ((!op && !suffix) || (op && suffix)) return null;
+  const operand = parseOperand(operandText);
+  if (!operand) return null;
+  const { kind, value } = operand;
+  const top = kind === "rarity" ? RANKED.length - 1 : kind === "band" ? 8 : 1000;
+  const bottom = kind === "band" ? 1 : 0;
+  switch (op ?? suffix) {
+    case ">=":
+    case "+":
+      return { kind, min: value, max: top };
+    case "<=":
+    case "-":
+      return { kind, min: bottom, max: value };
+    case ">":
+      return { kind, min: value + 1, max: top };
+    default:
+      return { kind, min: bottom, max: value - 1 };
+  }
+}
+
+export function parseSearch(query: string): ParsedSearch {
+  const words: string[] = [];
+  const ranges: RangeFilter[] = [];
+  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const range = parseTerm(word);
+    if (range) ranges.push(range);
+    else words.push(word);
+  }
+  return { words, ranges };
+}
+
+export function matchesMaterialSearch(
+  item: { name: string; rarity: MaterialRarity; quality: number | null },
+  search: ParsedSearch | string,
+): boolean {
+  const { words, ranges } = typeof search === "string" ? parseSearch(search) : search;
+  const name = item.name.toLowerCase();
+  const label = rarityLabel(item.rarity).toLowerCase();
+  const wordsOk = words.every(
+    (word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)),
+  );
+  if (!wordsOk) return false;
+  return ranges.every((range) => {
+    if (range.kind === "rarity") {
+      const rank = RANKED.indexOf(item.rarity);
+      return rank >= 0 && rank >= range.min && rank <= range.max;
+    }
+    if (item.quality == null) return false;
+    const value = range.kind === "band" ? bandForQuality(item.quality).band : item.quality;
+    return value >= range.min && value <= range.max;
+  });
+}

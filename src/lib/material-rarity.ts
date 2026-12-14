@@ -77,24 +77,6 @@ export function rarityLabel(rarity: MaterialRarity): string {
   return rarity.charAt(0).toUpperCase() + rarity.slice(1);
 }
 
-/**
- * Search match for a material: every whitespace-separated word must be in the
- * name, or (3+ letters) start the rarity label, so "legendary" or "epic gold" work.
- */
-export function matchesMaterialQuery(
-  name: string,
-  rarity: MaterialRarity,
-  query: string,
-): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return true;
-  const lowerName = name.toLowerCase();
-  const label = rarityLabel(rarity).toLowerCase();
-  return words.every(
-    (word) => lowerName.includes(word) || (word.length >= 3 && label.startsWith(word)),
-  );
-}
-
 export function classifyMaterialRarity(name: string): MaterialRarity {
   const base = baseMaterialName(name).toLowerCase();
   if (!base) return "unknown";

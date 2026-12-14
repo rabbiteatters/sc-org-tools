@@ -81,6 +81,16 @@ try {
   if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
     throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
   }
+  await page.getByLabel("Search materials").fill("epic+");
+  const epicPlus = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
+    throw new Error(`epic+ should show epic and legendary only: ${epicPlus}`);
+  }
+  await page.getByLabel("Search materials").fill(">850");
+  const highValues = await page.locator("#storage .storage-row .band-badge-value").allInnerTexts();
+  if (highValues.length < 1 || highValues.some((text) => Number(text) <= 850)) {
+    throw new Error(`>850 should show highest quality above 850 only: ${highValues}`);
+  }
   await page.getByLabel("Search materials").fill("quantainium");
   if ((await rows.count()) < 1 || (await rows.count()) > 3) {
     throw new Error("Search should narrow the list to Quantainium");

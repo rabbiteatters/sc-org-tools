@@ -73,6 +73,33 @@ try {
   }
   await search.fill("");
 
+  const cellInfo = () =>
+    dock.locator("li.stock-cell").evaluateAll((items) =>
+      items.map((item) => ({
+        rarity: item.className.match(/rarity-badge-(\w+)/)?.[1],
+        quality: Number(item.querySelector(".stock-q")?.textContent?.replace(/\D/g, "") || NaN),
+      })),
+    );
+  const rangeCases = [
+    ["rare+", (c) => ["rare", "epic", "legendary"].includes(c.rarity)],
+    ["<rare", (c) => ["common", "uncommon"].includes(c.rarity)],
+    ["common-uncommon", (c) => ["common", "uncommon"].includes(c.rarity)],
+    ["900+", (c) => c.quality >= 900],
+    [">900", (c) => c.quality > 900],
+    ["<=800", (c) => c.quality <= 800],
+    ["700-900", (c) => c.quality >= 700 && c.quality <= 900],
+    ["b5+", (c) => c.quality >= 800],
+    ["epic+ 900+", (c) => ["epic", "legendary"].includes(c.rarity) && c.quality >= 900],
+  ];
+  for (const [term, ok] of rangeCases) {
+    await search.fill(term);
+    const cellsNow = await cellInfo();
+    if (cellsNow.length < 1) fail(`Range "${term}" matched nothing`);
+    const bad = cellsNow.filter((c) => !ok(c));
+    if (bad.length) fail(`Range "${term}" let through ${JSON.stringify(bad[0])}`);
+  }
+  await search.fill("");
+
   const bandsToggle = dock.getByTestId("stock-bands-toggle");
   if (await dock.getByTestId("stock-band-ref").count()) fail("Band reference should start closed");
   if ((await bandsToggle.getAttribute("aria-expanded")) !== "false") fail("Bands toggle should start collapsed");

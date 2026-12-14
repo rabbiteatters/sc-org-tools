@@ -13,13 +13,13 @@ import {
 import {
   RARITY_ORDER,
   classifyMaterialRarity,
-  matchesMaterialQuery,
   rarityLabel,
 } from "@/lib/material-rarity";
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { BandChip } from "@/components/quality-band";
+import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import {
   bandForQuality,
   bandLabel,
@@ -359,10 +359,16 @@ export function StockLists({
     [materials, mode],
   );
   const sorted = useMemo(() => {
-    const needle = query.trim();
-    const matching = needle
-      ? rows.filter((row) => matchesMaterialQuery(row.name, row.rarity, needle))
-      : rows;
+    const search = parseSearch(query);
+    const matching =
+      search.words.length || search.ranges.length
+        ? rows.filter((row) =>
+            matchesMaterialSearch(
+              { name: row.name, rarity: row.rarity, quality: row.bestQuality },
+              search,
+            ),
+          )
+        : rows;
     return sortRows(matching, sortKey, dir);
   }, [rows, sortKey, dir, query]);
   const completion = useMemo(() => {
@@ -470,7 +476,8 @@ export function StockLists({
           type="search"
           className="stock-search"
           data-testid="stock-search"
-          placeholder="Search materials or rarity"
+          placeholder="Search materials, rare+, >900…"
+          title="Ranges: rare+ epic- >rare common-rare · 900+ >800 <500 700-900 · b5+ >b4 b3-b6"
           aria-label="Filter dock materials"
           autoComplete="off"
           autoCapitalize="off"
