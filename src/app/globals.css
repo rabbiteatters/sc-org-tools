@@ -2547,7 +2547,21 @@ a {
   gap: var(--space-2);
 }
 
-.storage-sort select {
+.storage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.storage-meta .help-text {
+  margin: 0;
+}
+
+.storage-sort select,
+.storage-location select {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: 6px;

@@ -254,6 +254,25 @@ try {
   if (!phone.chipFirst) throw new Error("The rarity chip should stay in front of the name at 390px");
   await page.setViewportSize({ width: 1280, height: 900 });
 
+  const countBox = await page.getByTestId("storage-count").boundingBox();
+  const sortBox = await page.getByTestId("storage-sort-dock").boundingBox();
+  if (!countBox || !sortBox || sortBox.x < countBox.x + countBox.width || Math.abs(sortBox.y + sortBox.height / 2 - (countBox.y + countBox.height / 2)) > 14) {
+    throw new Error(`Sort should sit on the right, in line with the storage count: ${JSON.stringify({ countBox, sortBox })}`);
+  }
+
+  const locationFilter = page.getByTestId("storage-location");
+  const allCount = await rows.count();
+  await locationFilter.selectOption("Daymar");
+  const daymarNames = await page.locator("#storage .storage-row .storage-link").allInnerTexts();
+  if (!daymarNames.includes("Agricium") || !daymarNames.includes("Copper") || daymarNames.includes("Quantainium") || daymarNames.length >= allCount) {
+    throw new Error(`Location filter should keep only materials logged at Daymar: ${daymarNames}`);
+  }
+  if (!/at Daymar/.test(await page.getByTestId("storage-count").innerText())) {
+    throw new Error("Storage count should name the location filter");
+  }
+  await locationFilter.selectOption("");
+  if ((await rows.count()) !== allCount) throw new Error("Clearing the location filter should restore the list");
+
   await rows.first().click();
   await page.getByTestId("storage-detail").waitFor();
   if (!/^#storage\/Quantainium/.test(new URL(page.url()).hash)) {

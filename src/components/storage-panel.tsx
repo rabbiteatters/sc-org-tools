@@ -571,6 +571,7 @@ export function StoragePanel({
   const dockOrder = dockSort?.sort;
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
+  const [locationFilter, setLocationFilter] = useState("");
   const [usedUpToggle, setShowUsedUp] = useState(allItems);
   const showUsedUp = includeEmpty ?? usedUpToggle;
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
@@ -595,6 +596,21 @@ export function StoragePanel({
         .filter((row) => row.variants.length > 0),
     [materials, stateFilter],
   );
+  const locationOptions = useMemo(
+    () =>
+      [...new Set(entries.map((entry) => entry.location?.trim()).filter((value): value is string => Boolean(value)))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    [entries],
+  );
+  const locationKeys = useMemo(() => {
+    if (!locationFilter) return null;
+    return new Set(
+      entries
+        .filter((entry) => entry.location?.trim() === locationFilter)
+        .map((entry) => baseMaterialName(entry.material_name).toLowerCase()),
+    );
+  }, [entries, locationFilter]);
   const usedUpCount = rows.filter((row) => row.available <= 0).length;
 
   const visible = useMemo(() => {
@@ -602,6 +618,7 @@ export function StoragePanel({
     return rows
       .filter((row) => showUsedUp || row.available > 0)
       .filter((row) => matchesCategory(row.material.name, "material", category))
+      .filter((row) => !locationKeys || locationKeys.has(row.material.key))
       .filter((row) => {
         if (rarityFilter === "all") return true;
         if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
@@ -627,7 +644,7 @@ export function StoragePanel({
             )
           : compareRows(a, b, sort),
       );
-  }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder]);
+  }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder, locationKeys]);
 
   const selected = selectedKey
     ? materials.find((m) => m.key === selectedKey)
@@ -691,6 +708,7 @@ export function StoragePanel({
     query.trim() !== "" ||
     stateFilter !== "all" ||
     rarityFilter !== "all" ||
+    locationFilter !== "" ||
     category.length > 0;
 
   return (
@@ -745,6 +763,32 @@ export function StoragePanel({
               </button>
             ) : null}
           </div>
+          {locationOptions.length > 0 ? (
+            <label className="filter-group storage-location">
+              <span className="filter-label">Location</span>
+              <select
+                aria-label="Storage location"
+                data-testid="storage-location"
+                value={locationFilter}
+                onChange={(event) => setLocationFilter(event.target.value)}
+              >
+                <option value="">All locations</option>
+                {locationOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+
+        <div className="storage-meta">
+          <p className="help-text" role="status" data-testid="storage-count">
+            {visible.length} {visible.length === 1 ? "material" : "materials"}
+            {allItems ? "" : " in storage"}
+            {locationFilter ? ` at ${locationFilter}` : ""}
+          </p>
           {dockSort ? (
             <div className="storage-sort" data-testid="storage-sort-dock">
               <span className="filter-label">Sort by</span>
@@ -756,31 +800,26 @@ export function StoragePanel({
               />
             </div>
           ) : (
-          <label className="storage-sort">
-            <span className="filter-label">Sort by</span>
-            <select
-              aria-label="Sort by"
-              data-testid="storage-sort"
-              value={`${sort.key}:${sort.dir}`}
-              onChange={(event) => {
-                const [key, dir] = event.target.value.split(":");
-                setSort({ key: key as SortKey, dir: dir as SortState["dir"] });
-              }}
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="storage-sort">
+              <span className="filter-label">Sort by</span>
+              <select
+                aria-label="Sort by"
+                data-testid="storage-sort"
+                value={`${sort.key}:${sort.dir}`}
+                onChange={(event) => {
+                  const [key, dir] = event.target.value.split(":");
+                  setSort({ key: key as SortKey, dir: dir as SortState["dir"] });
+                }}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
-
-        <p className="help-text" role="status" data-testid="storage-count">
-          {visible.length} {visible.length === 1 ? "material" : "materials"}
-          {allItems ? "" : " in storage"}
-        </p>
 
         {visible.length === 0 ? (
           <p className="empty-state">
