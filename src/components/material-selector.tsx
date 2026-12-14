@@ -12,7 +12,6 @@ import {
   formLabel,
   groupByMaterial,
   FORM_ORDER,
-  type MaterialForm,
   type MaterialGroup,
 } from "@/lib/material-form";
 import {
