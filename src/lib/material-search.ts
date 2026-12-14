@@ -8,12 +8,12 @@ import { bandForQuality } from "@/lib/ore-quality-types";
 /**
  * Material search: plain words match the name or a rarity label, and range
  * terms filter by rarity, quality or band:
- *   rare+  >=rare  >epic  <rare  +rare  -epic  common-rare   rarity
- *   900+   >800    <=500  700-900                  highest quality (0-1000)
- *   b5+    >b4     <b6    b3-b6                    quality band (1-8)
- * Trailing "+" / "-" and ">=" / "<=" are inclusive; a leading "+" / "-" is the
- * same as ">" / "<" (exclusive), e.g. +rare = >rare, -900 = <900. A "+" between
- * two terms (or on its own) means "and": epic+900+  =  epic + 900+  =  epic 900+.
+ *   rare+  >rare  <epic  epic-  rare++  epic--  common-rare   rarity
+ *   900+   >800   <500   800--  700-900                       highest quality (0-1000)
+ *   b5+    >b4    <b6    b5++   b3-b6                         quality band (1-8)
+ * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
+ * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
+ * A "+" between two terms (or on its own) means "and": epic+900+ = epic + 900+ = epic 900+.
  */
 
 type RangeKind = "rarity" | "quality" | "band";
@@ -50,24 +50,24 @@ function parseTerm(word: string): RangeFilter | null {
     }
     return null;
   }
-  const single = /^(>=|<=|>|<|\+|-)?([a-z0-9]+)([+-])?$/.exec(word);
+  const single = /^(>=|<=|\+\+|--|>|<|\+|-)?([a-z0-9]+)(\+\+|--|\+|-)?$/.exec(word);
   if (!single) return null;
-  const [, rawOp, operandText, suffix] = single;
-  const op = rawOp === "+" ? ">" : rawOp === "-" ? "<" : rawOp;
-  if ((!op && !suffix) || (op && suffix)) return null;
+  const [, prefix, operandText, suffix] = single;
+  if ((!prefix && !suffix) || (prefix && suffix)) return null;
   const operand = parseOperand(operandText);
   if (!operand) return null;
   const { kind, value } = operand;
   const top = kind === "rarity" ? RANKED.length - 1 : kind === "band" ? 8 : 1000;
   const bottom = kind === "band" ? 1 : 0;
-  switch (op ?? suffix) {
+  switch (prefix ?? suffix) {
     case ">=":
-    case "+":
+    case "++":
       return { kind, min: value, max: top };
     case "<=":
-    case "-":
+    case "--":
       return { kind, min: bottom, max: value };
     case ">":
+    case "+":
       return { kind, min: value + 1, max: top };
     default:
       return { kind, min: bottom, max: value - 1 };

@@ -593,7 +593,7 @@ export function StoragePanel({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Quantainium, Legendary, rare+, >900…"
-              title="Ranges: rare+ epic- >rare +rare common-rare · 900+ >800 <500 -500 700-900 · b5+ >b4 b3-b6 · a+b = and"
+              title="Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · a+b = and"
               autoComplete="off"
             />
           </label>

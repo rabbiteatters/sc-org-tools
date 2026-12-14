@@ -81,10 +81,10 @@ try {
   if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
     throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
   }
-  await page.getByLabel("Search materials").fill("epic+");
+  await page.getByLabel("Search materials").fill("epic++");
   const epicPlus = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
   if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
-    throw new Error(`epic+ should show epic and legendary only: ${epicPlus}`);
+    throw new Error(`epic++ should show epic and legendary only: ${epicPlus}`);
   }
   await page.getByLabel("Search materials").fill(">850");
   const highValues = await page.locator("#storage .storage-row .band-badge-value").allInnerTexts();
