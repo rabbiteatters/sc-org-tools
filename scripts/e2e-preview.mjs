@@ -104,7 +104,7 @@ try {
       return Math.max(...tops.values());
     });
   const originalViewport = page.viewportSize();
-  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5], [390, 3]]) {
+  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5], [430, 5], [390, 5], [360, 5]]) {
     await page.setViewportSize({ width, height: 900 });
     const count = await perRow();
     if (count < expected) throw new Error(`Expected at least ${expected} materials per row at ${width}px, got ${count}`);
