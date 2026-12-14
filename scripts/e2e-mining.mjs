@@ -4,6 +4,16 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 
+const pickFilter = async (page, testId, labels) => {
+  await page.getByTestId(testId).click();
+  const menu = page.locator(".multi-dd[data-open] .category-menu");
+  await menu.waitFor();
+  for (const label of labels) {
+    await menu.locator(".category-option").filter({ hasText: new RegExp(`^${label}$`) }).locator("input").click();
+  }
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+};
 try {
   await page.goto(base, { waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
@@ -101,13 +111,32 @@ try {
   }
   await page.getByTestId("stock-sort-dir").click();
 
-  await page.getByRole("button", { name: "Rare+", exact: true }).click();
-  for (const text of await page.locator("#storage .rarity-chip").allInnerTexts()) {
+  await pickFilter(page, "storage-filter-rarity", ["Rare", "Epic", "Legendary"]);
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "3 selected") {
+    throw new Error("Rarity dropdown should summarise a multi selection");
+  }
+  const rareChips = await page.locator("#storage .rarity-chip").allInnerTexts();
+  if (rareChips.length < 3 || new Set(rareChips.map((t) => t.toLowerCase())).size < 2) {
+    throw new Error(`Rarity multi-select should show several rarities: ${rareChips}`);
+  }
+  for (const text of rareChips) {
     if (!/rare|epic|legendary/i.test(text)) {
-      throw new Error(`Rare+ filter let ${text} through`);
+      throw new Error(`Rarity filter let ${text} through`);
     }
   }
-  await page.getByRole("button", { name: "All", exact: true }).first().click();
+  await pickFilter(page, "storage-filter-state", ["Refined"]);
+  if ((await page.locator("#storage .storage-table thead th").allInnerTexts()).some((t) => /unrefined/i.test(t))) {
+    throw new Error("Refined-only state filter should hide the Unrefined column");
+  }
+  await page.getByTestId("storage-filter-state").click();
+  await page.locator(".multi-dd[data-open] .category-option-all input").click();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("storage-filter-rarity").click();
+  await page.locator(".multi-dd[data-open] .category-option-all input").click();
+  await page.keyboard.press("Escape");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "All") {
+    throw new Error("All should clear the rarity dropdown");
+  }
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
   if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {
@@ -186,6 +215,7 @@ try {
 
   await page.getByTestId("stock-search").fill("");
   const zebra = async (theme) => {
+    await page.mouse.move(0, 0);
     await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
     return page.evaluate(() => {
       const paint = (css) => {
@@ -260,9 +290,8 @@ try {
     throw new Error(`Sort should sit on the right, in line with the storage count: ${JSON.stringify({ countBox, sortBox })}`);
   }
 
-  const locationFilter = page.getByTestId("storage-location");
   const allCount = await rows.count();
-  await locationFilter.selectOption("Daymar");
+  await pickFilter(page, "storage-filter-location", ["Daymar"]);
   const daymarNames = await page.locator("#storage .storage-row .storage-link").allInnerTexts();
   if (!daymarNames.includes("Agricium") || !daymarNames.includes("Copper") || daymarNames.includes("Quantainium") || daymarNames.length >= allCount) {
     throw new Error(`Location filter should keep only materials logged at Daymar: ${daymarNames}`);
@@ -270,7 +299,14 @@ try {
   if (!/at Daymar/.test(await page.getByTestId("storage-count").innerText())) {
     throw new Error("Storage count should name the location filter");
   }
-  await locationFilter.selectOption("");
+  await pickFilter(page, "storage-filter-location", ["Cellin"]);
+  const twoPlaces = await page.locator("#storage .storage-row .storage-link").allInnerTexts();
+  if (!twoPlaces.includes("Titanium") || !twoPlaces.includes("Agricium")) {
+    throw new Error(`Location filter should accept several places: ${twoPlaces}`);
+  }
+  await page.getByTestId("storage-filter-location").click();
+  await page.locator(".multi-dd[data-open] .category-option-all input").click();
+  await page.keyboard.press("Escape");
   if ((await rows.count()) !== allCount) throw new Error("Clearing the location filter should restore the list");
 
   await rows.first().click();

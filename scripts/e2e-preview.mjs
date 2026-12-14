@@ -34,6 +34,16 @@ function step(name) {
   console.log(JSON.stringify({ ok: true, step: name }));
 }
 
+const pickFilter = async (page, testId, labels) => {
+  await page.getByTestId(testId).click();
+  const menu = page.locator(".multi-dd[data-open] .category-menu");
+  await menu.waitFor();
+  for (const label of labels) {
+    await menu.locator(".category-option").filter({ hasText: new RegExp(`^${label}$`) }).locator("input").click();
+  }
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+};
 try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
@@ -235,7 +245,7 @@ try {
   if (!/Quantainium/.test(firstRow) || !/legendary/i.test(firstRow) || !/12/.test(firstRow)) {
     throw new Error(`Storage should list Quantainium first (rarity desc): ${firstRow}`);
   }
-  await page.getByRole("button", { name: "Rare+", exact: true }).click();
+  await pickFilter(page, "storage-filter-rarity", ["Rare", "Epic", "Legendary"]);
   if ((await storageRows.count()) !== 5) {
     throw new Error(`Rare+ should show 5 demo materials, got ${await storageRows.count()}`);
   }

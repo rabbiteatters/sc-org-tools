@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
 import { MaterialSortControls } from "@/components/material-sort-controls";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
@@ -68,8 +69,6 @@ type StorageRow = {
 
 type SortKey = "name" | "rarity" | "raw" | "refined" | "quality";
 type SortState = { key: SortKey; dir: "asc" | "desc" };
-type StateFilter = "all" | MaterialForm;
-type RarityFilter = "all" | "rare-plus" | MaterialRarity;
 
 const RARITY_RANK: Record<MaterialRarity, number> = {
   unknown: 0,
@@ -80,22 +79,17 @@ const RARITY_RANK: Record<MaterialRarity, number> = {
   legendary: 5,
 };
 
-const RARE_PLUS: MaterialRarity[] = ["rare", "epic", "legendary"];
-
-const RARITY_FILTERS: { key: RarityFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "rare-plus", label: "Rare+" },
-  { key: "legendary", label: "Legendary" },
-  { key: "epic", label: "Epic" },
-  { key: "rare", label: "Rare" },
-  { key: "uncommon", label: "Uncommon" },
-  { key: "common", label: "Common" },
+const RARITY_FILTERS: { value: MaterialRarity; label: string }[] = [
+  { value: "legendary", label: "Legendary" },
+  { value: "epic", label: "Epic" },
+  { value: "rare", label: "Rare" },
+  { value: "uncommon", label: "Uncommon" },
+  { value: "common", label: "Common" },
 ];
 
-const STATE_FILTERS: { key: StateFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "raw", label: formFilterLabel("raw") },
-  { key: "refined", label: formFilterLabel("refined") },
+const STATE_FILTERS: { value: MaterialForm; label: string }[] = [
+  { value: "raw", label: formFilterLabel("raw") },
+  { value: "refined", label: formFilterLabel("refined") },
 ];
 
 const DEFAULT_SORT: SortState = { key: "rarity", dir: "desc" };
@@ -569,9 +563,9 @@ export function StoragePanel({
   const query = shared?.query ?? "";
   const dockSort = sortFromDock && shared ? shared : null;
   const dockOrder = dockSort?.sort;
-  const [stateFilter, setStateFilter] = useState<StateFilter>("all");
-  const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
-  const [locationFilter, setLocationFilter] = useState("");
+  const [stateFilter, setStateFilter] = useState<string[]>([]);
+  const [rarityFilter, setRarityFilter] = useState<string[]>([]);
+  const [locationFilter, setLocationFilter] = useState<string[]>([]);
   const [usedUpToggle, setShowUsedUp] = useState(allItems);
   const showUsedUp = includeEmpty ?? usedUpToggle;
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
@@ -589,7 +583,8 @@ export function StoragePanel({
           summarize(
             material,
             material.variants.filter(
-              (variant) => stateFilter === "all" || variant.form === stateFilter,
+              (variant) =>
+                stateFilter.length === 0 || stateFilter.includes(variant.form),
             ),
           ),
         )
@@ -604,10 +599,10 @@ export function StoragePanel({
     [entries],
   );
   const locationKeys = useMemo(() => {
-    if (!locationFilter) return null;
+    if (locationFilter.length === 0) return null;
     return new Set(
       entries
-        .filter((entry) => entry.location?.trim() === locationFilter)
+        .filter((entry) => locationFilter.includes(entry.location?.trim() ?? ""))
         .map((entry) => baseMaterialName(entry.material_name).toLowerCase()),
     );
   }, [entries, locationFilter]);
@@ -620,9 +615,7 @@ export function StoragePanel({
       .filter((row) => matchesCategory(row.material.name, "material", category))
       .filter((row) => !locationKeys || locationKeys.has(row.material.key))
       .filter((row) => {
-        if (rarityFilter === "all") return true;
-        if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
-        return row.material.rarity === rarityFilter;
+        return rarityFilter.length === 0 || rarityFilter.includes(row.material.rarity);
       })
       .filter((row) =>
         matchesMaterialSearch(
@@ -706,88 +699,55 @@ export function StoragePanel({
 
   const filtersActive =
     query.trim() !== "" ||
-    stateFilter !== "all" ||
-    rarityFilter !== "all" ||
-    locationFilter !== "" ||
+    stateFilter.length > 0 ||
+    rarityFilter.length > 0 ||
+    locationFilter.length > 0 ||
     category.length > 0;
 
   return (
     <div className="storage" data-detail={selectedName ? "open" : "closed"}>
       <div className="storage-list-pane">
         <div className="storage-toolbar">
-          <div className="filter-group" role="group" aria-label="Rarity">
-            <span className="filter-label">Rarity</span>
-            {RARITY_FILTERS.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={rarityFilter === option.key}
-                className={
-                  rarityFilter === option.key
-                    ? "form-filter-btn active"
-                    : "form-filter-btn"
-                }
-                onClick={() => setRarityFilter(option.key)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <div className="filter-group" role="group" aria-label="State">
-            <span className="filter-label">State</span>
-            {STATE_FILTERS.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={stateFilter === option.key}
-                className={
-                  stateFilter === option.key
-                    ? "form-filter-btn active"
-                    : "form-filter-btn"
-                }
-                onClick={() => setStateFilter(option.key)}
-              >
-                {option.label}
-              </button>
-            ))}
-            {usedUpCount > 0 && includeEmpty === undefined ? (
-              <button
-                type="button"
-                aria-pressed={showUsedUp}
-                className={
-                  showUsedUp ? "form-filter-btn active" : "form-filter-btn"
-                }
-                onClick={() => setShowUsedUp((value) => !value)}
-              >
-                {allItems ? "Empty" : "Used up"} ({usedUpCount})
-              </button>
-            ) : null}
-          </div>
+          <MultiSelectFilter
+            label="Rarity"
+            testId="storage-filter-rarity"
+            options={RARITY_FILTERS}
+            selected={rarityFilter}
+            onChange={setRarityFilter}
+          />
+          <MultiSelectFilter
+            label="State"
+            testId="storage-filter-state"
+            options={STATE_FILTERS}
+            selected={stateFilter}
+            onChange={setStateFilter}
+          />
           {locationOptions.length > 0 ? (
-            <label className="filter-group storage-location">
-              <span className="filter-label">Location</span>
-              <select
-                aria-label="Storage location"
-                data-testid="storage-location"
-                value={locationFilter}
-                onChange={(event) => setLocationFilter(event.target.value)}
-              >
-                <option value="">All locations</option>
-                {locationOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <MultiSelectFilter
+              label="Location"
+              testId="storage-filter-location"
+              allLabel="All locations"
+              options={locationOptions.map((option) => ({ value: option, label: option }))}
+              selected={locationFilter}
+              onChange={setLocationFilter}
+            />
+          ) : null}
+          {usedUpCount > 0 && includeEmpty === undefined ? (
+            <button
+              type="button"
+              aria-pressed={showUsedUp}
+              className={showUsedUp ? "form-filter-btn active" : "form-filter-btn"}
+              onClick={() => setShowUsedUp((value) => !value)}
+            >
+              {allItems ? "Empty" : "Used up"} ({usedUpCount})
+            </button>
           ) : null}
         </div>
-
         <div className="storage-meta">
           <p className="help-text" role="status" data-testid="storage-count">
             {visible.length} {visible.length === 1 ? "material" : "materials"}
             {allItems ? "" : " in storage"}
-            {locationFilter ? ` at ${locationFilter}` : ""}
+            {locationFilter.length > 0 ? ` at ${locationFilter.join(", ")}` : ""}
           </p>
           {dockSort ? (
             <div className="storage-sort" data-testid="storage-sort-dock">
@@ -833,10 +793,10 @@ export function StoragePanel({
               <thead>
                 <tr>
                   <SortHeader label="Material" sortKey="name" sort={sort} onSort={handleSort} plain={dockSort != null} />
-                  {stateFilter !== "refined" ? (
+                  {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
                     <SortHeader label={<>Unref<span className="th-extra">ined</span></>} sortKey="raw" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
                   ) : null}
-                  {stateFilter !== "raw" ? (
+                  {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
                     <SortHeader label={<>Ref<span className="th-extra">ined</span></>} sortKey="refined" sort={sort} onSort={handleSort} className="num" plain={dockSort != null} />
                   ) : null}
                   <SortHeader label={<>Highest<span className="th-extra"> quality</span></>} sortKey="quality" sort={sort} onSort={handleSort} plain={dockSort != null} />
@@ -875,12 +835,12 @@ export function StoragePanel({
                           </span>
                         ) : null}
                       </td>
-                      {stateFilter !== "refined" ? (
+                      {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
                         <td className="num">
                           {row.rawQuantity != null ? formatQty(row.rawQuantity) : "–"}
                         </td>
                       ) : null}
-                      {stateFilter !== "raw" ? (
+                      {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
                         <td className="num">
                           {row.refinedQuantity != null ? formatQty(row.refinedQuantity) : "–"}
                         </td>
