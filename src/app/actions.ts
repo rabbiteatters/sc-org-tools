@@ -2,85 +2,99 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  createMiningEntry,
-  deleteMiningEntry,
-  updateMiningEntry,
-  type MiningInput,
+  createMiningRun,
+  deleteMiningRun,
+  refineMiningLots,
+  undoRefineMiningLots,
+  updateMiningRun,
 } from "@/lib/mining";
-import type { MiningSource } from "@/lib/mining-types";
+import type { MiningRunInput, RefineItem, RefineResult, RefineUndo } from "@/lib/mining-types";
+import { setBaseLocation } from "@/lib/settings";
 
 export type ActionResult =
   | { ok: true }
   | { ok: false; error: string };
 
-function readForm(formData: FormData): MiningInput {
-  const quantity = Number(formData.get("quantity"));
-  const qualityText = String(formData.get("quality") ?? "").trim();
-  const oreQuality = qualityText === "" ? Number.NaN : Number(qualityText);
+function refresh() {
+  revalidatePath("/");
+  revalidatePath("/storage");
+  revalidatePath("/craft");
+}
+
+function fail(error: unknown, fallback: string): ActionResult {
   return {
-    materialName: String(formData.get("materialName") ?? ""),
-    materialType: String(formData.get("materialType") ?? ""),
-    quantity,
-    oreQuality,
-    source: String(formData.get("source") ?? "mined") as MiningSource,
-    location: String(formData.get("location") ?? ""),
-    sessionName: String(formData.get("sessionName") ?? ""),
-    notes: String(formData.get("notes") ?? ""),
-    minedAt: String(formData.get("minedAt") ?? ""),
+    ok: false,
+    error: error instanceof Error ? error.message : fallback,
   };
 }
 
-export async function addMiningEntryAction(
-  formData: FormData,
+export async function addMiningRunAction(
+  input: MiningRunInput,
 ): Promise<ActionResult> {
   try {
-    await createMiningEntry(readForm(formData));
-    revalidatePath("/");
-    revalidatePath("/craft");
+    await createMiningRun(input);
+    refresh();
     return { ok: true };
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Could not save entry.",
-    };
+    return fail(error, "Could not save entry.");
   }
 }
 
-export async function updateMiningEntryAction(
-  id: string,
-  formData: FormData,
+export async function updateMiningRunAction(
+  runId: string,
+  input: MiningRunInput,
 ): Promise<ActionResult> {
   try {
-    const updated = await updateMiningEntry(id, readForm(formData));
-    if (!updated) {
+    if (!(await updateMiningRun(runId, input))) {
       return { ok: false, error: "Entry not found." };
     }
-    revalidatePath("/");
-    revalidatePath("/craft");
+    refresh();
     return { ok: true };
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Could not update entry.",
-    };
+    return fail(error, "Could not update entry.");
   }
 }
 
-export async function deleteMiningEntryAction(
-  id: string,
+export async function deleteMiningRunAction(
+  runId: string,
 ): Promise<ActionResult> {
   try {
-    const deleted = await deleteMiningEntry(id);
-    if (!deleted) {
+    if (!(await deleteMiningRun(runId))) {
       return { ok: false, error: "Entry not found." };
     }
-    revalidatePath("/");
-    revalidatePath("/craft");
+    refresh();
     return { ok: true };
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Could not delete entry.",
-    };
+    return fail(error, "Could not delete entry.");
+  }
+}
+
+/** Marks lots refined at a refinery with a method; `quantity: null` refines the whole lot. */
+export async function refineLotsAction(
+  items: RefineItem[],
+): Promise<RefineResult> {
+  const result = await refineMiningLots(items);
+  if (result.ok || result.undo) refresh();
+  return result;
+}
+
+export async function undoRefineAction(
+  undo: RefineUndo[],
+): Promise<ActionResult> {
+  const result = await undoRefineMiningLots(undo);
+  refresh();
+  return result;
+}
+
+/** Sets (or with null clears) the org base location, the default refinery. */
+export async function setBaseLocationAction(
+  location: string | null,
+): Promise<ActionResult> {
+  try {
+    await setBaseLocation(location);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return fail(error, "Could not save the base location.");
   }
 }

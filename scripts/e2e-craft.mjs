@@ -7,9 +7,9 @@ const page = await browser.newPage();
 async function logHaul(material, quantity) {
   await page.goto(base, { waitUntil: "networkidle" });
   const form = page.locator("#add-run form");
-  await form.getByPlaceholder("Quantanium").fill(material);
-  await form.locator('input[name="quantity"]').fill(String(quantity));
-  await form.locator('input[name="quality"]').fill("800");
+  await form.getByPlaceholder("Search Quantainium").fill(material);
+  await form.getByTestId("lot-quantity").first().fill(String(quantity));
+  await form.getByTestId("lot-quality").first().fill("800");
   await form.getByRole("button", { name: "Add mining run" }).click();
   await page
     .locator("#runs")

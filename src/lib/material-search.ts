@@ -13,6 +13,8 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  *   b5+    >b4    <b6    b5++   b3-b6                         quality band (1-8)
  * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
  * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
+ * Plain words also match the logged location and the stocked state (raw, unrefined, refined),
+ * the same things the storage list filters on.
  * The exact words ore / gem (or ores / gems) filter by material type.
  * Operators: "or" (or |) starts an alternative search; "and" (or &, "+", ",")
  * joins terms as described below; "not" (or a leading !) negates the next term
@@ -166,6 +168,8 @@ export function matchesMaterialSearch(
     isGem: boolean;
     /** Extra text plain words may also match (location, notes, ...). */
     extra?: string;
+    /** Whole words (state names) a plain word may match from the start, so "refined" skips "unrefined". */
+    states?: string[];
   },
   search: ParsedSearch | string,
 ): boolean {
@@ -173,6 +177,7 @@ export function matchesMaterialSearch(
   if (!alternatives.length) return true;
   const name = item.name.toLowerCase();
   const extra = item.extra?.toLowerCase() ?? "";
+  const states = item.states ?? [];
   const label = rarityLabel(item.rarity).toLowerCase();
   const rank = RANKED.indexOf(item.rarity);
   const itemKind: MaterialKind = item.isGem ? "gem" : "ore";
@@ -189,6 +194,7 @@ export function matchesMaterialSearch(
         (word) =>
           name.includes(word) ||
           extra.includes(word) ||
+          (word.length >= 3 && states.some((state) => state.startsWith(word))) ||
           (word.length >= 3 && label.startsWith(word)),
       );
     if (!wordsOk) return false;

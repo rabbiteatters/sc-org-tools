@@ -51,5 +51,5 @@ export async function setShowEmpty(page, on) {
 
 /** Rows currently listed, whichever table the selection shows. */
 export function listedRows(page) {
-  return page.locator("[data-testid=items-table] .storage-row, [data-testid=storage-table] .storage-row");
+  return page.locator("[data-testid=items-table] .storage-row, [data-testid=storage-table] .storage-row:not([data-continued])");
 }

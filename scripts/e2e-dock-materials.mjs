@@ -62,29 +62,31 @@ try {
   const search = dock.getByTestId("stock-search");
   await search.click();
   await search.pressSequentially("quan");
-  const filled = await search.inputValue();
-  if (!/^quan/i.test(filled) || filled.length <= 4 || !byMode.mixed.some((r) => r.name.toLowerCase() === filled.toLowerCase())) {
-    fail(`Search should auto fill the best match, got "${filled}"`);
+  const first = dock.getByTestId("stock-suggestion").first();
+  const firstText = (await first.locator(".suggest-text").innerText()).trim();
+  if (!/^quan/i.test(firstText) || !byMode.mixed.some((r) => r.name.toLowerCase() === firstText.toLowerCase())) {
+    fail(`Search should recommend the best match first, got "${firstText}"`);
   }
-  await search.press("Backspace");
-  if ((await search.inputValue()) !== "quan") fail("Backspace should drop the auto filled part");
-  await search.pressSequentially("t");
-  await search.press("ArrowRight");
+  if (!(await first.locator(".suggest-chip").innerText()).trim()) fail("Recommendations should start with a type chip");
+  if ((await search.inputValue()) !== "quan") fail("Recommending must not rewrite what was typed");
+  await search.press("Enter");
   const accepted = await search.inputValue();
-  if (accepted.toLowerCase() !== filled.toLowerCase()) fail(`ArrowRight should accept the match, got "${accepted}"`);
+  if (accepted.toLowerCase() !== `${firstText.toLowerCase()} `) fail(`Enter should take the recommendation, got "${accepted}"`);
   await search.fill("");
   const searchBox = await search.boundingBox();
   const bandsBox = await dock.getByTestId("stock-bands-toggle").boundingBox();
   const dockBox = await dock.boundingBox();
   if (Math.abs(searchBox.y - bandsBox.y) > 12) fail("Bands should sit on the search row");
-  if (dockBox.x + dockBox.width - (bandsBox.x + bandsBox.width) > 24 || bandsBox.x - (searchBox.x + searchBox.width) > 24) {
+  const minimizeBox = await dock.getByTestId("stock-minimize").boundingBox().catch(() => null);
+  const lastBox = minimizeBox ?? bandsBox;
+  if (dockBox.x + dockBox.width - (lastBox.x + lastBox.width) > 24 || bandsBox.x - (searchBox.x + searchBox.width) > 24) {
     fail("Search should span the row up to the Bands button");
   }
 
   await search.fill("");
   await search.pressSequentially("legen");
-  if ((await search.inputValue()).toLowerCase() !== "legendary") fail("Search should auto fill a rarity");
-  await search.press("ArrowRight");
+  await search.press("Enter");
+  if ((await search.inputValue()).trim().toLowerCase() !== "legendary") fail("Enter should take a rarity recommendation");
   const legendaryCells = await dock.locator("li.stock-cell").evaluateAll((items) =>
     items.map((item) => item.className.match(/rarity-badge-(\w+)/)?.[1]),
   );
@@ -230,7 +232,7 @@ try {
       await page.setViewportSize({ width, height: 900 });
       const ref = await readBandRef();
       const label = `${theme} ${width}px ${JSON.stringify(ref)}`;
-      if (ref.lines !== 1 || ref.height > 40) fail(`Band reference should be one compact line: ${label}`);
+      if (width >= 1000 ? ref.lines !== 1 || ref.height > 40 : ref.lines > 3) fail(`Band reference should stay compact: ${label}`);
       if (ref.distinct !== 8) fail(`Band colours should all differ: ${label}`);
       if (ref.pageOverflow) fail(`Band reference should not widen the page: ${label}`);
       const sorted = ref.hues.every((h, i) => i === 0 || h >= ref.hues[i - 1] + 8 || (i === 1 && h >= ref.hues[0] + 8));

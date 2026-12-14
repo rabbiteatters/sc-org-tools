@@ -1,16 +1,24 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { DEFAULT_MATERIAL_SORT, type MaterialSort } from "@/lib/material-sort";
 import type { MiningTab } from "@/lib/mining-route";
 
-type MiningSearch = { query: string; setQuery: (query: string) => void };
+type MiningSearch = {
+  query: string;
+  setQuery: (query: string) => void;
+  /** Name / rarity order of the dock lists; the storage list keeps its own. */
+  sort: MaterialSort;
+  setSort: (sort: MaterialSort) => void;
+};
 
 const MiningSearchContext = createContext<MiningSearch | null>(null);
 
 /** One search shared by the dock bar, the storage table and the entry list. */
 export function MiningSearchProvider({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
-  const value = useMemo(() => ({ query, setQuery }), [query]);
+  const [sort, setSort] = useState<MaterialSort>(DEFAULT_MATERIAL_SORT);
+  const value = useMemo(() => ({ query, setQuery, sort, setSort }), [query, sort]);
   return <MiningSearchContext.Provider value={value}>{children}</MiningSearchContext.Provider>;
 }
 
@@ -34,7 +42,7 @@ export const SEARCH_CONTEXT: Record<MiningTab, { label: string; placeholder: str
   },
   storage: {
     label: "Filter storage and dock materials",
-    placeholder: "Search storage: Quantainium, Legendary, rare+, >900…",
-    title: `Filters the storage table and the dock. ${RANGE_HINT}`,
+    placeholder: "Search storage: Quantainium, Legendary, Daymar, refined, >900…",
+    title: `Filters the storage table and the dock. Plain words also match location and state (refined, unrefined). ${RANGE_HINT}`,
   },
 };

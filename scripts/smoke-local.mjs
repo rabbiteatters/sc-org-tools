@@ -55,7 +55,7 @@ const homeFormOk =
   homeHtml.includes(" refined)") &&
   homeHtml.includes("All rarities");
 console.log(
-  `home ${home.status} dark=${homeHtml.includes('data-theme="dark"')} selector=${homeHtml.includes("material-selector")} status=${homeHtml.includes("minables-status")} formSplit=${homeFormOk}`,
+  `home ${home.status} dark=${homeHtml.includes('data-theme="dark"')} selector=${homeHtml.includes("material-selector")} status=${homeHtml.includes("data-source-info")} formSplit=${homeFormOk}`,
 );
 if (!homeFormOk) {
   console.error("home missing Unrefined/Refined/rarity UI markers");

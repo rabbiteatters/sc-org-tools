@@ -1,8 +1,10 @@
 import { MiningSearchProvider } from "@/components/mining-search";
 import { MiningEntryList } from "@/components/mining-entry-list";
+import { DataSourceInfo } from "@/components/data-source-info";
 import { MiningForm } from "@/components/mining-form";
 import { StockDock } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
+import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -19,6 +21,8 @@ type MiningViewProps = {
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
+  /** Org base location, the default refinery for refining. */
+  baseLocation: string | null;
 };
 
 export function MiningView({
@@ -27,15 +31,17 @@ export function MiningView({
   minables,
   oreQuality,
   locations,
+  baseLocation,
 }: MiningViewProps) {
   return (
     <MiningSearchProvider>
+    <RefineSettingsProvider baseLocation={baseLocation} minables={minables}>
     <div className="app-shell">
       <SiteNav active="mining" />
 
       <PageHeader
         title="Mining"
-        description="Log mining runs, review entries and see org storage."
+        description="Log mining runs with several materials and qualities, mark ore refined and see org storage."
       />
 
       <StockDock
@@ -49,8 +55,9 @@ export function MiningView({
           <Panel
             headingId="add-run-heading"
             title="Add entry"
-            narrow
-            description="Pick a material and enter its in-game quality (0–1000)."
+            actions={<DataSourceInfo minables={minables} oreQuality={oreQuality} />}
+            actionsOnTitleRow
+            description="One run, any number of materials. Add a lot per quality (0–1000) and mark each unrefined or refined."
           >
             <MiningForm
               minables={minables}
@@ -63,7 +70,7 @@ export function MiningView({
           <Panel
             headingId="runs-heading"
             title="Entry list"
-            description="Newest first. Edit or delete to correct."
+            description="Newest first. Edit or delete to correct, and mark unrefined lots refined."
           >
             <MiningEntryList
               entries={entries}
@@ -79,7 +86,7 @@ export function MiningView({
             title="Storage"
             description="Org stock by material. Click one for bands and entries."
           >
-            <StoragePanel inventory={inventory} entries={entries} />
+            <StoragePanel inventory={inventory} entries={entries} nameRaritySort />
           </Panel>
         }
       />
@@ -88,6 +95,7 @@ export function MiningView({
         Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts.
       </footer>
     </div>
+    </RefineSettingsProvider>
     </MiningSearchProvider>
   );
 }
