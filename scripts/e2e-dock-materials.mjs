@@ -203,6 +203,44 @@ try {
   if (bandItems.length !== 8 || !/B1[\s\S]*0–399/.test(bandItems[0]) || !/B8[\s\S]*999–1000/.test(bandItems[7])) {
     fail(`Band reference wrong: ${JSON.stringify(bandItems)}`);
   }
+  const readBandRef = () =>
+    bandRef.evaluate((list) => {
+      const items = [...list.querySelectorAll("li")];
+      const tops = new Set(items.map((li) => Math.round(li.getBoundingClientRect().top)));
+      const colors = items.map((li) => getComputedStyle(li.querySelector(".band-badge")).color);
+      const hue = (css) => {
+        const [r, g, b] = css.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v) / 255);
+        const max = Math.max(r, g, b);
+        const d = max - Math.min(r, g, b);
+        if (!d) return 0;
+        const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return Math.round(((h * 60) + 360) % 360);
+      };
+      return {
+        lines: tops.size,
+        height: Math.round(list.getBoundingClientRect().height),
+        distinct: new Set(colors).size,
+        hues: colors.map(hue),
+        pageOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const ref = await readBandRef();
+      const label = `${theme} ${width}px ${JSON.stringify(ref)}`;
+      if (ref.lines !== 1 || ref.height > 40) fail(`Band reference should be one compact line: ${label}`);
+      if (ref.distinct !== 8) fail(`Band colours should all differ: ${label}`);
+      if (ref.pageOverflow) fail(`Band reference should not widen the page: ${label}`);
+      const sorted = ref.hues.every((h, i) => i === 0 || h >= ref.hues[i - 1] + 8 || (i === 1 && h >= ref.hues[0] + 8));
+      if (!sorted || ref.hues[0] > 15 || ref.hues[7] < 125 || ref.hues[7] > 175) {
+        fail(`Band colours should run from red to green in order: ${label}`);
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await bandsToggle.click();
   if (await bandRef.count()) fail("Band reference should close again");
 

@@ -565,7 +565,7 @@ export function StockLists({
           aria-label="Quality bands"
         >
           {QUALITY_BANDS.map((band) => (
-            <li key={band.band}>
+            <li key={band.band} className={bandTone(band.band)}>
               <BandChip band={band.band} />
               <span className="stock-band-range">{formatBandRange(band)}</span>
             </li>
