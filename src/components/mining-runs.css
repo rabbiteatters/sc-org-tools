@@ -359,7 +359,9 @@
 }
 
 .refine-field select,
-.refine-field input[type="number"] {
+.refine-field input[type="number"],
+.refine-output-row input,
+.refine-lot-output {
   min-width: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -371,7 +373,9 @@
 }
 
 .refine-field select:focus,
-.refine-field input:focus {
+.refine-field input:focus,
+.refine-output-row input:focus,
+.refine-lot-output:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
