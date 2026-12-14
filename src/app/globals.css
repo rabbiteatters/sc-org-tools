@@ -1890,20 +1890,23 @@ a {
 }
 
 .stock-cell {
+  --stock-font: 0.6875rem;
   display: grid;
   flex: none;
-  width: 5.9rem;
+  width: 8.6em;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "name name"
     "quality qty";
   align-items: center;
-  gap: 0 var(--space-1);
+  gap: 0 0.4em;
   min-width: 0;
-  padding: 0.1rem var(--space-2);
-  box-shadow: inset 2px 0 0 var(--tone);
-  font-size: 0.6875rem;
+  padding: 0.15em 0.6em;
+  box-shadow: inset 0.2em 0 0 var(--tone);
+  font-size: var(--stock-font);
   line-height: 1.25;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 .stock-cell:hover {
@@ -1931,10 +1934,10 @@ a {
 
 .stock-raw {
   flex: none;
-  padding: 0 0.2rem;
+  padding: 0 0.3em;
   border: 1px solid currentColor;
-  border-radius: 3px;
-  font-size: 0.5rem;
+  border-radius: 0.3em;
+  font-size: 0.75em;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.3;
@@ -1959,7 +1962,7 @@ a {
 .stock-gem {
   flex: none;
   color: var(--text-muted);
-  font-size: 0.6rem;
+  font-size: 0.85em;
 }
 
 .stock-quality {
@@ -1969,9 +1972,9 @@ a {
 }
 
 .stock-quality .band-badge {
-  padding: 0 0.25rem;
-  gap: 0.15rem;
-  font-size: 0.6rem;
+  padding: 0 0.3em;
+  gap: 0.2em;
+  font-size: 0.88em;
 }
 
 .stock-qty {
@@ -1983,21 +1986,28 @@ a {
 
 .stock-unit {
   color: var(--text-muted);
-  font-size: 0.5rem;
+  font-size: 0.75em;
 }
 
+/* Item size follows the screen: CSS px already absorb device DPI, so scale
+   with the viewport width on phones and bump it for touch tablets. */
 @media (max-width: 559px) {
   .stock-cell {
-    width: 5.6rem;
-    padding: 0.1rem 0.3rem;
+    --stock-font: clamp(0.6875rem, 2.9vw, 0.8125rem);
+    width: 8.2em;
+    padding-inline: 0.5em;
   }
+}
 
-  .stock-qty {
-    font-size: 0.625rem;
+@media (min-width: 560px) and (pointer: coarse) {
+  .stock-cell {
+    --stock-font: 0.75rem;
   }
+}
 
-  .stock-quality .band-badge {
-    padding: 0 0.2rem;
+@media (max-width: 559px) and (min-resolution: 2dppx) {
+  .stock-cell {
+    --stock-font: clamp(0.7rem, 3vw, 0.8125rem);
   }
 }
 
