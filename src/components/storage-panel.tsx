@@ -530,6 +530,7 @@ export function StoragePanel({
   holdings,
   crewmates,
   category = NO_CATEGORIES,
+  includeEmpty,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
@@ -540,6 +541,8 @@ export function StoragePanel({
   crewmates?: Crewmate[];
   /** Every material the org could stock; listed at 0 SCU when none is in storage. */
   catalogNames?: string[];
+  /** Set by the Storage page, which owns the "show empty" switch; hides the panel's own toggle. */
+  includeEmpty?: boolean;
 }) {
   const allItems = catalogNames != null;
   const route = useMiningRoute();
@@ -551,7 +554,8 @@ export function StoragePanel({
   const query = shared?.query ?? "";
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
-  const [showUsedUp, setShowUsedUp] = useState(allItems);
+  const [usedUpToggle, setShowUsedUp] = useState(allItems);
+  const showUsedUp = includeEmpty ?? usedUpToggle;
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const detailRef = useRef<HTMLDivElement>(null);
 
@@ -703,7 +707,7 @@ export function StoragePanel({
                 {option.label}
               </button>
             ))}
-            {usedUpCount > 0 ? (
+            {usedUpCount > 0 && includeEmpty === undefined ? (
               <button
                 type="button"
                 aria-pressed={showUsedUp}

@@ -5,7 +5,9 @@ import {
   categoryChip,
   clearCategories,
   closeMenu,
+  listedRows,
   openMenu,
+  setShowEmpty,
   subCount,
   toggleChip,
   toggleSub,
@@ -35,12 +37,43 @@ try {
   await page.getByTestId("items-table").waitFor();
 
   assert((await page.getByTestId("category-sidebar").count()) === 0, "The left sidebar should be gone");
-  assert((await page.getByTestId("category-bar").locator("svg.category-icon").count()) >= 10, "Every category chip should have an icon");
+  assert((await page.getByTestId("category-bar").locator("svg.category-icon").count()) >= 5, "Every category chip should have an icon");
   const barBox = await categoryBar(page).boundingBox();
   const tableBox = await page.getByTestId("items-table").boundingBox();
   assert(barBox.y + barBox.height <= tableBox.y, "Category bar should sit above the results");
 
-  const total = Number((await categoryBar(page).getByTestId("category-all").innerText()).match(/(\d+)\s*$/)?.[1]);
+  // Default: only items in storage, and every count matches what is listed.
+  const allCount = async () =>
+    Number((await categoryBar(page).getByTestId("category-all").innerText()).match(/(\d+)\s*$/)?.[1]);
+  const stockedTotal = await allCount();
+  assert(stockedTotal > 0 && stockedTotal < 100, `Default list should hold only stocked items, got ${stockedTotal}`);
+  assert((await page.getByTestId("show-empty").getAttribute("aria-pressed")) === "false", "Show empty starts off");
+  assert((await names()).length === stockedTotal, "All items count should equal the rows listed");
+  assert((await page.locator("[data-testid=items-table] .storage-row[data-empty]").count()) === 0, "No empty rows by default");
+  assert(!(await names()).includes("Ace Interceptor Helmet"), "Empty loot should be hidden by default");
+  assert((await categoryChip(page, "Armor").count()) === 0, "Groups with nothing in storage should have no chip");
+  const chipCounts = [];
+  for (const chip of await categoryBar(page).locator("[data-testid^=category-]:not([data-testid=category-all])").all()) {
+    const id = await chip.getAttribute("data-testid");
+    if (id.startsWith("category-picked")) continue;
+    const group = id.replace("category-", "");
+    const count = Number((await chip.innerText()).match(/(\d+)\s*(▾)?$/)?.[1]);
+    chipCounts.push(count);
+    if ((await chip.getAttribute("aria-haspopup")) === "true") {
+      assert((await subCount(page, group)) === count, `${group} dropdown total should equal its chip count`);
+      await toggleSub(page, group);
+      await closeMenu(page);
+    } else {
+      await toggleChip(page, group);
+    }
+    assert((await listedRows(page).count()) === count, `${group} rows should equal its count ${count}`);
+    await clearCategories(page);
+  }
+  assert(chipCounts.reduce((sum, n) => sum + n, 0) === stockedTotal, "Group counts should add up to the All items count");
+
+  await setShowEmpty(page, true);
+  await page.getByTestId("items-table").waitFor();
+  const total = await allCount();
   assert(total > 900, `All items should cover materials, loot and crafted gear, got ${total}`);
   assert(await categoryBar(page).getByTestId("category-all").getAttribute("aria-pressed") === "true", "All items starts selected");
   for (const group of ["Armor", "Weapons", "Ship components", "Materials", "Currency & medals"]) {
@@ -161,6 +194,18 @@ try {
   await page.getByTestId("items-table").waitFor();
   assert((await names()).length === total, "All items should restore the full list");
   assert((await categoryBar(page).locator("[data-testid^=category-picked-]").count()) === 0, "No picks badges after reset");
+
+  // Hiding empties again keeps a selected category visible, even with nothing in it.
+  await clearCategories(page);
+  await toggleSub(page, "Armor", "Helmets");
+  await closeMenu(page);
+  await setShowEmpty(page, false);
+  assert((await categoryChip(page, "Armor").count()) === 1, "A selected group keeps its chip when its items are hidden");
+  assert((await categoryBar(page).getByTestId("category-picked-Armor").count()) === 1, "Selection survives hiding empties");
+  assert((await listedRows(page).count()) === 0, "No stocked helmets, so no rows");
+  await clearCategories(page);
+  assert((await names()).length === stockedTotal, "All items should go back to the stocked list");
+  await setShowEmpty(page, true);
 
   // Phone width: bar wraps, no horizontal scroll, menu stays on screen.
   await page.setViewportSize({ width: 390, height: 844 });

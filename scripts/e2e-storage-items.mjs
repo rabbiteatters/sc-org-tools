@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-import { closeMenu, toggleSub } from "./storage-helpers.mjs";
+import { closeMenu, setShowEmpty, toggleSub } from "./storage-helpers.mjs";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3201/sc-org-tools";
 const browser = await chromium.launch();
@@ -27,7 +27,12 @@ try {
 
   assert((await page.getByRole("tab").count()) === 0, "Storage page should not have a tab row");
   assert(!/Shared \(\d+\)/.test(await page.locator("body").innerText()), "Shared (N) button should be gone");
-  assert((await rowCount()) > 900, `All items should list materials, loot and crafted gear, got ${await rowCount()}`);
+  assert((await rowCount()) < 100, `Only items in storage should be listed by default, got ${await rowCount()}`);
+  await search.fill("Venture Core");
+  assert((await rowFor("Venture Core").count()) === 0, "Empty loot should be hidden by default");
+  await search.fill("");
+  await setShowEmpty(page, true);
+  assert((await rowCount()) > 900, `Show empty should list materials, loot and crafted gear, got ${await rowCount()}`);
 
   await search.fill("Venture Core");
   assert((await rowFor("Venture Core").count()) === 1, "Loot item Venture Core should be listed");
@@ -63,6 +68,11 @@ try {
   await sharedOnly().click();
   assert((await rowCount()) === startShared, "Newly shared Venture Core should be offered");
   await sharedOnly().click();
+
+  await setShowEmpty(page, false);
+  await search.fill("Venture Core");
+  assert((await rowFor("Venture Core").count()) === 1, "Stocked Venture Core should stay listed once empties are hidden");
+  await search.fill("");
 
   await pickMaterials();
   await page.getByTestId("storage-table").waitFor();

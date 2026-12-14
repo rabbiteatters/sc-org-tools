@@ -166,9 +166,21 @@ function orderIndex(order: string[] | undefined, label: string): number {
   return index < 0 ? Number.MAX_SAFE_INTEGER : index;
 }
 
-/** Category tree with item counts; empty groups are omitted. */
-export function buildCategoryTree(items: { name: string; kind: ItemKind }[]): CategoryNode[] {
+/**
+ * Category tree with item counts; empty groups are omitted unless a key in
+ * `keep` selects them, so a selection never loses its chip.
+ */
+export function buildCategoryTree(
+  items: { name: string; kind: ItemKind }[],
+  keep: CategorySelection = NO_CATEGORIES,
+): CategoryNode[] {
   const groups = new Map<string, { count: number; subs: Map<string, number> }>();
+  for (const key of keep) {
+    const [group, sub] = key.split("/");
+    const entry = groups.get(group) ?? { count: 0, subs: new Map() };
+    if (sub && !entry.subs.has(sub)) entry.subs.set(sub, 0);
+    groups.set(group, entry);
+  }
   for (const { name, kind } of items) {
     const { group, sub } = categorizeItem(name, kind);
     const entry = groups.get(group) ?? { count: 0, subs: new Map() };

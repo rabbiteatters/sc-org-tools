@@ -42,3 +42,14 @@ export async function toggleChip(page, group) {
 export async function clearCategories(page) {
   await categoryBar(page).getByTestId("category-all").click();
 }
+
+/** The Storage page lists only stocked items until "Show empty" is on. */
+export async function setShowEmpty(page, on) {
+  const button = page.getByTestId("show-empty");
+  if (((await button.getAttribute("aria-pressed")) === "true") !== on) await button.click();
+}
+
+/** Rows currently listed, whichever table the selection shows. */
+export function listedRows(page) {
+  return page.locator("[data-testid=items-table] .storage-row, [data-testid=storage-table] .storage-row");
+}

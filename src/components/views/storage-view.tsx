@@ -7,13 +7,13 @@ import { MiningSearchProvider, useMiningSearch } from "@/components/mining-searc
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
-import { StockItemsPanel, type StorageItem } from "@/components/stock-items-panel";
+import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
 import { buildCategoryTree, isMaterialsOnly, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
-import { baseMaterialName } from "@/lib/material-form";
+import { inStockItems, itemDisplayName, itemKey, type StorageItem } from "@/lib/storage-items";
 import type { MiningEntry } from "@/lib/mining-types";
 import type { StockItem } from "@/lib/stock-types";
 
@@ -65,6 +65,7 @@ export function StorageView({
   craftedNames,
 }: StorageViewProps) {
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
+  const [showEmpty, setShowEmpty] = useState(false);
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
   const materials = useMemo(
     () => materialInventory(inventory, stock, entries),
@@ -75,19 +76,23 @@ export function StorageView({
     const seen = new Set<string>();
     const list: StorageItem[] = [];
     const add = (name: string, kind: StorageItem["kind"]) => {
-      const key = (kind === "material" ? baseMaterialName(name) : name.trim()).toLowerCase();
+      const key = itemKey(name, kind);
       if (!key || seen.has(key)) return;
       seen.add(key);
-      list.push({ name: kind === "material" ? baseMaterialName(name) : name.trim(), kind });
+      list.push({ name: itemDisplayName(name, kind), kind });
     };
     for (const name of materialNames) add(name, "material");
     for (const row of materials) add(row.material_name, "material");
     for (const name of lootNames) add(name, "loot");
     for (const name of craftedNames) add(name, "crafted");
+    for (const line of stock) add(line.item_name, line.category);
     return list;
-  }, [materialNames, materials, lootNames, craftedNames]);
+  }, [materialNames, materials, lootNames, craftedNames, stock]);
 
-  const tree = useMemo(() => buildCategoryTree(items), [items]);
+  const stocked = useMemo(() => inStockItems(items, inventory), [items, inventory]);
+  const listed = showEmpty ? items : stocked;
+  const hiddenCount = items.length - stocked.length;
+  const tree = useMemo(() => buildCategoryTree(listed, category), [listed, category]);
   const inMaterials = isMaterialsOnly(category);
 
   return (
@@ -97,33 +102,50 @@ export function StorageView({
 
         <PageHeader
           title="Org storage"
-          description="Everything the org holds: mined materials, lootable and crafted items. Members can hold stock and share it with the guild."
+          description="Items the org has in storage: mined materials, loot and crafted gear. Members can hold stock and share it with the guild."
         />
 
         <Panel headingId="org-storage-heading" title="All items">
-          <StorageSearch />
+          <div className="storage-filterbar">
+            <StorageSearch />
+            <button
+              type="button"
+              className={showEmpty ? "form-filter-btn active" : "form-filter-btn"}
+              aria-pressed={showEmpty}
+              data-testid="show-empty"
+              title="Also list items nobody holds yet, so you can add stock to them"
+              onClick={() => setShowEmpty((value) => !value)}
+            >
+              Show empty ({hiddenCount})
+            </button>
+          </div>
 
           <div className="storage-browser">
             <CategoryBar
               label="Storage categories"
               tree={tree}
-              total={items.length}
+              total={listed.length}
               selected={category}
               onChange={setCategory}
             />
             <div id="storage-results">
-              {inMaterials ? (
+              {listed.length === 0 ? (
+                <p className="empty-state" data-testid="storage-empty">
+                  Nothing is in storage yet. Use Show empty to pick an item and add stock.
+                </p>
+              ) : inMaterials ? (
                 <StoragePanel
                   inventory={materials}
                   entries={entries}
                   catalogNames={materialNames}
+                  includeEmpty={showEmpty}
                   holdings={holdings}
                   crewmates={crewmates}
                   category={category}
                 />
               ) : (
                 <StockItemsPanel
-                  items={items}
+                  items={listed}
                   inventory={inventory}
                   holdings={holdings}
                   crewmates={crewmates}
@@ -135,7 +157,7 @@ export function StorageView({
         </Panel>
 
         <footer className="site-footer">
-          Storage = logged minus used in crafts. Empty rows are items with none in stock.
+          Storage = logged minus used in crafts. Items with none in stock are hidden; use Show empty to add stock to one.
         </footer>
       </div>
     </MiningSearchProvider>

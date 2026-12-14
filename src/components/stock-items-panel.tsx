@@ -7,7 +7,8 @@ import { useMiningSearch } from "@/components/mining-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
-import { baseMaterialName, isGemName } from "@/lib/material-form";
+import { isGemName } from "@/lib/material-form";
+import { itemDisplayName, itemKey, stockTotals, type StorageItem } from "@/lib/storage-items";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import { classifyMaterialRarity } from "@/lib/material-rarity";
 import type { Holding, StockCategory } from "@/lib/stock-types";
@@ -56,13 +57,7 @@ function compareItems(a: ItemRow, b: ItemRow, mode: SortMode): number {
   }
 }
 
-export type StorageItem = { name: string; kind: StockCategory };
-
-function itemKey(name: string, kind: StockCategory): string {
-  return (kind === "material" ? baseMaterialName(name) : name.trim()).toLowerCase();
-}
-
-/** One table for every kind of stored item: materials, loot and crafted gear, with holders and sharing. */
+/** One table for every kind of listed item: materials, loot and crafted gear, with holders and sharing. */
 export function StockItemsPanel({
   items,
   inventory,
@@ -74,22 +69,22 @@ export function StockItemsPanel({
   inventory: InventoryRow[];
   holdings: Holding[];
   crewmates: Crewmate[];
-  /** Sidebar category (see item-category.ts); null shows everything. */
+  /** Selected category keys (see item-category.ts); empty shows everything. */
   itemCategory?: CategorySelection;
 }) {
   const query = useMiningSearch()?.query ?? "";
-  const [showEmpty, setShowEmpty] = useState(true);
   const [sharedOnly, setSharedOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("stock");
 
   const rows = useMemo(() => {
     const byKey = new Map<string, ItemRow>();
+    const totals = stockTotals(items, inventory);
     const row = (name: string, kind: StockCategory): ItemRow => {
       const key = itemKey(name, kind);
       const existing = byKey.get(key) ?? {
         key,
-        name: kind === "material" ? baseMaterialName(name) : name.trim(),
+        name: itemDisplayName(name, kind),
         kind,
         available: 0,
         used: 0,
@@ -105,22 +100,18 @@ export function StockItemsPanel({
       entry.holdings.push(holding);
       if (holding.shared) entry.sharedQuantity += holding.quantity;
     }
-    for (const item of inventory) {
-      const entry =
-        byKey.get(baseMaterialName(item.material_name).toLowerCase()) ??
-        byKey.get(item.material_name.trim().toLowerCase());
+    for (const [key, total] of totals) {
+      const entry = byKey.get(key);
       if (!entry) continue;
-      entry.available += item.available_quantity;
-      entry.used += item.used_quantity;
+      entry.available = total.available;
+      entry.used = total.used;
     }
     return [...byKey.values()];
   }, [items, holdings, inventory]);
-  const emptyCount = rows.filter((r) => r.available <= 0).length;
   const visible = useMemo(() => {
     const search = parseSearch(query);
     return rows
       .filter((r) => matchesCategory(r.name, r.kind, itemCategory))
-      .filter((r) => showEmpty || r.available > 0)
       .filter((r) => !sharedOnly || r.sharedQuantity > 0)
       .filter((r) =>
         matchesMaterialSearch(
@@ -136,7 +127,7 @@ export function StockItemsPanel({
         ),
       )
       .sort((a, b) => compareItems(a, b, sortMode));
-  }, [rows, query, showEmpty, sharedOnly, itemCategory, sortMode]);
+  }, [rows, query, sharedOnly, itemCategory, sortMode]);
 
   const selectedRow = selected
     ? rows.find((r) => r.key === selected)
@@ -146,19 +137,11 @@ export function StockItemsPanel({
     <div className="storage" data-detail={selected ? "open" : "closed"}>
       <div className="storage-list-pane">
         <p className="help-text">
-          Everything the org holds or could hold. Pick an item to see who holds it, add stock and share it with the guild.
+          Pick an item to see who holds it, add stock and share it with the guild.
         </p>
         <div className="storage-toolbar">
           <div className="filter-group" role="group" aria-label="Filters">
             <span className="filter-label">Show</span>
-            <button
-              type="button"
-              aria-pressed={showEmpty}
-              className={showEmpty ? "form-filter-btn active" : "form-filter-btn"}
-              onClick={() => setShowEmpty((value) => !value)}
-            >
-              Empty ({emptyCount})
-            </button>
             <button
               type="button"
               aria-pressed={sharedOnly}
