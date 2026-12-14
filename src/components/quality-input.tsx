@@ -68,10 +68,10 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  const menuOpen = open && !inline;
+  const menuOpen = open;
 
   const bar = (
-    <div className="quality-selector-bar band-chip-row">
+    <div className="quality-selector-bar band-chip-row" role={inline ? "radiogroup" : undefined}>
       {QUALITY_BANDS.map((entry) => {
         const oreValue = ore ? oreValueForBand(ore, entry.band) : null;
         const target = oreValue ?? entry.min;
@@ -80,6 +80,9 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
           <button
             key={entry.band}
             type="button"
+            role={inline ? "radio" : undefined}
+            aria-checked={inline ? active : undefined}
+            data-testid={inline && active ? "live-band" : undefined}
             className={`band-chip ${bandTone(entry.band)}${active ? " active" : ""}`}
             tabIndex={-1}
             data-band={entry.band}
@@ -102,10 +105,38 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
     </div>
   );
 
-  return (
-    <>
+  if (inline) {
+    return (
       <div
-        className={`lot-quality quality-selector${inline ? " quality-selector-inline" : ""}`}
+        className={`lot-quality quality-selector quality-selector-inline-bar${
+          layout === "stacked" ? " quality-selector-stacked-bar" : ""
+        }${invalid ? " is-invalid" : ""}`}
+        ref={rootRef}
+        role="group"
+        aria-label={`Quality bands for ${oreName}`}
+      >
+        <input
+          ref={inputRef}
+          type="number"
+          inputMode="numeric"
+          step="1"
+          min="0"
+          max={QUALITY_MAX}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="visually-hidden"
+          aria-label={`Quality 0 to 1000 for ${label}`}
+          aria-invalid={invalid || undefined}
+          data-testid="lot-quality"
+        />
+        {bar}
+      </div>
+    );
+  }
+
+  return (
+      <div
+        className="lot-quality quality-selector"
         ref={rootRef}
         onBlur={(event) => {
           if (!rootRef.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
@@ -135,9 +166,9 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
             onChange={(event) => onChange(event.target.value)}
             onFocus={() => setOpen(true)}
             placeholder="710"
-            role={inline ? undefined : "combobox"}
-            aria-expanded={inline ? undefined : menuOpen}
-            aria-haspopup={inline ? undefined : "true"}
+            role="combobox"
+            aria-expanded={menuOpen}
+            aria-haspopup="true"
             aria-controls={menuOpen ? menuId : undefined}
             aria-label={`Quality 0 to 1000 for ${label}`}
             aria-invalid={invalid || undefined}
@@ -154,21 +185,19 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
           ) : (
             <span className="band-badge band-badge-empty">B–</span>
           )}
-          {inline ? null : (
-            <button
-              type="button"
-              className="quality-selector-caret"
-              aria-label={`Quality bands for ${label}`}
-              aria-expanded={menuOpen}
-              tabIndex={-1}
-              onClick={(event) => {
-                event.stopPropagation();
-                setOpen((current) => !current);
-              }}
-            >
-              ▾
-            </button>
-          )}
+          <button
+            type="button"
+            className="quality-selector-caret"
+            aria-label={`Quality bands for ${label}`}
+            aria-expanded={menuOpen}
+            tabIndex={-1}
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen((current) => !current);
+            }}
+          >
+            ▾
+          </button>
         </div>
         {menuOpen ? (
           <div
@@ -187,14 +216,6 @@ export function LotQualityInput({ value, onChange, ore, label, invalid = false }
           </div>
         ) : null}
       </div>
-      {inline ? (
-        <div
-          className={`quality-selector-inline-bar${layout === "stacked" ? " quality-selector-stacked-bar" : ""}`}
-          role="group" aria-label={`Quality bands for ${oreName}`}>
-          {bar}
-        </div>
-      ) : null}
-    </>
   );
 }
 

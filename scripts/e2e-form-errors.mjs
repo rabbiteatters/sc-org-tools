@@ -29,7 +29,7 @@ try {
   assert(/Choose a material/.test(text), `Popup mentions material: ${text}`);
   assert(/quantity/.test(text) && /quality/.test(text), `Popup mentions quantity and quality: ${text}`);
   assert((await invalid(".material-selector-control.is-invalid")) === 1, "Material gets a red border");
-  assert((await invalid(".quality-selector-control.is-invalid")) === 1, "Quality gets a red border");
+  assert((await invalid(".quality-selector-inline-bar.is-invalid")) === 1, "Quality gets a red border");
   assert((await invalid('.lot-qty input[aria-invalid="true"]')) === 1, "Quantity gets a red border");
 
   await page.keyboard.press("Escape");
@@ -50,7 +50,7 @@ try {
   await submit.click();
   await dialog.waitFor();
   assert(/between 0 and 1000/.test(await dialog.innerText()), "Out of range quality is rejected");
-  assert((await invalid(".quality-selector-control.is-invalid")) === 1, "Out of range quality is red");
+  assert((await invalid(".quality-selector-inline-bar.is-invalid")) === 1, "Out of range quality is red");
   await dialog.getByRole("button").click();
 
   await form.getByTestId("lot-quality").first().fill("710");

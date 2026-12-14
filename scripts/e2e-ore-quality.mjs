@@ -78,6 +78,8 @@ try {
   );
   assert((await form.locator(".quality-selector-inline-bar").count()) === 1, "Wide rows show the band bar inline");
   assert((await form.locator(".quality-selector-menu").count()) === 0, "No dropdown when the bar is inline");
+  const textbox = await form.getByTestId("lot-quality").first().boundingBox();
+  assert(textbox != null && textbox.width <= 2, "No visible quality textbox when the bar is shown");
   assert((await form.locator(".quality-selector-caret").count()) === 0, "No caret when the bar is inline");
   await form.locator(".quality-selector-bar .band-chip[data-band='4']").first().click();
   assert(

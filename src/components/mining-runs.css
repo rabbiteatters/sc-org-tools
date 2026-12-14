@@ -217,20 +217,40 @@
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
-.lot-quality.quality-selector-inline {
-  flex: 0 0 8.5rem;
-}
-
-.quality-selector-inline .quality-selector-control {
-  cursor: text;
-}
-
-.quality-selector-inline-bar {
+.lot-quality.quality-selector-inline-bar {
+  display: block;
   flex: 1 1 18rem;
   min-width: 0;
 }
 
-.quality-selector-stacked-bar {
+.lot-quality input.visually-hidden[type="number"],
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  box-shadow: none;
+}
+
+.quality-selector-inline-bar:has(.visually-hidden:focus-visible) .quality-selector-bar {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.quality-selector-inline-bar.is-invalid .quality-selector-bar,
+.quality-selector-inline-bar.is-invalid:has(.visually-hidden:focus-visible) .quality-selector-bar {
+  outline: 2px solid var(--danger);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.lot-quality.quality-selector-stacked-bar {
   order: 10;
   flex: 0 0 100%;
 }
