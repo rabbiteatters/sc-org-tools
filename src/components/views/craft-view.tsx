@@ -43,7 +43,7 @@ export function CraftView({
 
       <PageHeader
         title="Crafting"
-        description="Pick a blueprint or Wikelo mission, set a quantity, see what org stock already covers, then mark crafts complete to deduct materials."
+        description="Pick a recipe, set a quantity, then mark crafts complete to deduct materials."
         actions={
           <>
             <a className="btn-primary" href="#planner">
@@ -62,7 +62,7 @@ export function CraftView({
             id="inventory"
             headingId="inv-heading"
             title="Inventory"
-            description="Mining runs (mined or picked up) minus materials spent on completed crafts."
+            description="Mined or picked up, minus materials used in crafts."
           >
             <InventoryPanel rows={inventory} stockByMaterial={stockByMaterial} />
           </Panel>
@@ -73,7 +73,7 @@ export function CraftView({
             id="planner"
             headingId="plan-heading"
             title="Craft planner"
-            description="Live recipes from Star Citizen Wiki (crafting blueprints and Wikelo mission turn-ins). Local recipes merge in."
+            description="Live Wiki recipes (blueprints, Wikelo turn-ins) plus local ones."
           >
             <CraftPlanner
               catalog={catalog}
@@ -84,7 +84,7 @@ export function CraftView({
           <Panel
             headingId="history-heading"
             title="Completed crafts"
-            description="Undoing a craft returns its materials to inventory."
+            description="Undoing a craft returns its materials."
           >
             <CraftHistory crafts={crafts} />
           </Panel>
@@ -92,7 +92,7 @@ export function CraftView({
           <Panel
             headingId="catalog-heading"
             title="Local recipes"
-            description="Add org-specific recipes on top of the Wiki catalog. Seed rows remain as offline fallback only."
+            description="Org recipes on top of the Wiki catalog."
           >
             <BlueprintEditor
               blueprints={localBlueprints}

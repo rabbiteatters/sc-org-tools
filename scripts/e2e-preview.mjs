@@ -142,7 +142,7 @@ try {
   await mode("Mixed").click();
   if ((await readCells()).length !== mixedCount) throw new Error("Mixed mode should list every material");
   const viewport = stockLists.getByTestId("stock-viewport");
-  const toggle = page.getByTestId("dock-toggle");
+  const toggle = stockLists.getByTestId("stock-more");
   await page.setViewportSize({ width: 1280, height: 1100 });
   if ((await viewport.getAttribute("data-capped")) !== "false" || (await toggle.count()) !== 0) {
     throw new Error("A list that fits in a third of the page should not be capped");
@@ -160,13 +160,12 @@ try {
   if ((await toggle.getAttribute("aria-expanded")) !== "false") throw new Error("Dock should start collapsed");
   await toggle.click();
   if ((await viewport.getAttribute("data-capped")) !== "false" || (await viewport.evaluate((el) => el.getBoundingClientRect().height)) <= cappedHeight) {
-    throw new Error("Pressing Dock should expand the full list");
+    throw new Error("Show all should expand the full list");
   }
-  await stockLists.getByTestId("stock-more").click();
+  await toggle.click();
   if ((await viewport.getAttribute("data-capped")) !== "true") {
     throw new Error("Show less should collapse the list again");
   }
-  await toggle.click();
   await page.setViewportSize(originalViewport ?? { width: 1280, height: 900 });
   const cellWidths = await cells.evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().width)))]);
   if (cellWidths.length !== 1) {

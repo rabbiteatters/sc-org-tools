@@ -25,7 +25,7 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
 
       <PageHeader
         title="Reputation"
-        description="Shared org ledger of crewmate faction standings. Anyone can add, update and query who can run which missions."
+        description="Shared ledger of crewmate faction standings."
         actions={
           <>
             <a className="btn-primary" href="#update-rep">
@@ -44,7 +44,7 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
             id="roster"
             headingId="roster-heading"
             title="Crewmates"
-            description="Org members on the shared roster. Adding a name is enough to start tracking faction rep."
+            description="Org roster. A name is enough to track rep."
           >
             <RepCrewmateForm />
             <RepCrewmateList crewmates={crewmates} />
@@ -54,7 +54,7 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
             id="update-rep"
             headingId="update-heading"
             title="Update reputation"
-            description="Record a crewmate's rep value with a faction. Standing labels come from the wiki reputation ladder when available."
+            description="Record a crewmate's rep with a faction."
           >
             <RepUpdateForm crewmates={crewmates} catalog={catalog} />
           </Panel>
@@ -65,7 +65,7 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
             id="who-can-run"
             headingId="query-heading"
             title="Who can run…?"
-            description="Filter by faction, mission type and a reputation threshold."
+            description="Filter by faction, mission type and rep threshold."
           >
             <RepQuery rows={reputations} catalog={catalog} />
           </Panel>
@@ -74,7 +74,7 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
             id="ledger"
             headingId="ledger-heading"
             title="Reputation ledger"
-            description="Everyone sees the same rows. Edit or delete any entry to keep the org books current."
+            description="Shared rows. Edit or delete to keep them current."
           >
             <RepLedger
               rows={reputations}

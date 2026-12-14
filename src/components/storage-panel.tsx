@@ -261,8 +261,7 @@ function StorageDetail({
         </div>
       </dl>
       <p className="help-text">
-        In storage = logged minus used in crafts. Crafts deduct from the
-        material as a whole, so the band split below shows what was logged.
+        Storage = logged minus used in crafts. The band split shows what was logged.
       </p>
 
       <section aria-label="Logged by quality band">

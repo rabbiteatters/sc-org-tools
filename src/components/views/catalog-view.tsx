@@ -33,7 +33,7 @@ export function CatalogView({
 
       <PageHeader
         title="Catalog"
-        description="Browse missions and blueprints, then see which crewmates can run or craft them from the shared reputation ledger and inventory."
+        description="Browse missions and blueprints and see who can run or craft them."
         actions={
           <>
             <a className="btn-primary" href="#browser">
@@ -50,7 +50,7 @@ export function CatalogView({
         id="browser"
         headingId="browser-heading"
         title="Catalog browser"
-        description="Filter by system, type, tags, giver and blueprint rewards. Crew scoring uses the Reputation ledger; blueprint materials use the same inventory math as Crafting."
+        description="Filter by system, type, tags, giver and rewards."
       >
         <ScmdbBrowser
           catalog={catalog}

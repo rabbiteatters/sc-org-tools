@@ -275,44 +275,23 @@ type StockProps = {
 };
 
 /**
- * Top dock: heading, search, material list, then the mode and sort controls.
- * The heading collapses the list to 3-5 rows, but only when the full list does
- * not fit in a third of the viewport.
+ * Top dock: search, mode and sort controls, then the material list. The list
+ * is capped to 3-5 rows only when it does not fit in a third of the viewport;
+ * "Show all" expands it.
  */
 export function StockDock(props: StockProps) {
   const [expanded, setExpanded] = useState(false);
-  const [capped, setCapped] = useState(false);
   const listId = useId();
   return (
     <section className="stock-dock" aria-labelledby="dock-heading">
-      <div className="stock-dock-head">
-        <h2 id="dock-heading" className="stock-dock-title">
-          {capped ? (
-            <button
-              type="button"
-              className="dock-toggle"
-              aria-expanded={expanded}
-              aria-controls={listId}
-              data-testid="dock-toggle"
-              onClick={() => setExpanded((value) => !value)}
-            >
-              Dock
-              <span className="dock-toggle-hint" aria-hidden="true">
-                {expanded ? "Show less ▲" : "Show all ▼"}
-              </span>
-            </button>
-          ) : (
-            "Dock"
-          )}
-        </h2>
-        <p className="stock-dock-lead">Best quality and quantity per material.</p>
-      </div>
+      <h2 id="dock-heading" className="sr-only">
+        Material stock
+      </h2>
       <StockLists
         {...props}
         listId={listId}
         expanded={expanded}
         onExpandedChange={setExpanded}
-        onCappedChange={setCapped}
       />
     </section>
   );

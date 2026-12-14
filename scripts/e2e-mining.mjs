@@ -36,7 +36,7 @@ try {
   if (!body.includes("Quantainium") || !body.includes("710")) {
     throw new Error("Mining entry did not appear after save");
   }
-  await page.getByRole("heading", { name: "Dock", level: 2 }).waitFor({ state: "visible" });
+  await page.getByRole("heading", { name: "Material stock", level: 2 }).waitFor({ state: "visible" });
   if (await page.getByTestId("stock-lists").getByText("Quantainium (Raw)").count()) {
     throw new Error("Raw materials must not appear in the summary lists");
   }
