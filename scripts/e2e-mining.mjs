@@ -158,6 +158,8 @@ try {
   await page.getByTestId("storage-filter-state").click();
   await page.locator(".multi-dd[data-open] .category-option-all input").click();
   await page.keyboard.press("Escape");
+  await page.getByTestId("storage-filter-rarity").click();
+  await page.getByTestId("storage-filter-rarity-all").click();
   await dragRarity(page, "epic", "rare");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Epic") {
     throw new Error("Dragging right to left should select the range too");
@@ -171,6 +173,14 @@ try {
   await dragRarity(page, "legendary", "uncommon");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Uncommon to Rare") {
     throw new Error("Dragging an end of the range should resize it");
+  }
+  await dragRarity(page, "legendary", "epic");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Uncommon to Epic") {
+    throw new Error("Dragging from nearer the high end should move the high end only");
+  }
+  await dragRarity(page, "common", "rare");
+  if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Epic") {
+    throw new Error("Dragging from nearer the low end should move the low end only");
   }
   await page.getByTestId("storage-filter-rarity-epic").click();
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Epic") {
@@ -363,7 +373,7 @@ try {
   await page.keyboard.press("Escape");
   if ((await rows.count()) !== allCount) throw new Error("Clearing the location filter should restore the list");
 
-  const dockText = () => page.getByTestId("stock-lists").evaluate((el) => el.querySelector(".stock-grid, [role=list], ul")?.textContent ?? el.textContent ?? "");
+  const dockText = () => page.getByTestId("stock-lists").evaluate((el) => el.querySelector(".stock-grid")?.textContent ?? el.textContent ?? "");
   await page.getByTestId("stock-search").fill("daymar");
   const searchPlaces = await listNames();
   if (!searchPlaces.includes("Agricium") || !searchPlaces.includes("Copper") || searchPlaces.includes("Quantainium")) {

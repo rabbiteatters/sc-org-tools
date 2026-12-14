@@ -62,16 +62,16 @@ try {
   const search = dock.getByTestId("stock-search");
   await search.click();
   await search.pressSequentially("quan");
-  const filled = await search.inputValue();
-  if (!/^quan/i.test(filled) || filled.length <= 4 || !byMode.mixed.some((r) => r.name.toLowerCase() === filled.toLowerCase())) {
-    fail(`Search should auto fill the best match, got "${filled}"`);
+  const first = dock.getByTestId("stock-suggestion").first();
+  const firstText = (await first.locator(".suggest-text").innerText()).trim();
+  if (!/^quan/i.test(firstText) || !byMode.mixed.some((r) => r.name.toLowerCase() === firstText.toLowerCase())) {
+    fail(`Search should recommend the best match first, got "${firstText}"`);
   }
-  await search.press("Backspace");
-  if ((await search.inputValue()) !== "quan") fail("Backspace should drop the auto filled part");
-  await search.pressSequentially("t");
-  await search.press("ArrowRight");
+  if (!(await first.locator(".suggest-chip").innerText()).trim()) fail("Recommendations should start with a type chip");
+  if ((await search.inputValue()) !== "quan") fail("Recommending must not rewrite what was typed");
+  await search.press("Enter");
   const accepted = await search.inputValue();
-  if (accepted.toLowerCase() !== filled.toLowerCase()) fail(`ArrowRight should accept the match, got "${accepted}"`);
+  if (accepted.toLowerCase() !== `${firstText.toLowerCase()} `) fail(`Enter should take the recommendation, got "${accepted}"`);
   await search.fill("");
   const searchBox = await search.boundingBox();
   const bandsBox = await dock.getByTestId("stock-bands-toggle").boundingBox();
@@ -83,8 +83,8 @@ try {
 
   await search.fill("");
   await search.pressSequentially("legen");
-  if ((await search.inputValue()).toLowerCase() !== "legendary") fail("Search should auto fill a rarity");
-  await search.press("ArrowRight");
+  await search.press("Enter");
+  if ((await search.inputValue()).trim().toLowerCase() !== "legendary") fail("Enter should take a rarity recommendation");
   const legendaryCells = await dock.locator("li.stock-cell").evaluateAll((items) =>
     items.map((item) => item.className.match(/rarity-badge-(\w+)/)?.[1]),
   );

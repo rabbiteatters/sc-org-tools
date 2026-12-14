@@ -236,6 +236,7 @@ try {
   if ((await readCells()).length !== 0) throw new Error("Search with no match should list nothing");
   await search.fill("");
   if ((await readCells()).length < 20) throw new Error("Clearing search should restore the list");
+  await search.press("Escape");
   const searchBox = await search.boundingBox();
   const listBox = await stockLists.getByTestId("stock-viewport").boundingBox();
   const modeBox = await modeGroup.boundingBox();

@@ -2373,6 +2373,111 @@ a {
   min-width: 0;
 }
 
+.stock-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-search-wrap .stock-search {
+  display: block;
+  width: 100%;
+}
+
+.suggest-menu {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.suggest-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggest-option[data-active] {
+  background: var(--accent-soft);
+}
+
+.suggest-chip {
+  flex: none;
+  min-width: 4.5rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--chip-tone, var(--accent)) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip-tone, var(--accent)) 16%, transparent);
+  color: color-mix(in srgb, var(--chip-tone, var(--accent)) 70%, var(--text));
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.suggest-chip[data-type="ore"] {
+  --chip-tone: hsl(30 80% 55%);
+}
+
+.suggest-chip[data-type="gem"] {
+  --chip-tone: hsl(290 65% 62%);
+}
+
+.suggest-chip[data-type="rarity"] {
+  --chip-tone: hsl(145 60% 48%);
+}
+
+.suggest-chip[data-type="location"] {
+  --chip-tone: hsl(205 75% 58%);
+}
+
+.suggest-chip[data-type="state"] {
+  --chip-tone: hsl(48 85% 50%);
+}
+
+.suggest-chip[data-type="type"] {
+  --chip-tone: hsl(175 60% 45%);
+}
+
+.suggest-chip[data-type="band"],
+.suggest-chip[data-type="quality"] {
+  --chip-tone: hsl(350 70% 60%);
+}
+
+.suggest-chip[data-type="logic"] {
+  --chip-tone: var(--text-muted);
+}
+
+.suggest-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest-hint {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
 .stock-tools {
   margin-left: auto;
 }

@@ -20,8 +20,9 @@ function fromRange(range: Range | null): string[] {
 }
 
 /**
- * Point-to-point rarity selector: drag across the tags to pick a range, drag
- * an end of the current range to resize it, or click one tag to pick only it.
+ * Point-to-point rarity selector: drag across the tags to pick a range, or click
+ * one tag to pick only it. Dragging from inside or outside an existing range moves
+ * whichever end is closer to the pointer and keeps the other end fixed.
  * An empty selection means "no filter".
  */
 export function RarityRangeFilter({
@@ -56,22 +57,24 @@ export function RarityRangeFilter({
     };
   }, [open]);
 
-  function indexAt(clientY: number): number {
+  function positionAt(clientY: number): number {
     const box = trackRef.current?.getBoundingClientRect();
     if (!box || box.height === 0) return 0;
-    const ratio = (clientY - box.top) / box.height;
-    return Math.min(STEPS.length - 1, Math.max(0, Math.floor(ratio * STEPS.length)));
+    return Math.min(STEPS.length, Math.max(0, ((clientY - box.top) / box.height) * STEPS.length));
+  }
+
+  function indexAt(clientY: number): number {
+    return Math.min(STEPS.length - 1, Math.floor(positionAt(clientY)));
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    const start = indexAt(event.clientY);
-    const anchor =
-      range && range.lo !== range.hi && start === range.lo
-        ? range.hi
-        : range && range.lo !== range.hi && start === range.hi
-          ? range.lo
-          : start;
+    const position = positionAt(event.clientY);
+    const start = Math.min(STEPS.length - 1, Math.floor(position));
+    const closerToLow = range
+      ? Math.abs(position - (range.lo + 0.5)) < Math.abs(position - (range.hi + 0.5))
+      : false;
+    const anchor = range ? (closerToLow ? range.hi : range.lo) : start;
     drag.current = { anchor, start, moved: false };
     setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);

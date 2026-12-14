@@ -10,7 +10,6 @@ import {
   withoutPure,
 } from "@/lib/material-form";
 import {
-  RARITY_ORDER,
   classifyMaterialRarity,
   rarityLabel,
 } from "@/lib/material-rarity";
@@ -18,6 +17,7 @@ import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { BandChip } from "@/components/quality-band";
+import { DockSearchBox } from "@/components/dock-search-box";
 import { MaterialSortControls } from "@/components/material-sort-controls";
 import { compareMaterials, DEFAULT_MATERIAL_SORT, type MaterialSort } from "@/lib/material-sort";
 import { SEARCH_CONTEXT, useMiningSearch } from "@/components/mining-search";
@@ -334,8 +334,6 @@ export function StockLists({
   const { tab } = useMiningRoute();
   const searchContext = SEARCH_CONTEXT[tab];
   const [bandsOpen, setBandsOpen] = useState(false);
-  const [noComplete, setNoComplete] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
   const bandsId = useId();
 
   const materials = useMemo(
@@ -372,28 +370,17 @@ export function StockLists({
         );
     return sortRows(matching, sort);
   }, [rows, sort, query, locations]);
-  const completion = useMemo(() => {
-    const needle = query.toLowerCase();
-    if (noComplete || !needle.trim()) return "";
-    const shortest = (candidates: string[]) =>
-      candidates
-        .filter((name) => name.toLowerCase().startsWith(needle) && name.length > needle.length)
-        .sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
-    const best =
-      shortest(rows.map((row) => row.name)) ??
-      (needle.length >= 3 && !/\s/.test(needle)
-        ? shortest(RARITY_ORDER.map((rarity) => rarityLabel(rarity)))
-        : undefined);
-    return best ? best.slice(query.length) : "";
-  }, [rows, query, noComplete]);
-
-  useLayoutEffect(() => {
-    const input = searchRef.current;
-    if (completion && input && document.activeElement === input) {
-      input.setSelectionRange(query.length, query.length + completion.length);
-    }
-  }, [completion, query]);
-
+  const suggestionSource = useMemo(
+    () => ({
+      materials: [
+        ...new Map(
+          rows.map((row) => [withoutPure(row.name), { name: withoutPure(row.name), isGem: row.isGem }]),
+        ).values(),
+      ],
+      locations: [...new Set([...locations.values()].flat())].sort((a, b) => a.localeCompare(b)),
+    }),
+    [rows, locations],
+  );
   const labels = useMemo(
     () =>
       shortLabels([
@@ -463,32 +450,14 @@ export function StockLists({
       title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
     >
       <div className="stock-searchbar">
-        <input
-          ref={searchRef}
-          type="search"
-          className="stock-search"
-          data-testid="stock-search"
-          data-context={tab}
+        <DockSearchBox
+          query={query}
+          onQueryChange={setQuery}
+          source={suggestionSource}
           placeholder={searchContext.placeholder}
           title={searchContext.title}
-          aria-label={searchContext.label}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          value={query + completion}
-          onChange={(event) => {
-            const native = event.nativeEvent as InputEvent;
-            setNoComplete(Boolean(native.inputType?.startsWith("delete")));
-            setQuery(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (!completion) return;
-            if (event.key === "Enter" || event.key === "ArrowRight" || event.key === "Tab") {
-              if (event.key !== "Tab") event.preventDefault();
-              setQuery(query + completion);
-              setNoComplete(true);
-            }
-          }}
+          label={searchContext.label}
+          context={tab}
         />
         <button
           type="button"
