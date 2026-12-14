@@ -113,7 +113,7 @@ try {
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })
     .innerText();
-  if (!/Aluminum/.test(inventoryText) || !/COMMON\s*Aluminum\s+\d+(\.\d+)?\s+\d+(\.\d+)?\s+B\d/i.test(inventoryText)) {
+  if (!/Aluminum/.test(inventoryText) || !/COMMON\s*Aluminum\s+\d+(\.\d+)?(\s*SCU)?\s+\d+(\.\d+)?(\s*SCU)?\s+B\d/i.test(inventoryText)) {
     throw new Error(`Inventory should show one Aluminum with both states: ${inventoryText}`);
   }
   if (/Aluminum \(Ore\)/.test(inventoryText)) {

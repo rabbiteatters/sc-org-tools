@@ -836,12 +836,12 @@ export function StoragePanel({
                       </td>
                       {!(stateFilter.length === 1 && stateFilter[0] === "refined") ? (
                         <td className="num">
-                          {row.rawQuantity != null ? formatQty(row.rawQuantity) : "–"}
+                          {row.rawQuantity != null ? <>{formatQty(row.rawQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
                         </td>
                       ) : null}
                       {!(stateFilter.length === 1 && stateFilter[0] === "raw") ? (
                         <td className="num">
-                          {row.refinedQuantity != null ? formatQty(row.refinedQuantity) : "–"}
+                          {row.refinedQuantity != null ? <>{formatQty(row.refinedQuantity)}<span className="storage-unit"> SCU</span></> : "–"}
                         </td>
                       ) : null}
                       <td>

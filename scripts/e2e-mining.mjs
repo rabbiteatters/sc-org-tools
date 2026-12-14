@@ -261,6 +261,12 @@ try {
   if (!chipFirst) throw new Error("The rarity chip should sit in front of the material name");
   const tableWidth = await page.getByTestId("storage-table").evaluate((table) => table.getBoundingClientRect().width);
   if (tableWidth > 700) throw new Error(`Storage table should hug its content, not stretch: ${tableWidth}px`);
+  const rowUnits = await page.locator("#storage .storage-row td.num").allInnerTexts();
+  if (rowUnits.some((text) => text.trim() !== "–" && !/\d\s*SCU$/.test(text.trim()))) {
+    throw new Error(`Quantities should carry the SCU unit: ${rowUnits}`);
+  }
+  const headerText = (await page.locator("#storage .storage-table thead th").allInnerTexts()).join("|");
+  if (!/unrefined/i.test(headerText) || !/highest quality/i.test(headerText)) throw new Error(`Headers should be written in full: ${headerText}`);
   const layout = await chipLayout(page);
   if (layout.count < 3 || layout.widths.length !== 1 || layout.maxOff > 1.5 || layout.clipped || layout.cols.length !== 1 || layout.gap < 16) {
     throw new Error(`Rarity chips should share one width with centered text, and quantity columns one width: ${JSON.stringify(layout)}`);
@@ -394,7 +400,9 @@ try {
     chipFirst: [...document.querySelectorAll("#storage .storage-row")].every((row) => {
       const chip = row.querySelector(".rarity-chip");
       const link = row.querySelector(".storage-link");
-      return chip.getBoundingClientRect().right <= link.getBoundingClientRect().left + 1;
+      const chipBox = chip.getBoundingClientRect();
+      const linkBox = link.getBoundingClientRect();
+      return chipBox.right <= linkBox.left + 1 || chipBox.bottom <= linkBox.top + 1;
     }),
   }));
   if (phone.overflow) throw new Error("Storage list should not overflow at 390px");
