@@ -32,8 +32,7 @@ try {
   }
 
   const result = { counts, unknownCount };
-  const formButtons = scope.locator('.selector-side [aria-label="Material state"] .form-filter-btn');
-  const totalAll = await count(formButtons.filter({ hasText: /^All \(/ }).first());
+  const totalAll = await count(scope.locator(".selector-top .form-filter-btn", { hasText: /^Ore \(/ }));
   if (allRarityTotal !== totalAll) {
     throw new Error(`Rarity counts ${allRarityTotal} should add up to all materials ${totalAll}: ${labels.join(", ")}`);
   }
@@ -53,16 +52,6 @@ try {
         `Unknown filter wrong: button=${unknownCount} options=${shown} unknownBadges=${unknownBadges} otherBadges=${otherBadges}`,
       );
     }
-    for (const form of ["Unrefined", "Refined"]) {
-      await formButtons.filter({ hasText: new RegExp(`^${form} \\(`) }).click();
-      const n = await (await visibleOptions()).count();
-      const wrong = await scope
-        .locator(".material-selector-option .rarity-badge:not(.rarity-badge-unknown)")
-        .count();
-      result[`unknown+${form}`] = n;
-      if (wrong > 0) throw new Error(`Unknown + ${form} leaked other rarities`);
-    }
-    await formButtons.filter({ hasText: /^All \(/ }).first().click();
   }
 
   await rarityRow.locator(".form-filter-btn", { hasText: /^All rarities/ }).click();

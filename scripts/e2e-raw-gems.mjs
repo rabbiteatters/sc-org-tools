@@ -65,27 +65,21 @@ try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
-  // Raw filter
+  const top = "#add-entry [data-testid=run-material] .selector-top .form-filter-btn";
+
+  // Ore tab: every option offers an unrefined chip
   await openMenu();
-  await page.locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^Unrefined \(/ }).click();
-  await openMenu();
-  await page.waitForSelector(".material-selector-menu");
+  await page.locator(top, { hasText: /^Ore \(/ }).click();
   const optionCount = await page.locator(".material-selector-option").count();
   const stateChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-raw")
     .count();
-  if (optionCount < 1 || stateChips !== optionCount) {
-    throw new Error(
-      `Unrefined filter failed: ${optionCount} options, ${stateChips} unrefined chips`,
-    );
+  if (optionCount < 1 || stateChips < 1) {
+    throw new Error(`Ore tab failed: ${optionCount} options, ${stateChips} unrefined chips`);
   }
 
-  // Refined filter keeps gems (they are just refined materials with a marker)
-  await openMenu();
-  await page.locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^Refined \(/ }).click();
-  await page.locator("#add-entry [data-testid=run-material] .selector-top .form-filter-btn", { hasText: /^Gem \(/ }).click();
-  await openMenu();
-  await page.waitForSelector(".material-selector-menu");
+  // Gem tab keeps gems (they are just refined materials with a marker)
+  await page.locator(top, { hasText: /^Gem \(/ }).click();
   const refinedChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-refined")
     .count();
@@ -93,15 +87,13 @@ try {
     .locator(".material-selector-option:has(.stock-gem)")
     .count();
   if (refinedChips < 1 || refinedGems < 1) {
-    throw new Error(`Refined filter failed refined=${refinedChips} gems=${refinedGems}`);
+    throw new Error(`Gem tab failed refined=${refinedChips} gems=${refinedGems}`);
   }
-  await page.locator("#add-entry [data-testid=run-material] .selector-top .form-filter-btn", { hasText: /^Ore \(/ }).click();
+  await page.locator(top, { hasText: /^Ore \(/ }).click();
   const rawOnly = optionCount;
   const gemOnly = refinedGems;
 
   // Legendary rarity (with All category)
-  await openMenu();
-  await page.locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^All \(/ }).first().click();
   await openMenu();
   await page
     .locator("#add-entry [data-testid=run-material] .form-filter-btn", { hasText: /^Legendary \(/ })

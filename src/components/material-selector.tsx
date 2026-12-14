@@ -9,7 +9,6 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  formFilterLabel,
   formLabel,
   groupByMaterial,
   FORM_ORDER,
@@ -40,7 +39,6 @@ type MaterialSelectorProps = {
 
 export type MaterialKind = "ore" | "gem";
 type KindFilter = "all" | MaterialKind;
-type StateFilter = "all" | MaterialForm;
 type RarityFilter = "all" | MaterialRarity;
 
 type Entry = MaterialGroup<MinableMaterial> & {
@@ -59,9 +57,8 @@ function variantsOf(group: Entry): MinableMaterial[] {
   );
 }
 
-/** Refined unless the filter (or availability) says otherwise. */
-function defaultVariant(group: Entry, state: StateFilter): MinableMaterial {
-  if (state !== "all" && group[state]) return group[state] as MinableMaterial;
+/** Refined when it exists; the state chips on each option pick the other one. */
+function defaultVariant(group: Entry): MinableMaterial {
   return (group.refined ?? group.raw) as MinableMaterial;
 }
 
@@ -85,7 +82,6 @@ export function MaterialSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
-  const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
   const [ownKind, setOwnKind] = useState<KindFilter>("all");
   const kindFilter: KindFilter = kind ?? ownKind;
@@ -141,37 +137,23 @@ export function MaterialSelector({
     [materials],
   );
 
-  const stateCounts = useMemo(() => {
-    const counts = { raw: 0, refined: 0 };
-    for (const entry of entries) {
-      if (!inKind(entry)) continue;
-      if (entry.raw) counts.raw += 1;
-      if (entry.refined) counts.refined += 1;
-    }
-    return counts;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, kindFilter]);
-
-  const inState = (entry: Entry) =>
-    (stateFilter === "all" || entry[stateFilter] != null) && inKind(entry);
-
   const rarityCounts = useMemo(() => {
     const counts = Object.fromEntries(
       RARITY_ORDER.map((r) => [r, 0]),
     ) as Record<MaterialRarity, number>;
     for (const entry of entries) {
-      if (!inState(entry)) continue;
+      if (!inKind(entry)) continue;
       counts[entry.rarity] += 1;
     }
     return counts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, stateFilter, kindFilter]);
+  }, [entries, kindFilter]);
 
   const filtered = useMemo(() => {
     const q = normalize(query);
     return entries
       .filter((entry) => {
-        if (!inState(entry)) return false;
+        if (!inKind(entry)) return false;
         if (rarityFilter !== "all" && entry.rarity !== rarityFilter) return false;
         if (!q) return true;
         const hay = `${variantsOf(entry)
@@ -181,7 +163,7 @@ export function MaterialSelector({
       })
       .slice(0, 120);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, query, stateFilter, rarityFilter, kindFilter]);
+  }, [entries, query, rarityFilter, kindFilter]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -215,7 +197,7 @@ export function MaterialSelector({
     }
     const base = entries.find((entry) => normalize(entry.name) === normalize(next));
     if (base) {
-      selectVariant(defaultVariant(base, stateFilter));
+      selectVariant(defaultVariant(base));
       return;
     }
     if (allowCustom) {
@@ -243,7 +225,7 @@ export function MaterialSelector({
       event.preventDefault();
       const chosen = filtered[highlight];
       if (open && chosen) {
-        selectVariant(defaultVariant(chosen, stateFilter));
+        selectVariant(defaultVariant(chosen));
       } else {
         commitCustom();
       }
@@ -265,7 +247,6 @@ export function MaterialSelector({
     ["ore", `Ore (${kindCount("ore")})`],
     ["gem", `Gem (${kindCount("gem")})`],
   ];
-  const inKindCount = entries.filter(inKind).length;
 
   const typeTabs = (
     <div className="selector-top" role="group" aria-label="Material type">
@@ -286,33 +267,6 @@ export function MaterialSelector({
 
   const sideFilters = (
     <div className="selector-side">
-      <p className="selector-side-title">State</p>
-      <div className="side-filter-list" role="group" aria-label="Material state">
-        {(
-          [
-            ["all", `All (${inKindCount})`],
-            ["raw", `${formFilterLabel("raw")} (${stateCounts.raw})`],
-            ["refined", `${formFilterLabel("refined")} (${stateCounts.refined})`],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={
-              stateFilter === key ? "form-filter-btn active" : "form-filter-btn"
-            }
-            aria-pressed={stateFilter === key}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setStateFilter(key);
-              setHighlight(0);
-              setOpen(true);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       <p className="selector-side-title">Rarity</p>
       <div className="side-filter-list" role="group" aria-label="Rarity">
         <button
@@ -442,7 +396,7 @@ export function MaterialSelector({
                       }
                       onMouseEnter={() => setHighlight(index)}
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => selectVariant(defaultVariant(entry, stateFilter))}
+                      onClick={() => selectVariant(defaultVariant(entry))}
                     >
                       <span className="material-selector-option-name">
                         {entry.name}

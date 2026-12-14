@@ -8,10 +8,16 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { SYSTEM_LABELS, SYSTEM_ORDER } from "@/lib/location-groups";
+import {
+  SYSTEM_LABELS,
+  SYSTEM_ORDER,
+  TYPE_LABELS,
+  TYPE_ORDER,
+} from "@/lib/location-groups";
 import type {
   LocationOption,
   LocationSystem,
+  LocationType,
 } from "@/lib/location-types";
 
 type LocationSelectorProps = {
@@ -25,16 +31,15 @@ type LocationSelectorProps = {
   disabled?: boolean;
 };
 
-type SystemFilter = "all" | LocationSystem;
 
-const MAX_RESULTS = 150;
+const MAX_RESULTS = 400;
 
 function normalize(value: string): string {
   return value.trim().toLowerCase();
 }
 
 function haystack(location: LocationOption): string {
-  return `${location.name} ${location.code ?? ""} ${location.planet} ${location.moon ?? ""} ${location.systemLabel}`.toLowerCase();
+  return `${location.name} ${location.code ?? ""} ${location.planet} ${location.moon ?? ""} ${location.systemLabel} ${TYPE_LABELS[location.type]}`.toLowerCase();
 }
 
 function findExact(
@@ -67,7 +72,8 @@ export function LocationSelector({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [highlight, setHighlight] = useState(0);
-  const [systemFilter, setSystemFilter] = useState<SystemFilter>("all");
+  const [systems, setSystems] = useState<LocationSystem[]>([]);
+  const [types, setTypes] = useState<LocationType[]>([]);
 
   const [syncedValue, setSyncedValue] = useState(value);
   if (syncedValue !== value) {
@@ -86,6 +92,11 @@ export function LocationSelector({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [value]);
 
+  const inSystem = (location: LocationOption) =>
+    systems.length === 0 || systems.includes(location.system);
+  const inType = (location: LocationOption) =>
+    types.length === 0 || types.includes(location.type);
+
   const systemCounts = useMemo(() => {
     const counts: Record<LocationSystem, number> = {
       stanton: 0,
@@ -93,21 +104,39 @@ export function LocationSelector({
       nyx: 0,
       other: 0,
     };
-    for (const location of locations) counts[location.system] += 1;
+    for (const location of locations) {
+      if (inType(location)) counts[location.system] += 1;
+    }
     return counts;
-  }, [locations]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locations, types]);
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<LocationType, number> = {
+      station: 0,
+      hub: 0,
+      mining: 0,
+      outpost: 0,
+      gateway: 0,
+      other: 0,
+    };
+    for (const location of locations) {
+      if (inSystem(location)) counts[location.type] += 1;
+    }
+    return counts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locations, systems]);
 
   const filtered = useMemo(() => {
     const q = normalize(query);
     const matches = locations.filter((location) => {
-      if (systemFilter !== "all" && location.system !== systemFilter) {
-        return false;
-      }
+      if (!inSystem(location) || !inType(location)) return false;
       if (!q || q === normalize(value)) return true;
       return haystack(location).includes(q);
     });
     return matches.slice(0, MAX_RESULTS);
-  }, [locations, query, systemFilter, value]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locations, query, systems, types, value]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, LocationOption[]>();
@@ -255,34 +284,86 @@ export function LocationSelector({
 
       {open ? (
         <div
-          className="material-selector-menu selector-columns selector-no-top"
+          className="material-selector-menu selector-columns"
           onMouseDown={(event) => event.preventDefault()}
         >
+          <div className="selector-top" role="group" aria-label="Star system">
+            <button
+              type="button"
+              className={
+                systems.length === 0 ? "form-filter-btn active" : "form-filter-btn"
+              }
+              aria-pressed={systems.length === 0}
+              onClick={() => {
+                setSystems([]);
+                setHighlight(0);
+              }}
+            >
+              All systems
+            </button>
+            {SYSTEM_ORDER.filter(
+              (system) => locations.some((location) => location.system === system),
+            ).map((system) => (
+              <button
+                key={system}
+                type="button"
+                className={
+                  systems.includes(system)
+                    ? "form-filter-btn active"
+                    : "form-filter-btn"
+                }
+                aria-pressed={systems.includes(system)}
+                onClick={() => {
+                  setSystems((current) =>
+                    current.includes(system)
+                      ? current.filter((item) => item !== system)
+                      : [...current, system],
+                  );
+                  setHighlight(0);
+                }}
+              >
+                {SYSTEM_LABELS[system]} ({systemCounts[system]})
+              </button>
+            ))}
+          </div>
           <div className="selector-side">
-            <p className="selector-side-title">Star system</p>
-            <div className="side-filter-list" role="group" aria-label="Star system">
-              {(
-                [
-                  ["all", `All (${locations.length})`],
-                  ...SYSTEM_ORDER.filter((system) => systemCounts[system] > 0).map(
-                    (system) =>
-                      [system, `${SYSTEM_LABELS[system]} (${systemCounts[system]})`] as const,
-                  ),
-                ] as const
-              ).map(([key, label]) => (
+            <p className="selector-side-title">Location type</p>
+            <div className="side-filter-list" role="group" aria-label="Location type">
+              <button
+                type="button"
+                className={
+                  types.length === 0 ? "form-filter-btn active" : "form-filter-btn"
+                }
+                aria-pressed={types.length === 0}
+                onClick={() => {
+                  setTypes([]);
+                  setHighlight(0);
+                }}
+              >
+                All types
+              </button>
+              {TYPE_ORDER.filter(
+                (type) => locations.some((location) => location.type === type),
+              ).map((type) => (
                 <button
-                  key={key}
+                  key={type}
                   type="button"
                   className={
-                    systemFilter === key ? "form-filter-btn active" : "form-filter-btn"
+                    types.includes(type)
+                      ? "form-filter-btn active"
+                      : "form-filter-btn"
                   }
-                  aria-pressed={systemFilter === key}
+                  aria-pressed={types.includes(type)}
                   onClick={() => {
-                    setSystemFilter(key);
+                    setTypes((current) =>
+                      current.includes(type)
+                        ? current.filter((item) => item !== type)
+                        : [...current, type],
+                    );
                     setHighlight(0);
                   }}
                 >
-                  {label}
+                  {TYPE_LABELS[type]} ({typeCounts[type]})
                 </button>
               ))}
             </div>
