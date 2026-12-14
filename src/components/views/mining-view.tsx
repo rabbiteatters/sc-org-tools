@@ -55,7 +55,6 @@ export function MiningView({
           <Panel
             headingId="add-run-heading"
             title="Add entry"
-            narrow
             actions={<DataSourceInfo minables={minables} oreQuality={oreQuality} />}
             actionsOnTitleRow
             description="One run, any number of materials. Add a lot per quality (0–1000) and mark each unrefined or refined."
