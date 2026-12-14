@@ -14,7 +14,9 @@ import { bandForQuality } from "@/lib/ore-quality-types";
  * A single "+" / "-" (leading or trailing) is exclusive, the same as ">" / "<".
  * Doubled "++" / "--" (leading or trailing) is inclusive, the same as ">=" / "<=".
  * The exact words ore / gem (or ores / gems) filter by material type.
- * A "+" between two terms (or on its own) means "and": epic+900+ = epic + 900+ = epic 900+.
+ * A "+" between two terms (or on its own) joins them: terms of the same kind are
+ * alternatives (common + uncommon shows both), different kinds must all match
+ * (epic+900++ = epic AND 900++). Separate words (spaces only) must all match.
  */
 
 type RangeKind = "rarity" | "quality" | "band";
@@ -25,10 +27,12 @@ type Operand = { kind: RangeKind; value: number };
 
 type MaterialKind = "ore" | "gem";
 
-export type ParsedSearch = { words: string[]; ranges: RangeFilter[]; kinds: MaterialKind[] };
+type Chain = { words: string[]; ranges: RangeFilter[] };
+
+export type ParsedSearch = { chains: Chain[]; kinds: MaterialKind[] };
 
 export function searchIsEmpty(search: ParsedSearch): boolean {
-  return !search.words.length && !search.ranges.length && !search.kinds.length;
+  return !search.chains.length && !search.kinds.length;
 }
 
 const KIND_WORDS: Record<string, MaterialKind> = { ore: "ore", ores: "ore", gem: "gem", gems: "gem" };
@@ -84,49 +88,56 @@ function parseTerm(word: string): RangeFilter | null {
 }
 
 export function parseSearch(query: string): ParsedSearch {
-  const words: string[] = [];
-  const ranges: RangeFilter[] = [];
+  const chains: Chain[] = [];
   const kinds: MaterialKind[] = [];
+  let joinNext = false;
   for (const token of query.toLowerCase().split(/\s+/).filter(Boolean)) {
-    if (token === "+") continue;
+    if (token === "+") {
+      joinNext = chains.length > 0;
+      continue;
+    }
     const kind = KIND_WORDS[token];
     if (kind) {
       if (!kinds.includes(kind)) kinds.push(kind);
       continue;
     }
     const whole = parseTerm(token);
-    if (whole) {
-      ranges.push(whole);
-      continue;
-    }
-    for (const part of token.split(/(?<=[^+])\+(?=[^+])/)) {
-      const range = parseTerm(part);
-      if (range) ranges.push(range);
-      else words.push(part);
+    const parts = whole ? [token] : token.split(/(?<=[^+])\+(?=[^+])/);
+    const chain: Chain = joinNext ? chains[chains.length - 1] : { words: [], ranges: [] };
+    if (!joinNext) chains.push(chain);
+    joinNext = false;
+    for (const part of parts) {
+      const range = whole ?? parseTerm(part);
+      if (range) chain.ranges.push(range);
+      else chain.words.push(part);
     }
   }
-  return { words, ranges, kinds };
+  return { chains, kinds };
 }
 
 export function matchesMaterialSearch(
   item: { name: string; rarity: MaterialRarity; quality: number | null; isGem: boolean },
   search: ParsedSearch | string,
 ): boolean {
-  const { words, ranges, kinds } = typeof search === "string" ? parseSearch(search) : search;
+  const { chains, kinds } = typeof search === "string" ? parseSearch(search) : search;
+  if (kinds.length && !kinds.includes(item.isGem ? "gem" : "ore")) return false;
   const name = item.name.toLowerCase();
   const label = rarityLabel(item.rarity).toLowerCase();
-  const wordsOk = words.every(
-    (word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)),
-  );
-  if (!wordsOk) return false;
-  if (kinds.length && !kinds.includes(item.isGem ? "gem" : "ore")) return false;
-  return ranges.every((range) => {
-    if (range.kind === "rarity") {
-      const rank = RANKED.indexOf(item.rarity);
-      return rank >= 0 && rank >= range.min && rank <= range.max;
-    }
+  const rank = RANKED.indexOf(item.rarity);
+  const rangeHit = (range: RangeFilter) => {
+    if (range.kind === "rarity") return rank >= range.min && rank <= range.max && rank >= 0;
     if (item.quality == null) return false;
     const value = range.kind === "band" ? bandForQuality(item.quality).band : item.quality;
     return value >= range.min && value <= range.max;
+  };
+  return chains.every((chain) => {
+    const wordsOk =
+      !chain.words.length ||
+      chain.words.some((word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)));
+    if (!wordsOk) return false;
+    return (["rarity", "quality", "band"] as const).every((kind) => {
+      const ofKind = chain.ranges.filter((range) => range.kind === kind);
+      return !ofKind.length || ofKind.some(rangeHit);
+    });
   });
 }

@@ -110,6 +110,19 @@ try {
   ];
   const gemMarks = () =>
     dock.locator("li.stock-cell").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  for (const term of ["common + uncommon", "common+uncommon"]) {
+    await search.fill(term);
+    const seen = new Set((await cellInfo()).map((c) => c.rarity));
+    if (seen.size !== 2 || !seen.has("common") || !seen.has("uncommon")) {
+      fail(`"${term}" should list common and uncommon, got ${[...seen]}`);
+    }
+  }
+  await search.fill("rare + epic + legendary");
+  const unionRarities = new Set((await cellInfo()).map((c) => c.rarity));
+  if (unionRarities.size !== 3) fail(`Three-way + should union rarities, got ${[...unionRarities]}`);
+  await search.fill("common uncommon");
+  if ((await cellInfo()).length !== 0) fail("Space-separated rarity words should still all have to match");
+  await search.fill("");
   for (const [term, expectGem] of [["gems", true], ["gem", true], ["ore", false], ["ores", false]]) {
     await search.fill(term);
     const marks = await gemMarks();
