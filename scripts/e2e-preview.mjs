@@ -51,6 +51,9 @@ try {
   if (!hadanite || !/860/.test(hadanite) || !/\b5\b/.test(hadanite)) {
     throw new Error(`Gem summary row wrong: ${rows.join(" | ")}`);
   }
+  if (!/5\.33\s*SCU/.test(ouratite) || !/\b5\s*SCU/.test(hadanite)) {
+    throw new Error(`Quantities should be shown in SCU: ${ouratite} | ${hadanite}`);
+  }
   const aphorite = rows.find((text) => /Aphorite/.test(text));
   if (!aphorite || !/\b0\b/.test(aphorite)) {
     throw new Error(`Gems not in storage should be listed with 0: ${rows.join(" | ")}`);

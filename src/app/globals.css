@@ -1882,7 +1882,7 @@ a {
 
 .stock-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
   gap: 1px;
   margin: 0;
   padding: 1px;
@@ -1891,7 +1891,7 @@ a {
 
 .stock-cell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 3.9rem 2.4rem;
+  grid-template-columns: minmax(0, 1fr) 3.6rem 3.5rem;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
@@ -1942,10 +1942,7 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-.stock-dot {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--tone);
+.stock-unit {
+  color: var(--text-muted);
+  font-size: 0.65rem;
 }

@@ -164,7 +164,7 @@ export function StockLists({
     <div
       className="stock-lists"
       data-testid="stock-lists"
-      title="Each cell: material, highest quality in storage, quantity at that quality (never more than what is left after crafts). Dimmed means none in storage."
+      title="Each cell: material, highest quality in storage, quantity in SCU at that quality (never more than what is left after crafts). Dimmed means none in storage."
     >
       <div className="stock-toolbar">
         <span className="stock-count">
@@ -202,17 +202,13 @@ export function StockLists({
         {sorted.map((row) => (
           <li
             key={row.key}
-            className={row.inStock ? "stock-cell" : "stock-cell stock-cell-empty"}
+            className={`stock-cell rarity-badge-${row.rarity}${row.inStock ? "" : " stock-cell-empty"}`}
           >
             <a
               className="stock-name storage-link"
               href={`#storage/${encodeURIComponent(row.linkName)}`}
               title={`${row.name} · ${row.isGem ? "Gem" : "Refined"} · ${rarityLabel(row.rarity)}`}
             >
-              <span
-                className={`stock-dot rarity-badge-${row.rarity}`}
-                aria-hidden="true"
-              />
               <span className="stock-name-text">{row.name}</span>
               {row.isGem ? (
                 <span className="stock-gem" role="img" aria-label="Gem">
@@ -227,8 +223,12 @@ export function StockLists({
                 "–"
               )}
             </span>
-            <span className="stock-qty">
+            <span
+              className="stock-qty"
+              title={`${row.inStock ? formatQty(row.bestQuantity) : "0"} SCU`}
+            >
               {row.inStock ? formatQty(row.bestQuantity) : "0"}
+              <span className="stock-unit"> SCU</span>
             </span>
           </li>
         ))}
