@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 
+import { closeMenu, toggleSub } from "./storage-helpers.mjs";
+
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3201/sc-org-tools";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
@@ -10,8 +12,10 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const side = page.getByTestId("category-sidebar");
-const pick = (name) => side.getByRole("button", { name: new RegExp(`^${name}\\s*\\d+$`) }).click();
+const pickMaterials = async () => {
+  await toggleSub(page, "Materials");
+  await closeMenu(page);
+};
 const search = page.getByTestId("storage-search");
 const rowFor = (name) => page.locator("[data-testid=items-table] .storage-row", { hasText: name }).first();
 const sharedOnly = () => page.getByRole("button", { name: "Shared only" });
@@ -60,7 +64,7 @@ try {
   assert((await rowCount()) === startShared, "Newly shared Venture Core should be offered");
   await sharedOnly().click();
 
-  await pick("Materials");
+  await pickMaterials();
   await page.getByTestId("storage-table").waitFor();
   await page.locator(".storage-row", { hasText: "Iron" }).first().locator(".storage-link").click();
   const materialDetail = page.getByTestId("storage-detail");
@@ -88,7 +92,7 @@ try {
   const kit = await rowFor("Org Starter Cargo Kit").innerText();
   assert(/\b1\b/.test(kit), `A completed craft should stock its output: ${kit}`);
   await search.fill("");
-  await pick("Materials");
+  await pickMaterials();
   await page.getByTestId("storage-table").waitFor();
   const names = await page.locator(".storage-row .storage-link").allInnerTexts();
   assert(!names.includes("Org Starter Cargo Kit") && !names.includes("MG Scrip"), "Items must not leak into the Materials list");

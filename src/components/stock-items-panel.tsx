@@ -6,7 +6,7 @@ import { AddStockForm, crewLabel, HoldingsList } from "@/components/holdings";
 import { useMiningSearch } from "@/components/mining-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
-import { matchesCategory, type CategoryKey } from "@/lib/item-category";
+import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { baseMaterialName, isGemName } from "@/lib/material-form";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import { classifyMaterialRarity } from "@/lib/material-rarity";
@@ -68,14 +68,14 @@ export function StockItemsPanel({
   inventory,
   holdings,
   crewmates,
-  itemCategory = null,
+  itemCategory = NO_CATEGORIES,
 }: {
   items: StorageItem[];
   inventory: InventoryRow[];
   holdings: Holding[];
   crewmates: Crewmate[];
   /** Sidebar category (see item-category.ts); null shows everything. */
-  itemCategory?: CategoryKey;
+  itemCategory?: CategorySelection;
 }) {
   const query = useMiningSearch()?.query ?? "";
   const [showEmpty, setShowEmpty] = useState(true);

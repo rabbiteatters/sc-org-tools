@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
-import { matchesCategory, type CategoryKey } from "@/lib/item-category";
+import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
@@ -529,12 +529,12 @@ export function StoragePanel({
   catalogNames,
   holdings,
   crewmates,
-  category = null,
+  category = NO_CATEGORIES,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
-  /** Sidebar category (see item-category.ts); null shows everything. */
-  category?: CategoryKey;
+  /** Selected category keys (see item-category.ts); empty shows everything. */
+  category?: CategorySelection;
   /** Mined entries and counted stock, for the holder and sharing controls. */
   holdings?: Holding[];
   crewmates?: Crewmate[];
@@ -662,7 +662,7 @@ export function StoragePanel({
     query.trim() !== "" ||
     stateFilter !== "all" ||
     rarityFilter !== "all" ||
-    category !== null;
+    category.length > 0;
 
   return (
     <div className="storage" data-detail={selectedName ? "open" : "closed"}>

@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 
+import { closeMenu, toggleSub } from "./storage-helpers.mjs";
+
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3201/sc-org-tools";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
@@ -18,7 +20,8 @@ try {
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Storage", exact: true }).click();
   await page.waitForURL(/\/storage\/?$/);
   await page.getByTestId("items-table").waitFor();
-  await page.getByTestId("category-sidebar").getByRole("button", { name: /^Materials\s*\d+$/ }).click();
+  await toggleSub(page, "Materials");
+  await closeMenu(page);
   await page.getByTestId("storage-table").waitFor();
 
   assert(/Org storage/.test(await page.locator("h1").innerText()), "Storage page heading missing");

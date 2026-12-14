@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { CategorySidebar } from "@/components/category-sidebar";
+import { CategoryBar } from "@/components/category-bar";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -12,7 +12,7 @@ import { StoragePanel } from "@/components/storage-panel";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
-import { buildCategoryTree, type CategoryKey } from "@/lib/item-category";
+import { buildCategoryTree, isMaterialsOnly, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { baseMaterialName } from "@/lib/material-form";
 import type { MiningEntry } from "@/lib/mining-types";
 import type { StockItem } from "@/lib/stock-types";
@@ -64,7 +64,7 @@ export function StorageView({
   lootNames,
   craftedNames,
 }: StorageViewProps) {
-  const [category, setCategory] = useState<CategoryKey>(null);
+  const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
   const materials = useMemo(
     () => materialInventory(inventory, stock, entries),
@@ -88,7 +88,7 @@ export function StorageView({
   }, [materialNames, materials, lootNames, craftedNames]);
 
   const tree = useMemo(() => buildCategoryTree(items), [items]);
-  const inMaterials = category === "Materials" || (category?.startsWith("Materials/") ?? false);
+  const inMaterials = isMaterialsOnly(category);
 
   return (
     <MiningSearchProvider>
@@ -103,13 +103,13 @@ export function StorageView({
         <Panel headingId="org-storage-heading" title="All items">
           <StorageSearch />
 
-          <div className="storage-browser" data-sidebar="">
-            <CategorySidebar
+          <div className="storage-browser">
+            <CategoryBar
               label="Storage categories"
               tree={tree}
               total={items.length}
               selected={category}
-              onSelect={setCategory}
+              onChange={setCategory}
             />
             <div id="storage-results">
               {inMaterials ? (

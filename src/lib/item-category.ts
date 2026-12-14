@@ -2,8 +2,13 @@ import { isGemName } from "./material-form";
 
 export type ItemCategory = { group: string; sub: string | null };
 
-/** "All" is null; a group is "Weapons"; a sub-category is "Weapons/Pistols". */
-export type CategoryKey = string | null;
+/** A group is "Weapons"; a sub-category is "Weapons/Pistols". */
+export type CategoryKey = string;
+
+/** Selected group and sub-category keys; empty means every item. */
+export type CategorySelection = readonly CategoryKey[];
+
+export const NO_CATEGORIES: CategorySelection = [];
 
 export type CategoryNode = {
   key: string;
@@ -119,11 +124,41 @@ export function categoryKey(category: ItemCategory): string {
 export function matchesCategory(
   name: string,
   kind: ItemKind,
-  selected: CategoryKey,
+  selected: CategorySelection,
 ): boolean {
-  if (!selected) return true;
+  if (selected.length === 0) return true;
   const key = categoryKey(categorizeItem(name, kind));
-  return key === selected || key.startsWith(`${selected}/`);
+  return selected.some((s) => key === s || key.startsWith(`${s}/`));
+}
+
+/** True when a selection is non-empty and confined to the Materials group. */
+export function isMaterialsOnly(selected: CategorySelection): boolean {
+  return selected.length > 0 && selected.every((key) => key === "Materials" || key.startsWith("Materials/"));
+}
+
+/** Toggles a whole group: selecting it replaces any of its sub-category picks. */
+export function toggleGroup(selected: CategorySelection, node: CategoryNode): CategoryKey[] {
+  if (selected.includes(node.key)) return selected.filter((key) => key !== node.key);
+  const subs = new Set(node.children.map((child) => child.key));
+  return [...selected.filter((key) => !subs.has(key)), node.key];
+}
+
+/** Toggles one sub-category; picking every sub-category collapses to the whole group. */
+export function toggleSub(
+  selected: CategorySelection,
+  node: CategoryNode,
+  subKey: CategoryKey,
+): CategoryKey[] {
+  const subKeys = node.children.map((child) => child.key);
+  const rest = selected.filter((key) => key !== node.key && !subKeys.includes(key));
+  const current = selected.includes(node.key)
+    ? new Set(subKeys)
+    : new Set(subKeys.filter((key) => selected.includes(key)));
+  if (current.has(subKey)) current.delete(subKey);
+  else current.add(subKey);
+  if (current.size === 0) return rest;
+  if (current.size === subKeys.length) return [...rest, node.key];
+  return [...rest, ...subKeys.filter((key) => current.has(key))];
 }
 
 function orderIndex(order: string[] | undefined, label: string): number {
