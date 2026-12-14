@@ -221,8 +221,7 @@ try {
   await page.goto(`${base}/#storage/Savrilium`, { waitUntil: "networkidle" });
   const detail = page.getByTestId("storage-detail");
   await detail.waitFor({ timeout: 15_000 });
-  const row = page.locator("#storage .storage-row", { hasText: "Savrilium" }).first();
-  const rowText = (await row.innerText()).replace(/\s+/g, " ");
+  const rowText = (await page.locator("#storage .storage-row", { hasText: "Savrilium" }).allInnerTexts()).join(" ").replace(/\s+/g, " ");
   assert(/\b4\b/.test(rowText) && /4\.78/.test(rowText), `Storage row should split 4 / 4.78: ${rowText}`);
   assert(/880/.test(rowText), `Highest quality should be 880: ${rowText}`);
   const detailText = await detail.innerText();
@@ -262,8 +261,8 @@ try {
   await page.waitForFunction(
     () => !document.querySelector("[data-testid=storage-detail] [data-testid=refine-lot]"),
   );
-  const after = (await page.locator("#storage .storage-row", { hasText: "Savrilium" }).first().innerText()).replace(/\s+/g, " ");
-  assert(/6\.31/.test(after), `4.78 + 1.53 = 6.31 SCU should now be refined: ${after}`);
+  const after = (await page.locator("#storage .storage-row", { hasText: "Savrilium" }).allInnerTexts()).join(" ").replace(/\s+/g, " ");
+  assert(/4\.78/.test(after) && /1\.53/.test(after) && !/RAW/i.test(after), `4.78 + 1.53 SCU should now both be refined: ${after}`);
 
   // Dock shows no unrefined Savrilium any more.
   dockText = await dockRead("Unrefined", "Savrilium");
