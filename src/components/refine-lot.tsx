@@ -33,6 +33,7 @@ import {
   REFINE_METHODS,
   REFINERIES,
 } from "@/lib/refinery";
+import { SNAPSHOT_BONUSES, type RefineryBonuses } from "@/lib/refinery-bonuses";
 import { REFINERY_DATA } from "@/lib/refinery-data";
 import { useRouter } from "@/lib/use-router";
 
@@ -41,11 +42,14 @@ type RefineSettings = {
   baseLocation: string | null;
   /** Refined sell prices in aUEC per SCU, by lowercase material name. */
   prices: Map<string, number>;
+  /** UEX station yield bonuses. */
+  bonuses: RefineryBonuses;
 };
 
 const RefineSettingsContext = createContext<RefineSettings>({
   baseLocation: null,
   prices: new Map(),
+  bonuses: SNAPSHOT_BONUSES,
 });
 
 /** Gives the refine dialogs the org base location and refined sell prices. */
@@ -65,7 +69,7 @@ export function RefineSettingsProvider({
         prices.set(material.name.toLowerCase(), material.priceSell);
       }
     }
-    return { baseLocation, prices };
+    return { baseLocation, prices, bonuses: minables.refineryBonuses ?? SNAPSHOT_BONUSES };
   }, [baseLocation, minables]);
   return (
     <RefineSettingsContext.Provider value={value}>{children}</RefineSettingsContext.Provider>
@@ -241,7 +245,7 @@ function RefineDialogBody({
   onConfirm: (items: RefineItem[]) => void;
 }) {
   const router = useRouter();
-  const { baseLocation, prices } = useContext(RefineSettingsContext);
+  const { baseLocation, prices, bonuses } = useContext(RefineSettingsContext);
   const { lots, partial } = request;
   const single = lots.length === 1 ? lots[0] : null;
   const [amount, setAmount] = useState(
@@ -280,6 +284,7 @@ function RefineDialogBody({
         method,
         refinery,
         price,
+        bonuses,
       }),
     };
   });
@@ -504,9 +509,9 @@ function RefineDialogBody({
               <span className="refine-yield">
                 {" "}
                 · yield {formatPercent(rows[0].estimate.fraction)}
-                {rows[0].estimate.bonusPercent > 0
-                  ? ` (${formatPercent(rows[0].estimate.base)} + ${rows[0].estimate.bonusPercent}% station bonus)`
-                  : ` (${rows[0].refinery.name} has no listed bonus for this ore)`}
+                {rows[0].estimate.bonusPercent !== 0
+                  ? ` (${formatPercent(rows[0].estimate.base)} ${rows[0].estimate.bonusPercent > 0 ? "+" : "−"} ${Math.abs(rows[0].estimate.bonusPercent)}% station bonus)`
+                  : ` (${rows[0].refinery.name} has no UEX bonus for this ore)`}
               </span>
             </p>
           ) : (
@@ -526,8 +531,9 @@ function RefineDialogBody({
             {" · "}≈ {formatMinutes(totals.minutes)}
           </p>
           <p className="refine-hint">
-            Estimates from community data for game {REFINERY_DATA.gameVersion}, not verified
-            against the game. Unlisted station bonuses count as 0%.
+            Station bonuses are from UEX (unlisted ones count as 0%). Method yield, fee and time
+            are community estimates for game {REFINERY_DATA.gameVersion}, not verified against the
+            game. Fees are shown for information only.
           </p>
         </div>
 

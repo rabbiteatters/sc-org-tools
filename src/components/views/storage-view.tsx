@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { CategoryBar } from "@/components/category-bar";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
+import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -14,6 +15,7 @@ import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
 import { buildCategoryTree, isMaterialsOnly, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { inStockItems, itemDisplayName, itemKey, type StorageItem } from "@/lib/storage-items";
+import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import type { StockItem } from "@/lib/stock-types";
 
@@ -29,6 +31,9 @@ type StorageViewProps = {
   lootNames: string[];
   /** Craftable items: blueprint outputs. */
   craftedNames: string[];
+  /** Refined prices and UEX refinery bonuses for the refine dialog. */
+  minables: MinablesPayload;
+  baseLocation: string | null;
 };
 
 const SEARCH_HINT =
@@ -63,6 +68,8 @@ export function StorageView({
   materialNames,
   lootNames,
   craftedNames,
+  minables,
+  baseLocation,
 }: StorageViewProps) {
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -97,6 +104,7 @@ export function StorageView({
 
   return (
     <MiningSearchProvider>
+      <RefineSettingsProvider baseLocation={baseLocation} minables={minables}>
       <div className="app-shell">
         <SiteNav active="storage" />
 
@@ -160,6 +168,7 @@ export function StorageView({
           Storage = logged minus used in crafts. Items with none in stock are hidden; use Show empty to add stock to one.
         </footer>
       </div>
+      </RefineSettingsProvider>
     </MiningSearchProvider>
   );
 }

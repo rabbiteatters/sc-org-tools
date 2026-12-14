@@ -5,6 +5,7 @@ import {
 } from "./material-form";
 import { classifyMaterialRarity, RARITY_ORDER } from "./material-rarity";
 import { FALLBACK_MINABLES } from "./minables-fallback";
+import { getRefineryBonuses } from "./refinery-bonuses-live";
 import type {
   MinableMaterial,
   MinablesPayload,
@@ -133,8 +134,13 @@ async function fetchFromUex(): Promise<MinableMaterial[]> {
   }
 }
 
-/** Server-side minables list with in-memory cache and static fallback. */
+/** Server-side minables list with in-memory cache and static fallback, plus UEX refinery bonuses. */
 export async function getMinables(): Promise<MinablesPayload> {
+  const [list, refineryBonuses] = await Promise.all([getMaterials(), getRefineryBonuses()]);
+  return { ...list, refineryBonuses };
+}
+
+async function getMaterials(): Promise<MinablesPayload> {
   const now = Date.now();
   if (memoryCache && now - memoryCache.fetchedAt < CACHE_TTL_MS) {
     return payload(

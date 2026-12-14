@@ -304,14 +304,30 @@ try {
     async () => /4\.86 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
     "Levski +8% Iron bonus: 10 x 48.6% = 4.86",
   );
-  assert(/8% station bonus/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should name the station bonus");
+  assert(/\+ 8% station bonus/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should name the station bonus");
+  // UEX lists negative bonuses too: HUR-L1 Iron -5%, Kazen 31.5% -> 29.925%, 10 SCU -> 2.99.
+  await refinerySelect.selectOption("HUR-L1 Green Glade Station");
+  await dialog.getByTestId("refine-method").selectOption("kazen");
+  await until(
+    async () => /2\.99 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
+    "HUR-L1 -5% Iron bonus: 10 x 29.925% = 2.99",
+  );
+  assert(/− 5% station bonus/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should show the negative bonus");
+  await dialog.getByTestId("refine-method").selectOption("dinyx");
+  await refinerySelect.selectOption("Levski");
+  await until(
+    async () => /4\.86 SCU refined/.test(await dialog.getByTestId("refine-output").innerText()),
+    "back to Levski: 4.86",
+  );
   assert(/value/.test(await dialog.getByTestId("refine-preview").innerText()), "Preview should show a value or say it is unknown");
   await dialog.getByTestId("refine-confirm").click();
   await page.getByTestId("refine-notice").getByText(/Refined 10 SCU of Iron into 4\.86 SCU at Levski/).waitFor({ timeout: 15_000 });
-  const ironRefined = await lotSummary("Iron");
-  assert(
-    ironRefined.some((lot) => lot.form === "refined" && lot.quality === 500 && lot.qty === 4.86),
-    `Iron should be 4.86 SCU refined: ${JSON.stringify(ironRefined)}`,
+  await until(
+    async () =>
+      (await lotSummary("Iron")).some(
+        (lot) => lot.form === "refined" && lot.quality === 500 && lot.qty === 4.86,
+      ),
+    "Iron should be 4.86 SCU refined",
   );
   await page.getByTestId("refine-undo").click();
   await until(

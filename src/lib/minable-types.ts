@@ -1,4 +1,5 @@
 import type { MaterialForm } from "./material-form";
+import type { RefineryBonuses } from "./refinery-bonuses";
 import type { MaterialRarity } from "./material-rarity";
 
 export type MinableMaterial = {
@@ -29,4 +30,6 @@ export type MinablesPayload = {
   fetchedAt: string | null;
   statusMessage: string;
   count: number;
+  /** UEX refinery yield bonuses (percent) by refinery then material; the bundled snapshot when absent. */
+  refineryBonuses?: RefineryBonuses;
 };

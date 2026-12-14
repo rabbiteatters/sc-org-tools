@@ -1,3 +1,4 @@
+import { SNAPSHOT_BONUSES, type RefineryBonuses } from "./refinery-bonuses";
 import { baseMaterialName, withoutPure } from "./material-form";
 import {
   DEFAULT_METHOD_ID,
@@ -87,8 +88,9 @@ export function refineYield(
   method: RefineMethod,
   refinery: Refinery,
   materialName: string,
+  bonuses: RefineryBonuses = SNAPSHOT_BONUSES,
 ): YieldBreakdown {
-  const bonusPercent = refinery.bonuses[bonusKey(materialName)] ?? 0;
+  const bonusPercent = bonuses[refinery.name]?.[bonusKey(materialName)] ?? 0;
   const fraction = Math.round(method.baseYield * (1 + bonusPercent / 100) * 1e6) / 1e6;
   return { base: method.baseYield, bonusPercent, fraction };
 }
@@ -115,8 +117,10 @@ export function estimateRefine(args: {
   refinery: Refinery;
   /** aUEC per SCU of the refined material, when known. */
   price?: number | null;
+  /** UEX station bonuses; the bundled snapshot when omitted. */
+  bonuses?: RefineryBonuses;
 }): RefineEstimate {
-  const breakdown = refineYield(args.method, args.refinery, args.materialName);
+  const breakdown = refineYield(args.method, args.refinery, args.materialName, args.bonuses);
   const output = refinedQuantity(args.quantity, breakdown.fraction);
   const price = args.price != null && args.price > 0 ? args.price : null;
   return {
@@ -160,6 +164,7 @@ export type RefineRecord = {
 export function resolveRefineRecord(
   choice: RefineChoice,
   materialName: string,
+  bonuses?: RefineryBonuses,
 ): RefineRecord {
   const refinery = findRefinery(choice.refineryLocation);
   if (!refinery) {
@@ -170,6 +175,6 @@ export function resolveRefineRecord(
   return {
     refineryLocation: refinery.name,
     method: method.name,
-    yield: refineYield(method, refinery, materialName).fraction,
+    yield: refineYield(method, refinery, materialName, bonuses).fraction,
   };
 }

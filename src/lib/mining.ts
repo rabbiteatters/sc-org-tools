@@ -17,6 +17,8 @@ import type {
   RefineUndo,
 } from "./mining-types";
 import { resolveRefineRecord } from "./refinery";
+import { getRefineryBonuses } from "./refinery-bonuses-live";
+import type { RefineryBonuses } from "./refinery-bonuses";
 
 export type {
   MiningEntry,
@@ -186,10 +188,11 @@ export async function deleteMiningRun(runId: string): Promise<boolean> {
 
 async function refineOne(
   item: RefineItem,
+  bonuses: RefineryBonuses,
 ): Promise<{ undo: RefineUndo; done: RefineDone }> {
   const lot = await getMiningEntry(item.id);
   if (!lot) throw new Error("Entry not found.");
-  const record = resolveRefineRecord(item, lot.material_name);
+  const record = resolveRefineRecord(item, lot.material_name, bonuses);
   const siblings = await listRunLots(runIdOf(lot));
   const plan = planRefine(lot, siblings, item.quantity, record);
   const done: RefineDone = {
@@ -298,7 +301,8 @@ export async function refineMiningLots(items: RefineItem[]): Promise<RefineResul
   }
   const steps: { undo: RefineUndo; done: RefineDone }[] = [];
   try {
-    for (const item of items) steps.push(await refineOne(item));
+    const bonuses = await getRefineryBonuses();
+    for (const item of items) steps.push(await refineOne(item, bonuses));
   } catch (error) {
     return {
       ok: false,

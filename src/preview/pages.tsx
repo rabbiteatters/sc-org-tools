@@ -135,6 +135,8 @@ export function PreviewStoragePage() {
       stock={state.stock}
       crewmates={derived.crewmates}
       {...names}
+      minables={minables.data}
+      baseLocation={state.settings?.baseLocation ?? null}
     />
   );
 }

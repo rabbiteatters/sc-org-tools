@@ -5,8 +5,10 @@
  * STATUS: UNVERIFIED. The figures were compiled offline from public community
  * tools for game build 4.10.3 (see REFINERY_DATA.sources) and have not been
  * checked against the game. The UI labels them as estimates. Known gaps:
- *  - Per-station ore bonuses are only the top few ores per station that the
- *    sources list (`bonusesPartial`); every other ore is treated as +0%.
+ *  - Station bonuses are NOT in this file: they come from the UEX
+ *    refineries_yields feed (live, with the bundled snapshot in
+ *    refinery-bonuses-snapshot.json as the offline fallback). Materials a
+ *    station does not list count as +0%.
  *  - Processing time is taken from a 32 SCU batch and scaled linearly with
  *    quantity, which the game may not do.
  *  - Station bonuses are applied as a multiplier on the method yield
@@ -36,20 +38,18 @@ export type Refinery = {
   system: "Stanton" | "Pyro" | "Nyx";
   /** Extra lowercase names that point at this refinery (station codes). */
   aliases?: string[];
-  /** Yield bonus in percent per material (lowercase base name). Partial: see header. */
-  bonuses: Record<string, number>;
 };
 
 export const REFINERY_DATA = {
   gameVersion: "4.10.3",
   verified: false,
-  bonusesPartial: true,
+  bonusesSource: "https://api.uexcorp.uk/2.0/refineries_yields",
   sources: [
-    "https://scminer.rocks/data/refineries (method yield, fee and time for a 32 SCU batch; top station ore bonuses)",
-    "https://uverse.space/mining/refineries (Levski and gateway Quantainium bonuses)",
+    "https://scminer.rocks/data/refineries (method yield, fee and time for a 32 SCU batch)",
     "https://uexcorp.space/mining/methods and https://starcitizen.tools/Refining (method ratings)",
+    "https://api.uexcorp.uk/2.0/refineries_yields (station yield bonuses)",
   ],
-  note: "Estimates compiled from community tools, not verified against the game build.",
+  note: "Method yield, fee and time are estimates compiled from community tools, not verified against the game build. Station bonuses come from UEX.",
 } as const;
 
 /** Rating labels, ordered from worst to best for the thing they describe. */
@@ -146,66 +146,27 @@ export const REFINE_METHODS: RefineMethod[] = [
   },
 ];
 
-const ARC_L1 = { quartz: 11, beryl: 7, titanium: 5, quantainium: 3 };
-const CRU_L1 = { corundum: 7, beryl: 7, iron: 2, tungsten: 2 };
-const MIC_L1 = { agricium: 8, aluminum: 7, copper: 4, corundum: 2 };
-const PYRO = { tungsten: 4, laranite: 2, quantainium: 2, borase: 1 };
-
 export const REFINERIES: Refinery[] = [
-  { name: "ARC-L1 Wide Forest Station", system: "Stanton", aliases: ["arc-l1"], bonuses: ARC_L1 },
-  {
-    name: "ARC-L2 Lively Pathway Station",
-    system: "Stanton",
-    aliases: ["arc-l2"],
-    bonuses: { gold: 7, copper: 6, quantainium: 3, titanium: 3 },
-  },
-  {
-    name: "ARC-L4 Faint Glen Station",
-    system: "Stanton",
-    aliases: ["arc-l4"],
-    bonuses: { taranite: 5 },
-  },
-  { name: "CRU-L1 Ambitious Dream Station", system: "Stanton", aliases: ["cru-l1"], bonuses: CRU_L1 },
-  {
-    name: "HUR-L1 Green Glade Station",
-    system: "Stanton",
-    aliases: ["hur-l1"],
-    bonuses: { tungsten: 4, quantainium: 2, laranite: 2, borase: 1 },
-  },
-  {
-    name: "HUR-L2 Faithful Dream Station",
-    system: "Stanton",
-    aliases: ["hur-l2"],
-    bonuses: { quantainium: 2, beryl: 1, corundum: 1, gold: 1 },
-  },
-  { name: "MIC-L1 Shallow Frontier Station", system: "Stanton", aliases: ["mic-l1"], bonuses: MIC_L1 },
-  {
-    name: "MIC-L2 Long Forest Station",
-    system: "Stanton",
-    aliases: ["mic-l2"],
-    bonuses: { tungsten: 9, bexalite: 9, gold: 9, titanium: 6 },
-  },
-  {
-    name: "MIC-L5 Modern Icarus Station",
-    system: "Stanton",
-    aliases: ["mic-l5"],
-    bonuses: { titanium: 13, bexalite: 12, borase: 9, copper: 9 },
-  },
-  { name: "Pyro Gateway (Stanton)", system: "Stanton", bonuses: CRU_L1 },
-  { name: "Nyx Gateway (Stanton)", system: "Stanton", bonuses: ARC_L1 },
-  { name: "Terra Gateway (Stanton)", system: "Stanton", bonuses: MIC_L1 },
-  { name: "Ruin Station", system: "Pyro", bonuses: PYRO },
-  { name: "Checkmate Station", system: "Pyro", aliases: ["checkmate"], bonuses: PYRO },
-  { name: "Orbituary", system: "Pyro", bonuses: PYRO },
-  { name: "Nyx Gateway (Pyro)", system: "Pyro", bonuses: PYRO },
-  { name: "Stanton Gateway (Pyro)", system: "Pyro", bonuses: PYRO },
-  {
-    name: "Levski",
-    system: "Nyx",
-    bonuses: { "pressurized ice": 10, tin: 9, taranite: 8, iron: 8, quantainium: 5 },
-  },
-  { name: "Pyro Gateway (Nyx)", system: "Nyx", bonuses: { quantainium: 2 } },
-  { name: "Stanton Gateway (Nyx)", system: "Nyx", bonuses: { quantainium: 2 } },
+  { name: "ARC-L1 Wide Forest Station", system: "Stanton", aliases: ["arc-l1"] },
+  { name: "ARC-L2 Lively Pathway Station", system: "Stanton", aliases: ["arc-l2"] },
+  { name: "ARC-L4 Faint Glen Station", system: "Stanton", aliases: ["arc-l4"] },
+  { name: "CRU-L1 Ambitious Dream Station", system: "Stanton", aliases: ["cru-l1"] },
+  { name: "HUR-L1 Green Glade Station", system: "Stanton", aliases: ["hur-l1"] },
+  { name: "HUR-L2 Faithful Dream Station", system: "Stanton", aliases: ["hur-l2"] },
+  { name: "MIC-L1 Shallow Frontier Station", system: "Stanton", aliases: ["mic-l1"] },
+  { name: "MIC-L2 Long Forest Station", system: "Stanton", aliases: ["mic-l2"] },
+  { name: "MIC-L5 Modern Icarus Station", system: "Stanton", aliases: ["mic-l5"] },
+  { name: "Pyro Gateway (Stanton)", system: "Stanton" },
+  { name: "Nyx Gateway (Stanton)", system: "Stanton" },
+  { name: "Terra Gateway (Stanton)", system: "Stanton" },
+  { name: "Ruin Station", system: "Pyro" },
+  { name: "Checkmate Station", system: "Pyro", aliases: ["checkmate"] },
+  { name: "Orbituary", system: "Pyro" },
+  { name: "Nyx Gateway (Pyro)", system: "Pyro" },
+  { name: "Stanton Gateway (Pyro)", system: "Pyro" },
+  { name: "Levski", system: "Nyx" },
+  { name: "Pyro Gateway (Nyx)", system: "Nyx" },
+  { name: "Stanton Gateway (Nyx)", system: "Nyx" },
 ];
 
 /** Refinery used when neither the lot's location nor the org base location has one. */
