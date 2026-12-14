@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Panel } from "@/components/panel";
 import { BandBadge } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
 import { baseMaterialName, classifyMaterialForm } from "@/lib/material-form";
@@ -194,14 +195,74 @@ function cellTitle(row: StockRow): string {
   }
   return parts.join(" · ");
 }
+const MIN_CAP_ROWS = 3;
+const MAX_CAP_ROWS = 5;
+/** The list gets at most this share of the viewport before it is capped. */
+const VIEWPORT_SHARE = 1 / 3;
+
+type Cap = { rows: number; height: number; total: number };
+
+type StockProps = {
+  minables: MinablesPayload;
+  inventory: InventoryRow[];
+  entries: MiningEntry[];
+};
+
+/**
+ * Summary panel whose heading collapses the list to 3-5 rows, but only when
+ * the full list does not fit in a third of the viewport.
+ */
+export function SummaryPanel(props: StockProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [capped, setCapped] = useState(false);
+  const listId = useId();
+  const title = capped ? (
+    <button
+      type="button"
+      className="summary-toggle"
+      aria-expanded={expanded}
+      aria-controls={listId}
+      data-testid="summary-toggle"
+      onClick={() => setExpanded((value) => !value)}
+    >
+      Summary
+      <span className="summary-toggle-hint" aria-hidden="true">
+        {expanded ? "Show less ▲" : "Show all ▼"}
+      </span>
+    </button>
+  ) : (
+    "Summary"
+  );
+  return (
+    <Panel
+      headingId="summary-heading"
+      title={title}
+      description="All materials, refined and unrefined: highest quality in storage and the quantity at that quality."
+    >
+      <StockLists
+        {...props}
+        listId={listId}
+        expanded={expanded}
+        onExpandedChange={setExpanded}
+        onCappedChange={setCapped}
+      />
+    </Panel>
+  );
+}
+
 export function StockLists({
   minables,
   inventory,
   entries,
-}: {
-  minables: MinablesPayload;
-  inventory: InventoryRow[];
-  entries: MiningEntry[];
+  listId,
+  expanded = true,
+  onExpandedChange,
+  onCappedChange,
+}: StockProps & {
+  listId?: string;
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  onCappedChange?: (capped: boolean) => void;
 }) {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [dir, setDir] = useState<SortDir>("asc");
@@ -218,6 +279,61 @@ export function StockLists({
     () => shortLabels(rows.map((row) => row.name)),
     [rows],
   );
+  const gridRef = useRef<HTMLUListElement>(null);
+  const [cap, setCap] = useState<Cap | null>(null);
+
+  const measure = useCallback(() => {
+    const grid = gridRef.current;
+    const first = grid?.firstElementChild as HTMLElement | null;
+    if (!grid || !first) {
+      setCap(null);
+      return;
+    }
+    const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+    const cell = first.offsetHeight;
+    const pitch = cell + gap;
+    const full = grid.offsetHeight;
+    const total = Math.max(1, Math.round((full + gap) / pitch));
+    const budget = window.innerHeight * VIEWPORT_SHARE;
+    if (full <= budget) {
+      setCap(null);
+      return;
+    }
+    const fit = Math.floor((budget + gap) / pitch);
+    const capRows = Math.min(MAX_CAP_ROWS, Math.max(MIN_CAP_ROWS, fit));
+    if (capRows >= total) {
+      setCap(null);
+      return;
+    }
+    const next = { rows: capRows, height: capRows * pitch - gap, total };
+    setCap((prev) =>
+      prev && prev.rows === next.rows && prev.height === next.height && prev.total === next.total
+        ? prev
+        : next,
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, sorted.length]);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+
+  useEffect(() => {
+    onCappedChange?.(cap != null);
+  }, [cap, onCappedChange]);
+
+  const collapsed = cap != null && !expanded;
   const refinedCount = rows.filter((row) => row.state === "refined").length;
   const unrefinedCount = rows.filter((row) => row.state === "unrefined").length;
   const dirLabel =
@@ -270,7 +386,19 @@ export function StockLists({
           </button>
         </div>
       </div>
-      <ul className="stock-grid" aria-label="Materials: refined, gems and unrefined">
+      <div
+        className={collapsed ? "stock-viewport stock-viewport-capped" : "stock-viewport"}
+        style={collapsed && cap ? { maxHeight: cap.height } : undefined}
+        data-testid="stock-viewport"
+        data-capped={collapsed ? "true" : "false"}
+      >
+      <ul
+        ref={gridRef}
+        id={listId}
+        className="stock-grid"
+        aria-label="Materials: refined, gems and unrefined"
+        onFocus={collapsed ? () => onExpandedChange?.(true) : undefined}
+      >
         {sorted.map((row) => (
           <li
             key={row.key}
@@ -313,6 +441,19 @@ export function StockLists({
           </li>
         ))}
       </ul>
+      </div>
+      {cap != null && onExpandedChange ? (
+        <button
+          type="button"
+          className="stock-more"
+          data-testid="stock-more"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => onExpandedChange(!expanded)}
+        >
+          {expanded ? "Show less" : `Show all ${sorted.length} materials`}
+        </button>
+      ) : null}
     </div>
   );
 }

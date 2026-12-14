@@ -110,6 +110,33 @@ try {
     if (count < expected) throw new Error(`Expected at least ${expected} materials per row at ${width}px, got ${count}`);
   }
   if (originalViewport) await page.setViewportSize(originalViewport);
+  const viewport = stockLists.getByTestId("stock-viewport");
+  const toggle = page.getByTestId("summary-toggle");
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  if ((await viewport.getAttribute("data-capped")) !== "false" || (await toggle.count()) !== 0) {
+    throw new Error("A list that fits in a third of the page should not be capped");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  if ((await viewport.getAttribute("data-capped")) !== "true") {
+    throw new Error("A list taller than a third of the page should be capped");
+  }
+  const cappedHeight = await viewport.evaluate((el) => el.getBoundingClientRect().height);
+  const cellHeight = await cells.first().evaluate((el) => el.getBoundingClientRect().height);
+  const cappedRows = Math.round(cappedHeight / (cellHeight + 8));
+  if (cappedRows < 3 || cappedRows > 5 || cappedHeight > 844 / 3 + cellHeight) {
+    throw new Error(`Capped list should show 3-5 rows within a third of the page, got ${cappedRows} rows, ${cappedHeight}px`);
+  }
+  if ((await toggle.getAttribute("aria-expanded")) !== "false") throw new Error("Summary should start collapsed");
+  await toggle.click();
+  if ((await viewport.getAttribute("data-capped")) !== "false" || (await viewport.evaluate((el) => el.getBoundingClientRect().height)) <= cappedHeight) {
+    throw new Error("Pressing Summary should expand the full list");
+  }
+  await stockLists.getByTestId("stock-more").click();
+  if ((await viewport.getAttribute("data-capped")) !== "true") {
+    throw new Error("Show less should collapse the list again");
+  }
+  await toggle.click();
+  await page.setViewportSize(originalViewport ?? { width: 1280, height: 900 });
   const cellWidths = await cells.evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().width)))]);
   if (cellWidths.length !== 1) {
     throw new Error(`Items should have a fixed width, got ${cellWidths.join(", ")}`);
