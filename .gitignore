@@ -45,3 +45,6 @@ next-env.d.ts
 
 # local dev logs
 /.devlogs/
+
+# template for .env.local
+!.env.local.example

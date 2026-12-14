@@ -1,0 +1,241 @@
+import { takeToken } from "@/lib/rate-limit";
+import {
+  HANDLE_PATTERN,
+  SID_PATTERN,
+  looksBlocked,
+  parseOrgMembers,
+  parseProfile,
+  type RsiMainOrg,
+  type RsiProfile,
+} from "./parse";
+
+const TIMEOUT_MS = 10_000;
+const PROFILE_TTL_MS = 5 * 60_000;
+const MEMBER_TTL_MS = 5 * 60_000;
+const NEGATIVE_TTL_MS = 60_000;
+const GLOBAL_LIMIT = { max: 40, windowMs: 60_000 };
+
+export type RsiFailure =
+  | "not_found"
+  | "blocked"
+  | "unavailable"
+  | "rate_limited";
+
+export type RsiResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; failure: RsiFailure; message: string; retryAfterSeconds?: number };
+
+export const RSI_FAILURE_MESSAGES: Record<RsiFailure, string> = {
+  not_found: "RSI has no citizen with that handle.",
+  blocked:
+    "RSI refused the request (it may be rate limiting or challenging this server). Try again in a few minutes.",
+  unavailable: "Could not reach RSI. Try again in a few minutes.",
+  rate_limited: "Too many RSI lookups right now. Try again shortly.",
+};
+
+function fail<T>(failure: RsiFailure, retryAfterSeconds?: number): RsiResult<T> {
+  return {
+    ok: false,
+    failure,
+    message: RSI_FAILURE_MESSAGES[failure],
+    retryAfterSeconds,
+  };
+}
+
+function baseUrl(): string {
+  return (process.env.RSI_BASE_URL?.trim() || "https://robertsspaceindustries.com").replace(
+    /\/+$/,
+    "",
+  );
+}
+
+type Cached<T> = { value: RsiResult<T>; expires: number };
+const profileCache = new Map<string, Cached<RsiProfile>>();
+const memberCache = new Map<string, Cached<MemberLookup>>();
+
+function remember<T>(
+  cache: Map<string, Cached<T>>,
+  key: string,
+  value: RsiResult<T>,
+): void {
+  if (!value.ok && value.failure !== "not_found") return;
+  cache.set(key, {
+    value,
+    expires: Date.now() + (value.ok ? PROFILE_TTL_MS : NEGATIVE_TTL_MS),
+  });
+  if (cache.size > 500) cache.delete(cache.keys().next().value as string);
+}
+
+type RawResponse =
+  | { ok: true; status: number; text: string }
+  | { ok: false; failure: RsiFailure };
+
+async function rsiRequest(path: string, init?: RequestInit): Promise<RawResponse> {
+  const limit = takeToken("rsi:global", GLOBAL_LIMIT.max, GLOBAL_LIMIT.windowMs);
+  if (!limit.ok) return { ok: false, failure: "rate_limited" };
+  try {
+    const response = await fetch(`${baseUrl()}${path}`, {
+      ...init,
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: {
+        "user-agent": "sc-org-tools/1.0 (+https://github.com/rabbiteatters/sc-org-tools)",
+        "accept-language": "en",
+        ...init?.headers,
+      },
+    });
+    const text = await response.text();
+    if (response.status === 404) return { ok: false, failure: "not_found" };
+    if ([401, 403, 429].includes(response.status) || looksBlocked(text)) {
+      return { ok: false, failure: "blocked" };
+    }
+    if (!response.ok) return { ok: false, failure: "unavailable" };
+    return { ok: true, status: response.status, text };
+  } catch {
+    return { ok: false, failure: "unavailable" };
+  }
+}
+
+export function isValidHandle(handle: string): boolean {
+  return HANDLE_PATTERN.test(handle);
+}
+
+/**
+ * Public citizen profile. Pass `fresh` to skip the cache (ownership proof must
+ * see the bio as it is now).
+ */
+export async function fetchProfile(
+  handle: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiProfile>> {
+  if (!isValidHandle(handle)) return fail("not_found");
+  const key = handle.toLowerCase();
+  const hit = profileCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const response = await rsiRequest(`/citizens/${encodeURIComponent(handle)}`);
+  if (!response.ok) {
+    const result = fail<RsiProfile>(response.failure);
+    remember(profileCache, key, result);
+    return result;
+  }
+  const profile = parseProfile(response.text);
+  if (!profile.handle) {
+    // A 200 page without a handle block is not a citizen profile.
+    const result = fail<RsiProfile>("not_found");
+    remember(profileCache, key, result);
+    return result;
+  }
+  const result: RsiResult<RsiProfile> = { ok: true, value: profile };
+  remember(profileCache, key, result);
+  return result;
+}
+
+type MemberLookup = { found: boolean; rank: string | null };
+
+/**
+ * Looks the handle up in the organisation's public member list. Members who
+ * redacted their membership are listed as blank rows, so they never match.
+ */
+async function fetchOrgMember(
+  sid: string,
+  handle: string,
+  fresh: boolean,
+): Promise<RsiResult<MemberLookup>> {
+  const key = `${sid.toLowerCase()}:${handle.toLowerCase()}`;
+  const hit = memberCache.get(key);
+  if (!fresh && hit && hit.expires > Date.now()) return hit.value;
+  const response = await rsiRequest("/api/orgs/getOrgMembers", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ symbol: sid, search: handle, pagesize: 32, page: 1 }),
+  });
+  if (!response.ok) return fail(response.failure);
+  let body: { success?: number; data?: { html?: string } | null };
+  try {
+    body = JSON.parse(response.text);
+  } catch {
+    return fail("unavailable");
+  }
+  if (body.success !== 1 || !body.data || typeof body.data.html !== "string") {
+    return fail("unavailable");
+  }
+  const match = parseOrgMembers(body.data.html).find(
+    (member) => !member.hidden && member.nick.toLowerCase() === handle.toLowerCase(),
+  );
+  const result: RsiResult<MemberLookup> = {
+    ok: true,
+    value: { found: Boolean(match), rank: match?.rank ?? null },
+  };
+  memberCache.set(key, { value: result, expires: Date.now() + MEMBER_TTL_MS });
+  if (memberCache.size > 500) memberCache.delete(memberCache.keys().next().value as string);
+  return result;
+}
+
+export type OrgCheck =
+  | { status: "member"; rank: string | null; source: "profile" | "members" }
+  | { status: "not_member"; mainOrgSid: string | null }
+  | { status: "hidden" }
+  | { status: "not_configured" }
+  | { status: "not_found" }
+  | { status: "blocked" | "unavailable" | "rate_limited"; message: string };
+
+export function configuredOrgSid(): string | null {
+  const sid = process.env.ORG_SID?.trim().toUpperCase() ?? "";
+  return SID_PATTERN.test(sid) ? sid : null;
+}
+
+function fromFailure(result: Extract<RsiResult<unknown>, { ok: false }>): OrgCheck {
+  if (result.failure === "not_found") return { status: "not_found" };
+  return { status: result.failure, message: result.message };
+}
+
+/**
+ * Decides org membership for a handle whose profile is already fetched.
+ *
+ * 1. Main org on the profile: matches the SID -> member (rank included).
+ * 2. Otherwise the org's public member list (covers affiliates).
+ * 3. Not found anywhere: if the main org is redacted we cannot tell, so say
+ *    "hidden" rather than "not a member".
+ */
+export async function evaluateOrg(
+  handle: string,
+  profile: RsiProfile,
+  options: { sid?: string | null; fresh?: boolean } = {},
+): Promise<OrgCheck> {
+  const sid = options.sid === undefined ? configuredOrgSid() : options.sid;
+  if (!sid) return { status: "not_configured" };
+  const main: RsiMainOrg | null = profile.mainOrg;
+  if (main && !main.hidden && main.sid?.toUpperCase() === sid.toUpperCase()) {
+    return { status: "member", rank: main.rank, source: "profile" };
+  }
+  const listed = await fetchOrgMember(sid, handle, Boolean(options.fresh));
+  if (!listed.ok) return fromFailure(listed);
+  if (listed.value.found) {
+    return { status: "member", rank: listed.value.rank, source: "members" };
+  }
+  if (main?.hidden) return { status: "hidden" };
+  return { status: "not_member", mainOrgSid: main?.sid ?? null };
+}
+
+export async function checkOrgMembership(
+  handle: string,
+  options: { fresh?: boolean } = {},
+): Promise<OrgCheck> {
+  const profile = await fetchProfile(handle, options);
+  if (!profile.ok) return fromFailure(profile);
+  return evaluateOrg(profile.value.handle ?? handle, profile.value, options);
+}
+
+/** The bio must contain the code; spacing and case are ignored. */
+export function bioHasCode(bio: string | null, code: string): boolean {
+  if (!bio) return false;
+  const squash = (text: string) => text.replace(/\s+/g, "").toLowerCase();
+  return squash(bio).includes(squash(code));
+}
+
+/** Test hook: forget cached RSI responses. */
+export function clearRsiCache(): void {
+  profileCache.clear();
+  memberCache.clear();
+}

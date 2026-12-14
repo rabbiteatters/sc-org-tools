@@ -12,6 +12,8 @@ Star Citizen organization tools suite: mining tracker, craft planner, faction re
 3. **Faction reputation** (`/rep`) — shared crewmate roster + faction standings; query who can run mission kinds.
 4. **Missions & blueprints catalog** (`/catalog`) — SCMDB-style browser of Wiki missions + craft blueprints; mission crew eligibility from `/rep`; blueprint materials from org inventory.
 
+5. **Account** (`/account`) — optional Discord login, RSI handle ownership proof and org membership check (see below).
+
 Inventory is shared: available = mined totals − craft usage.
 
 ## Data sources
@@ -54,6 +56,62 @@ Checks: `node scripts/smoke-ore-quality.mjs` (band model, bundled table, idempot
 2. Open `/craft`, search/select the recipe, quantity `1`.
 3. Confirm Missing is `0`, then **Mark crafted / complete**.
 4. Inventory available quantities drop; the craft appears under Completed crafts.
+
+## Org membership verification
+
+Optional. When the Discord variables below are set, members sign in with Discord, prove they own an RSI handle, and the app checks that handle against your org on RSI. Storage holdings (add, take, delete) are then limited to verified org members; everyone else sees a read-only notice. When the variables are not set, auth is off and the app behaves as before.
+
+### Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DISCORD_CLIENT_ID` | yes | Discord application client ID |
+| `DISCORD_CLIENT_SECRET` | yes | Discord application client secret |
+| `DISCORD_REDIRECT_URI` | yes | Full callback URL, e.g. `https://your-host/api/auth/discord/callback`. Must match the Discord portal exactly. Its origin is also used for cookie security (`https` gives `Secure` cookies) |
+| `SESSION_SECRET` | yes | Random string of at least 32 characters used to sign the session cookie (`openssl rand -base64 48`) |
+| `ORG_SID` | recommended | Your org's SID on RSI (the part after `/orgs/`). Without it, handle ownership is verified but org membership is not enforced |
+| `DISCORD_GUILD_ID` | no | If set, users must be in this Discord server; their roles are stored and the `guilds.members.read` scope is requested |
+| `ORG_CHECK_MAX_AGE_HOURS` | no | How old an org check may be before access is withheld until a re-check (default 168) |
+| `ORG_RECHECK_COOLDOWN_SECONDS` | no | Minimum gap between RSI re-checks per user (default 30) |
+| `DISCORD_API_BASE`, `DISCORD_AUTHORIZE_URL`, `RSI_BASE_URL` | no | Override the Discord and RSI endpoints. Used by the mock servers in tests |
+
+Never commit these values. Set them in your host's environment.
+
+### Discord app setup
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create a New Application.
+2. Under OAuth2, copy the Client ID and reset/copy the Client Secret.
+3. Under OAuth2, Redirects, add the exact value of `DISCORD_REDIRECT_URI` (`/api/auth/discord/callback` on your host). For local dev use `http://127.0.0.1:3000/api/auth/discord/callback` and browse the app on `127.0.0.1`, not `localhost`, so the cookies match.
+4. Scopes requested are `identify`, plus `guilds.members.read` when `DISCORD_GUILD_ID` is set. No bot is needed.
+5. Apply migration `010_create_member_accounts.sql` to your Postgres (`npm run migrate`, which `npm run build` also runs when `DATABASE_URL` is set). PGlite applies it automatically.
+
+### How verification works
+
+1. **Discord login** (`/api/auth/discord/login`) with a state cookie; the session is an HMAC-signed httpOnly cookie valid for 7 days.
+2. **Handle ownership**: on `/account` the user enters their RSI handle and gets a one-time code (`SCORG-XXXXXXXX`, valid 24 hours). They paste it into their RSI profile bio, and the server fetches `https://robertsspaceindustries.com/citizens/<handle>` and looks for the code. One handle per Discord account and one Discord account per handle (case-insensitive).
+3. **Org check**: the profile's main org is compared with `ORG_SID`. If the main org is another one, the org's public member list (`/api/orgs/getOrgMembers`) is searched, which also finds affiliate members. Results: member (with rank when visible), not a member, hidden (the handle's org membership is redacted on RSI, so it cannot be confirmed; the user has to make it public), handle not found, RSI blocked the request, or RSI unavailable.
+4. **Re-check and unlink** are buttons on `/account`. Only definitive results are stored; transient errors never change a stored status.
+
+RSI responses are cached (5 minutes, 1 minute for not-found), requests time out after 10 seconds, and there are global and per-user rate limits. The limiter is in memory, so limits apply per server instance. RSI can block datacenter IPs; the account page shows a clear "blocked" state if that happens.
+
+### Preview mode
+
+The static preview cannot do OAuth. `/account` and the nav chip show a clearly labelled demo member (`Demo_Pilot`, verified, org member) and the action buttons only show a "demo only" message.
+
+### Run it all on your own machine
+
+No hosting needed: the app, the database and Discord login can run locally.
+
+1. Copy `.env.local.example` to `.env.local` (gitignored) and fill in `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `ORG_SID`, plus a `SESSION_SECRET` (the example shows how to generate one). Until the Discord values are set, login stays off and the app is open as before.
+2. `npm run dev:local` serves on `http://127.0.0.1:3100`. Always browse via `127.0.0.1`, not `localhost`, so the redirect URI and cookies match.
+3. `PGLITE_DATA_DIR=./data/pglite` (set in the example) makes the embedded PGlite database persistent: linked handles, stock and everything else survive restarts. Applied migrations are tracked in `schema_migrations`, so new migrations apply on the next start. It is dev-only: it is ignored when `DATABASE_URL` is set and in production builds. To start fresh, stop the server and delete `data/pglite`. Only one dev server can use the directory at a time.
+
+### Tests
+
+```bash
+node scripts/smoke-rsi.mjs   # RSI parsers, session tokens, rate limiter, migration 010
+node scripts/e2e-account.mjs # full login, code, verify, org check, unlink flow against mock Discord and RSI servers (starts its own next dev)
+```
 
 ## Hosting
 

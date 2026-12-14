@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
     ...(preview
       ? {
           resolveAlias: {
+            "@/app/account-actions": "./src/preview/account-actions.ts",
             "@/app/actions": "./src/preview/actions.ts",
             "@/app/craft-actions": "./src/preview/craft-actions.ts",
             "@/app/rep-actions": "./src/preview/rep-actions.ts",

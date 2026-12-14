@@ -454,6 +454,18 @@ try {
   await page.getByRole("heading", { name: /Crew who can run this/i }).waitFor();
   step("catalog-browse");
 
+  await page.getByTestId("account-menu").click();
+  await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
+  await page.getByTestId("demo-account-note").waitFor();
+  const demoHandle = await page.getByTestId("handle-verified").innerText();
+  if (!/Demo_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
+    throw new Error(`Demo account should show a verified handle: ${demoHandle}`);
+  }
+  if (!/org member/i.test(await page.getByTestId("org-status").innerText())) {
+    throw new Error("Demo account should show org member status");
+  }
+  step("account-demo");
+
   await page.getByRole("link", { name: "Mining", exact: true }).click();
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();

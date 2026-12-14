@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { HoldingAccessNotice, HoldingAccessProvider } from "@/components/holding-access";
 import { CategoryBar } from "@/components/category-bar";
 import { DataSourceInfo } from "@/components/data-source-info";
 import { MiningForm } from "@/components/mining-form";
@@ -12,6 +13,7 @@ import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
+import { OPEN_ACCESS, type HoldingAccess } from "@/lib/auth/account-types";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
@@ -35,6 +37,8 @@ type StorageViewProps = {
   lootNames: string[];
   /** Craftable items: blueprint outputs. */
   craftedNames: string[];
+  /** Who may hold, share or add stock. Open when Discord login is off. */
+  access?: HoldingAccess;
   /** Refined prices and UEX refinery bonuses for the refine dialog. */
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
@@ -74,6 +78,7 @@ export function StorageView({
   materialNames,
   lootNames,
   craftedNames,
+  access = OPEN_ACCESS,
   minables,
   oreQuality,
   locations,
@@ -117,6 +122,7 @@ export function StorageView({
 
   return (
     <MiningSearchProvider>
+      <HoldingAccessProvider access={access}>
       <RefineSettingsProvider baseLocation={baseLocation} minables={minables}>
       <div className="app-shell">
         <SiteNav active="storage" />
@@ -125,6 +131,8 @@ export function StorageView({
           title="Org storage"
           description="Items the org has in storage: mined materials, loot and crafted gear. Members can hold stock and share it with the guild."
         />
+
+        <HoldingAccessNotice />
 
         <Panel headingId="org-storage-heading" title="All items">
           <div className="storage-filterbar">
@@ -217,6 +225,7 @@ export function StorageView({
         </footer>
       </div>
       </RefineSettingsProvider>
+      </HoldingAccessProvider>
     </MiningSearchProvider>
   );
 }

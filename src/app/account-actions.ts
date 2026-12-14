@@ -1,0 +1,56 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { currentAccount } from "@/lib/auth/accounts";
+import { authEnabled } from "@/lib/auth/config";
+import {
+  claimHandle,
+  recheckOrg,
+  unlinkHandle,
+  verifyHandle,
+  type LinkResult,
+} from "@/lib/auth/linking";
+import { clearSessionCookie } from "@/lib/auth/session";
+import { configuredOrgSid } from "@/lib/rsi/client";
+
+export type ActionResult = LinkResult;
+
+async function withAccount(
+  task: (row: NonNullable<Awaited<ReturnType<typeof currentAccount>>>) => Promise<LinkResult>,
+): Promise<LinkResult> {
+  try {
+    if (!authEnabled()) return { ok: false, error: "Discord login is not configured." };
+    const row = await currentAccount();
+    if (!row) return { ok: false, error: "Sign in with Discord first." };
+    const result = await task(row);
+    revalidatePath("/account");
+    revalidatePath("/storage");
+    return result;
+  } catch (error) {
+    console.error("account action failed", error);
+    return { ok: false, error: "Something went wrong. Try again." };
+  }
+}
+
+export async function startHandleClaimAction(formData: FormData): Promise<ActionResult> {
+  return withAccount((row) => claimHandle(row, String(formData.get("handle") ?? "")));
+}
+
+export async function verifyHandleAction(): Promise<ActionResult> {
+  return withAccount((row) => verifyHandle(row, configuredOrgSid()));
+}
+
+export async function recheckOrgAction(): Promise<ActionResult> {
+  return withAccount((row) => recheckOrg(row, configuredOrgSid()));
+}
+
+export async function unlinkHandleAction(): Promise<ActionResult> {
+  return withAccount((row) => unlinkHandle(row));
+}
+
+export async function logoutAction(): Promise<ActionResult> {
+  await clearSessionCookie();
+  revalidatePath("/account");
+  revalidatePath("/storage");
+  return { ok: true, notice: "Signed out." };
+}

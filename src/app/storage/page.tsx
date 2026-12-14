@@ -1,3 +1,4 @@
+import { currentAccess } from "@/lib/auth/accounts";
 import { StorageView } from "@/components/views/storage-view";
 import { listLocalBlueprints } from "@/lib/blueprints";
 import { getCraftCatalog } from "@/lib/craft-catalog";
@@ -15,7 +16,7 @@ import { craftedItemNames, lootItemNames } from "@/lib/storage-items";
 export const dynamic = "force-dynamic";
 
 export default async function StoragePage() {
-  const [entries, inventory, stock, crewmates, minables, oreQuality, locationsPayload, recipes, baseLocation] =
+  const [entries, inventory, stock, crewmates, minables, oreQuality, locationsPayload, recipes, access, baseLocation] =
     await Promise.all([
       listMiningEntries(),
       listInventory(),
@@ -28,6 +29,7 @@ export default async function StoragePage() {
         getCraftCatalog().then((catalog) => catalog.recipes).catch(() => []),
         listLocalBlueprints(),
       ]).then(([catalog, local]) => [...catalog, ...local]),
+      currentAccess(),
       getBaseLocation(),
     ]);
 
@@ -45,6 +47,7 @@ export default async function StoragePage() {
       materialNames={materialNames}
       lootNames={lootItemNames(recipes, materialNames)}
       craftedNames={craftedItemNames(recipes)}
+      access={access}
       minables={minables}
       oreQuality={oreQuality}
       locations={locationsPayload.locations}

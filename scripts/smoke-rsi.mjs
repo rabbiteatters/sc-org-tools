@@ -1,0 +1,129 @@
+/**
+ * Offline checks for org membership verification: RSI HTML parsers, session
+ * tokens, the rate limiter and migration 010 (one handle per Discord account
+ * and per handle, case-insensitive).
+ * Usage: node scripts/smoke-rsi.mjs
+ */
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { takeToken } from "../src/lib/rate-limit.ts";
+import {
+  HANDLE_PATTERN,
+  looksBlocked,
+  parseOrgMembers,
+  parseProfile,
+} from "../src/lib/rsi/parse.ts";
+import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
+import { membersHtml, profileHtml } from "./rsi-fixtures.mjs";
+
+// Profile: public main org, bio with entities and markup.
+{
+  const p = parseProfile(
+    profileHtml({
+      handle: "Pilot_One",
+      bio: "Hello &amp; <b>welcome</b> SCORG-ABCD2345 fly safe",
+      mainOrg: { sid: "TESTORG", name: "Test Org", rank: "Captain" },
+    }),
+  );
+  assert.equal(p.handle, "Pilot_One");
+  assert.match(p.bio, /SCORG-ABCD2345/);
+  assert.deepEqual(p.mainOrg, {
+    visibility: "V",
+    hidden: false,
+    sid: "TESTORG",
+    name: "Test Org",
+    rank: "Captain",
+  });
+}
+// Redacted main org exposes nothing; no org and no bio parse to null.
+{
+  const hidden = parseProfile(profileHtml({ handle: "Hider", mainOrg: { hidden: true } }));
+  assert.equal(hidden.mainOrg.hidden, true);
+  assert.equal(hidden.mainOrg.sid, null);
+  const bare = parseProfile(profileHtml({ handle: "Loner" }));
+  assert.equal(bare.mainOrg, null);
+  assert.equal(bare.bio, null);
+}
+assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
+
+// Org member list: redacted rows are blank and flagged hidden.
+{
+  const members = parseOrgMembers(
+    membersHtml("TESTORG", [
+      { nick: "Alpha", rank: "Cadet" },
+      { hidden: true },
+      { nick: "Beta", rank: "Officer", main: false },
+    ]),
+  );
+  assert.equal(members.length, 3);
+  assert.deepEqual(
+    members.map((m) => [m.nick, m.hidden, m.main]),
+    [
+      ["Alpha", false, true],
+      ["", true, false],
+      ["Beta", false, false],
+    ],
+  );
+  assert.equal(members[2].rank, "Officer");
+}
+
+assert.ok(HANDLE_PATTERN.test("Pilot_One") && HANDLE_PATTERN.test("a-b"));
+assert.ok(!HANDLE_PATTERN.test("ab") && !HANDLE_PATTERN.test("bad handle") && !HANDLE_PATTERN.test("../x"));
+assert.ok(looksBlocked("<title>Just a moment...</title>"));
+assert.ok(!looksBlocked(profileHtml({ handle: "Pilot_One" })));
+
+// Session tokens: signed, expiring, tamper-proof.
+{
+  const secret = "s".repeat(40);
+  const token = createSessionToken("123", secret, 1_000_000);
+  assert.equal(readSessionToken(token, secret, 1_000_000), "123");
+  assert.equal(readSessionToken(token, "other".repeat(10), 1_000_000), null);
+  assert.equal(readSessionToken(token, secret, 1_000_000 + 8 * 24 * 3600 * 1000), null);
+  const [body, sig] = token.split(".");
+  const forged = Buffer.from(JSON.stringify({ sub: "999", iat: 1, exp: 9e9 })).toString("base64url");
+  assert.equal(readSessionToken(`${forged}.${sig}`, secret, 1_000_000), null);
+  assert.equal(readSessionToken(`${body}.`, secret), null);
+  assert.equal(readSessionToken(undefined, secret), null);
+  assert.equal(readSessionToken("garbage", secret), null);
+}
+
+// Rate limiter.
+{
+  assert.equal(takeToken("t", 2, 1000).ok, true);
+  assert.equal(takeToken("t", 2, 1000).ok, true);
+  const third = takeToken("t", 2, 1000);
+  assert.equal(third.ok, false);
+  assert.ok(third.retryAfterSeconds >= 1);
+}
+
+// Migration 010 on PGlite.
+{
+  const db = new PGlite();
+  await db.exec(await readFile("migrations/010_create_member_accounts.sql", "utf8"));
+  await db.exec(await readFile("migrations/010_create_member_accounts.sql", "utf8"));
+  const insert = (id, discord, handle, verified = false) =>
+    db.query(
+      `insert into member_accounts (id, discord_id, discord_username, rsi_handle, handle_verified_at)
+       values ($1, $2, 'u', $3, ${verified ? "now()" : "null"})`,
+      [id, discord, handle],
+    );
+  await insert("1", "d1", "Pilot_One", true);
+  await assert.rejects(insert("2", "d1", null), /unique|duplicate/i, "one account per Discord id");
+  await assert.rejects(insert("3", "d3", "pilot_one"), /unique|duplicate/i, "handle unique ignoring case");
+  await insert("4", "d4", null);
+  await insert("5", "d5", null);
+  await assert.rejects(
+    db.query(
+      `insert into member_accounts (id, discord_id, discord_username, handle_verified_at)
+       values ('6', 'd6', 'u', now())`,
+    ),
+    /check/i,
+    "a verified account needs a handle",
+  );
+  const row = (await db.query("select org_member, discord_roles from member_accounts where id = '1'")).rows[0];
+  assert.equal(row.org_member, false);
+  assert.deepEqual(row.discord_roles, []);
+}
+
+console.log("smoke-rsi: ok");
