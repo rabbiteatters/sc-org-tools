@@ -105,8 +105,17 @@ export function BandRange({
               title={`Only ${bandLabel(entry.band)}: lots at quality ${formatBandRange(entry)}`}
               onClick={() => pickBand(index)}
             >
-              <span className="band-badge band-filter-tag">
-                {bandLabel(entry.band)}
+              <span
+                className={`band-chip band-filter-tag${inRange ? " active" : ""}`}
+              >
+                <span className="band-chip-label">{bandLabel(entry.band)}</span>
+                <span
+                  className="band-chip-value band-filter-range"
+                  aria-label={formatBandRange(entry)}
+                >
+                  <span>{entry.min}</span>
+                  <span>–{entry.max}</span>
+                </span>
               </span>
               <span className="band-filter-dot" aria-hidden="true" />
               <span className="band-filter-count">{counts[index] ?? 0}</span>

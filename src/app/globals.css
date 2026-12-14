@@ -1363,11 +1363,11 @@ a {
 }
 
 .band-filter {
-  --tag-row: 1.5rem;
+  --tag-row: 2.4rem;
   --dot-row: 1.3rem;
   display: grid;
   gap: var(--space-2);
-  width: 26rem;
+  width: 34rem;
   max-width: 100%;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
@@ -1411,6 +1411,7 @@ a {
   position: relative;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0 0.15rem;
   touch-action: none;
   user-select: none;
 }
@@ -1454,14 +1455,39 @@ a {
 }
 
 .band-filter-tag {
-  padding: 0.05rem 0.35rem;
-  font-size: 0.7rem;
+  width: 100%;
+  min-width: 0;
+  height: var(--tag-row);
+  align-content: center;
+  padding: 0 0.1rem;
   opacity: 0.55;
+}
+
+.band-filter-tag .band-chip-value {
+  font-size: 0.62rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .band-filter-stop.active .band-filter-tag {
   opacity: 1;
-  box-shadow: 0 0 0 1px var(--b);
+}
+
+.band-filter-range {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .band-filter {
+    --tag-row: 3.1rem;
+  }
+
+  .band-filter-range {
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.15;
+  }
 }
 
 .band-filter-dot {

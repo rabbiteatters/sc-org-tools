@@ -139,7 +139,7 @@ try {
 
   assert((await summary()) === "All", "Summary reads All with no filter");
   assert((await page.locator("#entry-list [role=listbox], #entry-list .category-menu").count()) === 0, "Filter is inline, not a dropdown");
-  const labels = await page.locator("#entry-list .band-filter-stop .band-filter-tag").allInnerTexts();
+  const labels = await page.locator("#entry-list .band-filter-stop .band-chip-label").allInnerTexts();
   assert(labels.join(",") === "B1,B2,B3,B4,B5,B6,B7,B8", `Band tags: ${labels}`);
   await rangeIs("B1-B8", "Starts at the full range");
   assert((await allButton.getAttribute("aria-pressed")) === "true", "Full range counts as no filter");
