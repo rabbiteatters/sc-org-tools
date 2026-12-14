@@ -260,6 +260,15 @@
   gap: var(--space-1);
 }
 
+.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active) {
+  opacity: 0.4;
+}
+
+.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active):hover,
+.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active):focus-visible {
+  opacity: 0.85;
+}
+
 .quality-selector-inline-bar .band-chip {
   padding: var(--space-1) 0;
   font-size: var(--text-xs);
