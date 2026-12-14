@@ -7,6 +7,7 @@ import { CraftView } from "@/components/views/craft-view";
 import { MiningView } from "@/components/views/mining-view";
 import { RepView } from "@/components/views/rep-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
+import { craftMaterialNames } from "@/lib/craft-materials";
 import { buildLocationOptions } from "@/lib/location-groups";
 import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
 import { useSnapshot, type SnapshotResult } from "./data";
@@ -75,11 +76,21 @@ function sortRecipes(recipes: CraftCatalogPayload["recipes"]) {
 }
 
 export function PreviewMiningPage() {
-  const derived = useDerived(usePreviewState());
+  const state = usePreviewState();
+  const derived = useDerived(state);
   const minables = useSnapshot("minables");
+  const catalog = useSnapshot("craft-catalog");
+  const craftMaterials = useMemo(
+    () =>
+      craftMaterialNames([
+        ...(catalog.status === "ready" ? catalog.data.recipes : []),
+        ...state.blueprints,
+      ]),
+    [catalog, state.blueprints],
+  );
 
-  if (minables.status !== "ready") {
-    return <Pending active="mining" results={[minables]} />;
+  if (minables.status !== "ready" || catalog.status !== "ready") {
+    return <Pending active="mining" results={[minables, catalog]} />;
   }
   return (
     <MiningView
@@ -88,6 +99,7 @@ export function PreviewMiningPage() {
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
+      craftMaterials={craftMaterials}
     />
   );
 }

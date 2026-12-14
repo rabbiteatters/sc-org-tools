@@ -136,6 +136,7 @@ function buildMaterials(
   minables: MinablesPayload,
   inventory: InventoryRow[],
   entries: MiningEntry[],
+  craftMaterials: string[],
 ): Material[] {
   const groups = new Map<string, Group>();
   function add(name: string, unrefined: boolean) {
@@ -147,6 +148,7 @@ function buildMaterials(
   for (const material of minables.materials) {
     add(material.name, material.form === "raw" || isUnrefinedName(material.name));
   }
+  for (const name of craftMaterials) add(name, isUnrefinedName(name));
   for (const row of inventory) add(row.material_name, isUnrefinedName(row.material_name));
 
   const stockByName = new Map<string, number>();
@@ -301,6 +303,8 @@ type StockProps = {
   minables: MinablesPayload;
   inventory: InventoryRow[];
   entries: MiningEntry[];
+  /** Materials consumed by crafting blueprints, listed even with no stock. */
+  craftMaterials?: string[];
 };
 
 /**
@@ -325,10 +329,13 @@ export function StockDock(props: StockProps) {
     </section>
   );
 }
+const NO_CRAFT_MATERIALS: string[] = [];
+
 export function StockLists({
   minables,
   inventory,
   entries,
+  craftMaterials = NO_CRAFT_MATERIALS,
   listId,
   expanded = true,
   onExpandedChange,
@@ -355,8 +362,8 @@ export function StockLists({
   const bandsId = useId();
 
   const materials = useMemo(
-    () => buildMaterials(minables, inventory, entries),
-    [minables, inventory, entries],
+    () => buildMaterials(minables, inventory, entries, craftMaterials),
+    [minables, inventory, entries, craftMaterials],
   );
   const rows = useMemo(
     () =>

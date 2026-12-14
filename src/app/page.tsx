@@ -1,5 +1,7 @@
 import { MiningView } from "@/components/views/mining-view";
 import { listInventory } from "@/lib/inventory";
+import { craftMaterialNames } from "@/lib/craft-materials";
+import { getCraftCatalog } from "@/lib/craft-catalog";
 import { getLocations } from "@/lib/locations";
 import { getMinables } from "@/lib/minables";
 import { getOreQuality } from "@/lib/ore-quality";
@@ -8,13 +10,16 @@ import { listMiningEntries } from "@/lib/mining";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [entries, inventory, minables, oreQuality, locationsPayload] =
+  const [entries, inventory, minables, oreQuality, locationsPayload, craftMaterials] =
     await Promise.all([
       listMiningEntries(),
       listInventory(),
       getMinables(),
       getOreQuality(),
       getLocations(),
+      getCraftCatalog()
+        .then((catalog) => craftMaterialNames(catalog.recipes))
+        .catch(() => []),
     ]);
 
   return (
@@ -24,6 +29,7 @@ export default async function Home() {
       minables={minables}
       oreQuality={oreQuality}
       locations={locationsPayload.locations}
+      craftMaterials={craftMaterials}
     />
   );
 }

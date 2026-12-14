@@ -39,6 +39,21 @@ try {
   }
   await modeButton("Mixed").click();
 
+  const [minablesData, catalogData] = await Promise.all(
+    ["minables", "craft-catalog"].map((name) => fetch(`${base}/preview-data/${name}.json`).then((r) => r.json())),
+  );
+  const strip = (name) => name.replace(/\s*\((ore|raw)\)\s*$/i, "").trim().toLowerCase();
+  const expected = new Set([
+    ...minablesData.materials.map((m) => strip(m.name)),
+    ...catalogData.recipes
+      .filter((recipe) => recipe.kind === "blueprint")
+      .flatMap((recipe) => recipe.materials.map(([name]) => strip(name))),
+  ]);
+  const shown = new Set(byMode.mixed.map((r) => strip(r.name)));
+  const missing = [...expected].filter((name) => !shown.has(name));
+  if (missing.length) fail(`Dock is missing minable or blueprint materials: ${missing.join(", ")}`);
+  if (!shown.has("pressurized ice")) fail("Blueprint-only materials should be listed");
+
   const search = dock.getByTestId("stock-search");
   await search.click();
   await search.pressSequentially("quan");
@@ -260,6 +275,7 @@ try {
     await page.evaluate(() => { location.hash = ""; });
     const cell = dock.locator("li.stock-cell:not(.stock-cell-empty)").first();
     const target = await cell.locator(".stock-name").getAttribute("href");
+    await cell.scrollIntoViewIfNeeded();
     const box = await cell.locator(part).first().boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const hash = await page.evaluate(() => location.hash);
