@@ -113,6 +113,7 @@ function formatWhen(iso: string): string {
 function buildMaterials(
   inventory: InventoryRow[],
   entries: MiningEntry[],
+  catalogNames: string[],
 ): StorageMaterial[] {
   const bestQuality = new Map<string, number>();
   for (const entry of entries) {
@@ -121,7 +122,19 @@ function buildMaterials(
     bestQuality.set(key, Math.max(bestQuality.get(key) ?? 0, entry.ore_quality));
   }
   const materials = new Map<string, StorageMaterial>();
-  for (const row of inventory) {
+  const rows: InventoryRow[] = [...inventory];
+  const known = new Set(inventory.map((row) => row.material_name.toLowerCase()));
+  for (const name of catalogNames) {
+    if (known.has(name.toLowerCase())) continue;
+    known.add(name.toLowerCase());
+    rows.push({
+      material_name: name,
+      mined_quantity: 0,
+      used_quantity: 0,
+      available_quantity: 0,
+    });
+  }
+  for (const row of rows) {
     const base = baseMaterialName(row.material_name);
     const key = base.toLowerCase();
     const form = classifyMaterialForm({ name: row.material_name });
@@ -479,10 +492,14 @@ function StorageDetail({
 export function StoragePanel({
   inventory,
   entries,
+  catalogNames,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
+  /** Every material the org could stock; listed at 0 SCU when none is in storage. */
+  catalogNames?: string[];
 }) {
+  const allItems = catalogNames != null;
   const route = useMiningRoute();
   const selectedName = route.tab === "storage" ? route.arg : null;
   const selectedKey = selectedName
@@ -492,13 +509,13 @@ export function StoragePanel({
   const query = shared?.query ?? "";
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
-  const [showUsedUp, setShowUsedUp] = useState(false);
+  const [showUsedUp, setShowUsedUp] = useState(allItems);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
   const detailRef = useRef<HTMLDivElement>(null);
 
   const materials = useMemo(
-    () => buildMaterials(inventory, entries),
-    [inventory, entries],
+    () => buildMaterials(inventory, entries, catalogNames ?? []),
+    [inventory, entries, catalogNames],
   );
 
   const rows = useMemo(
@@ -578,7 +595,7 @@ export function StoragePanel({
     );
   }
 
-  if (inventory.length === 0) {
+  if (!allItems && inventory.length === 0) {
     return (
       <p className="empty-state">
         Storage is empty. Add an entry to stock it.
@@ -637,15 +654,15 @@ export function StoragePanel({
                 }
                 onClick={() => setShowUsedUp((value) => !value)}
               >
-                Used up ({usedUpCount})
+                {allItems ? "Empty" : "Used up"} ({usedUpCount})
               </button>
             ) : null}
           </div>
         </div>
 
         <p className="help-text" role="status" data-testid="storage-count">
-          {visible.length} {visible.length === 1 ? "material" : "materials"} in
-          storage
+          {visible.length} {visible.length === 1 ? "material" : "materials"}
+          {allItems ? "" : " in storage"}
         </p>
 
         {visible.length === 0 ? (
@@ -678,6 +695,7 @@ export function StoragePanel({
                       key={material.key}
                       className="storage-row"
                       data-selected={selected?.key === material.key || undefined}
+                      data-empty={row.available <= 0 || undefined}
                       onClick={(event) => {
                         if ((event.target as HTMLElement).closest("a")) return;
                         window.location.hash = miningHref("storage", material.name);

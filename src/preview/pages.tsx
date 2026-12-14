@@ -6,6 +6,7 @@ import { CatalogView } from "@/components/views/catalog-view";
 import { CraftView } from "@/components/views/craft-view";
 import { MiningView } from "@/components/views/mining-view";
 import { RepView } from "@/components/views/rep-view";
+import { StorageView } from "@/components/views/storage-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import { craftMaterialNames } from "@/lib/craft-materials";
 import { buildLocationOptions } from "@/lib/location-groups";
@@ -24,7 +25,7 @@ import { usePreviewState } from "./use-preview-state";
 /** Preview makes no network calls: the bundled snapshot is the location list. */
 const PREVIEW_LOCATIONS = buildLocationOptions(FALLBACK_LOCATIONS);
 
-type Active = "mining" | "craft" | "rep" | "catalog";
+type Active = "mining" | "storage" | "craft" | "rep" | "catalog";
 
 function Pending({
   active,
@@ -100,6 +101,34 @@ export function PreviewMiningPage() {
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
       craftMaterials={craftMaterials}
+    />
+  );
+}
+
+export function PreviewStoragePage() {
+  const state = usePreviewState();
+  const derived = useDerived(state);
+  const minables = useSnapshot("minables");
+  const catalog = useSnapshot("craft-catalog");
+  const catalogNames = useMemo(
+    () => [
+      ...(minables.status === "ready" ? minables.data.materials.map((m) => m.name) : []),
+      ...craftMaterialNames([
+        ...(catalog.status === "ready" ? catalog.data.recipes : []),
+        ...state.blueprints,
+      ]),
+    ],
+    [minables, catalog, state.blueprints],
+  );
+
+  if (minables.status !== "ready" || catalog.status !== "ready") {
+    return <Pending active="storage" results={[minables, catalog]} />;
+  }
+  return (
+    <StorageView
+      entries={derived.entries}
+      inventory={derived.inventory}
+      catalogNames={catalogNames}
     />
   );
 }

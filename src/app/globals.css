@@ -1697,6 +1697,14 @@ a {
   background: var(--surface-hover);
 }
 
+.storage-row[data-empty] > td {
+  opacity: 0.55;
+}
+
+.storage-search-bar {
+  margin-bottom: var(--space-3);
+}
+
 .storage-row[data-selected] {
   background: var(--accent-soft);
 }
