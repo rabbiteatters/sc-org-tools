@@ -23,11 +23,10 @@ const SESSIONS = ["e2e-band-all", "e2e-band-two"];
 const run = (session) => page.locator(`#entry-list [data-testid=entry-run]:has-text('${session}')`);
 const low = page.locator("#entry-list .band-filter-handle[data-handle=low]");
 const high = page.locator("#entry-list .band-filter-handle[data-handle=high]");
-const trigger = page.getByTestId("band-filter");
 const chip = (band) => page.locator(`#entry-list .band-filter-stop[data-band="${band}"] .band-filter-tag`);
 const allButton = page.getByTestId("band-all");
 const summary = async () => (await page.getByTestId("band-filter-value").innerText()).trim();
-const menu = page.locator("#entry-list .band-filter-menu");
+const filter = page.locator("#entry-list .band-filter");
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -138,11 +137,8 @@ try {
   await page.getByRole("tab", { name: "View entry list" }).click();
   await run(SESSIONS[0]).waitFor({ timeout: 15_000 });
 
-  assert((await summary()) === "All", "Trigger reads All with no filter");
-  assert((await trigger.getAttribute("aria-pressed")) === "false", "Trigger is not highlighted with no filter");
-  assert((await menu.count()) === 0, "Menu starts closed");
-  await trigger.click();
-  await menu.waitFor();
+  assert((await summary()) === "All", "Summary reads All with no filter");
+  assert((await page.locator("#entry-list [role=listbox], #entry-list .category-menu").count()) === 0, "Filter is inline, not a dropdown");
   const labels = await page.locator("#entry-list .band-filter-stop .band-filter-tag").allInnerTexts();
   assert(labels.join(",") === "B1,B2,B3,B4,B5,B6,B7,B8", `Band tags: ${labels}`);
   await rangeIs("B1-B8", "Starts at the full range");
@@ -153,8 +149,7 @@ try {
   await dragHandle(low, 4);
   await rangeIs("B5-B8", "Dragged min handle");
   assert((await allButton.getAttribute("aria-pressed")) === "false", "All is off while filtered");
-  assert((await summary()) === "B5 to B8", `Trigger summarises the range: ${await summary()}`);
-  assert((await trigger.getAttribute("aria-pressed")) === "true", "Trigger is highlighted while filtered");
+  assert((await summary()) === "B5 to B8", `Summary shows the range: ${await summary()}`);
   assert((await run(SESSIONS[1]).count()) === 0, "Entry with only a B2 lot is hidden");
   assert((await lotQualities(SESSIONS[0])).join() === "850,920,970,1000", "Entry keeps only lots in B5-B8");
   assert(/4 more hidden by filters/.test(await run(SESSIONS[0]).innerText()), "Hidden lot note shown");
@@ -217,8 +212,8 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(overflow <= 0, `No horizontal overflow at 390px (got ${overflow})`);
   await low.scrollIntoViewIfNeeded();
-  const menuBox = await menu.boundingBox();
-  assert(menuBox.x >= 0 && menuBox.x + menuBox.width <= 390, `Menu fits 390px (${menuBox.x}..${menuBox.x + menuBox.width})`);
+  const box = await filter.boundingBox();
+  assert(box.x >= 0 && box.x + box.width <= 390, `Filter fits 390px (${box.x}..${box.x + box.width})`);
   const cdp = await context.newCDPSession(page);
   await touchDrag(cdp, low, 3);
   await rangeIs("B4-B8", "Touch drag of min handle");
@@ -230,21 +225,15 @@ try {
 
   if (screenshot) {
     const mobile = screenshot.replace(/(\.\w+)$/, "-mobile$1");
-    await trigger.scrollIntoViewIfNeeded();
+    await filter.scrollIntoViewIfNeeded();
     await page.screenshot({ path: mobile });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.waitForTimeout(300);
-    await trigger.scrollIntoViewIfNeeded();
+    await filter.scrollIntoViewIfNeeded();
     await page.screenshot({ path: screenshot });
   }
 
   await allButton.click();
-  await page.keyboard.press("Escape");
-  await menu.waitFor({ state: "detached" });
-  await trigger.click();
-  await menu.waitFor();
-  await page.mouse.click(2, 2);
-  await menu.waitFor({ state: "detached" });
   await removeSeeded();
   if (errors.length) throw new Error(`Page errors: ${errors.join(" | ")}`);
   console.log(JSON.stringify({ ok: true }));
