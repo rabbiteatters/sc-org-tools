@@ -404,7 +404,7 @@
 .refine-lot-list {
   display: grid;
   gap: var(--space-1);
-  max-height: 11rem;
+  max-height: 22rem;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -414,9 +414,9 @@
 
 .refine-lot-list li {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
   padding: 0.25rem var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -430,12 +430,14 @@
 }
 
 .refine-lot-qty {
-  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   font-variant-numeric: tabular-nums;
 }
 
 .refine-lot-where {
-  flex-basis: 100%;
   color: var(--text-faint);
   font-size: var(--text-xs, 0.78rem);
 }

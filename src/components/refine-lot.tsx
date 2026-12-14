@@ -431,7 +431,7 @@ function RefineDialogBody({
                   ) : null}
                 </span>
                 <span className="refine-lot-qty">
-                  {formatQty(row.lot.quantity)} SCU →{" "}
+                  <span>{formatQty(row.lot.quantity)} SCU unrefined →</span>
                   <input
                     type="number"
                     step="0.01"
@@ -443,8 +443,8 @@ function RefineDialogBody({
                     }
                     aria-label={`Refined SCU of ${baseMaterialName(row.lot.material_name)} ${row.lot.ore_quality ?? ""}`}
                     data-testid="refine-lot-output"
-                  />{" "}
-                  SCU
+                  />
+                  <span>SCU refined</span>
                 </span>
                 <span className="refine-lot-where">
                   {row.refinery.name} · {formatPercent(row.fraction)}
