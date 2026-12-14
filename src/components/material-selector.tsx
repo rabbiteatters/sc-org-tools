@@ -38,6 +38,7 @@ type MaterialSelectorProps = {
   onKindChange?: (kind: MaterialKind) => void;
   /** State a row click picks when the material has it (the entry's refined/unrefined choice). */
   preferredForm?: MaterialForm;
+  invalid?: boolean;
 };
 
 export type MaterialKind = "ore" | "gem";
@@ -78,6 +79,7 @@ export function MaterialSelector({
   kind,
   onKindChange,
   preferredForm,
+  invalid = false,
 }: MaterialSelectorProps) {
   const listboxId = useId();
   const generatedId = useId();
@@ -326,9 +328,10 @@ export function MaterialSelector({
   return (
     <div className="material-selector" ref={rootRef}>
       <input type="hidden" name={name} value={value} required={required} />
-      <div className="material-selector-control">
+      <div className={invalid ? "material-selector-control is-invalid" : "material-selector-control"}>
         <input
           id={inputId}
+          aria-invalid={invalid || undefined}
           role="combobox"
           aria-expanded={open}
           aria-controls={listboxId}

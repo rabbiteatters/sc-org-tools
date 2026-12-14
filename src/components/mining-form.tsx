@@ -3,7 +3,7 @@
 import "./mining-runs.css";
 import { useMiningRoute } from "@/lib/mining-route";
 import { useRouter } from "@/lib/use-router";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   addMiningRunAction,
   updateMiningRunAction,
@@ -12,10 +12,12 @@ import {
 import {
   MaterialSelector,
 } from "@/components/material-selector";
+import { FormErrorDialog } from "@/components/form-error-dialog";
 import { LocationSelector } from "@/components/location-selector";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import {
+  PICKED_UP_QUALITIES,
   type MiningLotInput,
   type MiningRun,
   type MiningSource,
@@ -30,7 +32,7 @@ import {
   type MaterialForm,
   type MaterialGroup,
 } from "@/lib/material-form";
-import { findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
+import { QUALITY_MAX, findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
 import { LotPickedUpQuality, LotQualityInput } from "@/components/quality-input";
 
 type MiningFormProps = {
@@ -162,6 +164,9 @@ export function MiningForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<number | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const source: MiningSource = run?.source ?? newSource;
   const [location, setLocation] = useState(run?.location ?? "");
   const [sessionName, setSessionName] = useState(run?.session_name ?? "");
@@ -326,26 +331,61 @@ export function MiningForm({
     0,
   );
 
-  function buildLots(): MiningLotInput[] | string {
-    const lots: MiningLotInput[] = [];
-    for (const draft of materials) {
+  const issues = (() => {
+    const found = {
+      messages: [] as string[],
+      materials: new Set<string>(),
+      qualities: new Set<string>(),
+      quantities: new Set<string>(),
+    };
+    materials.forEach((draft, index) => {
       const label = draft.material.trim();
-      if (!label) return "Choose a material for every block, or remove the empty one.";
+      if (!label) {
+        found.materials.add(draft.key);
+        found.messages.push(`Choose a material for block ${index + 1}, or remove the empty one.`);
+      }
+      const name = label || `material ${index + 1}`;
       for (const lot of draft.lots) {
         const quantity = Number(lot.quantity);
         if (lot.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0) {
-          return `Enter a quantity above zero for ${label}.`;
+          found.quantities.add(lot.key);
+          found.messages.push(`Enter a quantity above zero for ${name}.`);
         }
-        if (lot.quality.trim() === "") {
-          return source === "picked_up"
-            ? `Choose the picked up quality for ${label}: 0 or 500.`
-            : `Enter a quality (0–1000) for ${label}.`;
+        const quality = Number(lot.quality);
+        if (lot.quality.trim() === "" || !Number.isFinite(quality)) {
+          found.qualities.add(lot.key);
+          found.messages.push(
+            source === "picked_up"
+              ? `Choose the picked up quality for ${name}: 0 or 500.`
+              : `Enter a quality (0–1000) for ${name}.`,
+          );
+        } else if (
+          source === "picked_up"
+            ? !PICKED_UP_QUALITIES.some((allowed) => allowed === quality)
+            : quality < 0 || quality > QUALITY_MAX
+        ) {
+          found.qualities.add(lot.key);
+          found.messages.push(
+            source === "picked_up"
+              ? `Picked up quality for ${name} must be 0 or 500.`
+              : `Quality for ${name} must be between 0 and ${QUALITY_MAX}.`,
+          );
         }
+      }
+    });
+    found.messages = [...new Set(found.messages)];
+    return found;
+  })();
+
+  function buildLots(): MiningLotInput[] {
+    const lots: MiningLotInput[] = [];
+    for (const draft of materials) {
+      for (const lot of draft.lots) {
         lots.push({
           id: lot.id,
           materialName: nameFor(draft, lot),
           materialType: materialTypeForForm(lot.form, draft.kind === "gem" ? "Gem" : "Ore"),
-          quantity,
+          quantity: Number(lot.quantity),
           oreQuality: Number(lot.quality),
         });
       }
@@ -353,15 +393,31 @@ export function MiningForm({
     return lots;
   }
 
+  const showIssues = (set: Set<string>, key: string) => showErrors && set.has(key);
+
+  function closeErrorDialog() {
+    setDialogOpen(false);
+    window.setTimeout(() => {
+      const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (!target) return;
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      const focusable = target.matches("input, button, select, textarea")
+        ? target
+        : target.querySelector<HTMLElement>("input, button");
+      focusable?.focus({ preventScroll: true });
+    }, 0);
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
     setAdded(null);
-    const lots = buildLots();
-    if (typeof lots === "string") {
-      setError(lots);
+    if (issues.messages.length > 0) {
+      setShowErrors(true);
+      setDialogOpen(true);
       return;
     }
+    const lots = buildLots();
     const input = {
       source,
       location,
@@ -378,6 +434,7 @@ export function MiningForm({
         setError(result.error);
         return;
       }
+      setShowErrors(false);
       if (!run) {
         setAdded(lots.length);
         setMaterials((current) =>
@@ -396,11 +453,9 @@ export function MiningForm({
   }
 
   const pickedUp = source === "picked_up";
-  const missingPickedUpQuality =
-    pickedUp && materials.some((draft) => draft.lots.some((lot) => lot.quality === ""));
 
   return (
-    <form onSubmit={handleSubmit} className="entry-form run-form">
+    <form onSubmit={handleSubmit} className="entry-form run-form" ref={formRef} noValidate>
       <div className="form-grid">
         <label className="field">
           <span>Stored at</span>
@@ -482,6 +537,7 @@ export function MiningForm({
                     onChange={(name, picked) => chooseMaterial(draft.key, name, picked)}
                     materials={minables.materials}
                     placeholder="Search Quantainium, Bexalite…"
+                    invalid={showIssues(issues.materials, draft.key)}
                     kind={draft.kind}
                     preferredForm={entryForm ?? draft.lots[0]?.form}
                     onKindChange={(next) =>
@@ -515,12 +571,14 @@ export function MiningForm({
                   <li key={lot.key} className="run-lot" data-testid="run-lot">
                     {pickedUp ? (
                       <LotPickedUpQuality
+                        invalid={showIssues(issues.qualities, lot.key)}
                         value={lot.quality}
                         onChange={(quality) => updateLot(draft.key, lot.key, { quality })}
                         label={label}
                       />
                     ) : (
                       <LotQualityInput
+                        invalid={showIssues(issues.qualities, lot.key)}
                         value={lot.quality}
                         onChange={(quality) => updateLot(draft.key, lot.key, { quality })}
                         ore={ore}
@@ -539,6 +597,7 @@ export function MiningForm({
                         }
                         placeholder="12.5"
                         aria-label={`Quantity in SCU for ${label}`}
+                        aria-invalid={showIssues(issues.quantities, lot.key) || undefined}
                         data-testid="lot-quantity"
                       />
                       <span className="lot-unit">SCU</span>
@@ -623,12 +682,7 @@ export function MiningForm({
         <button
           type="submit"
           className="btn-primary"
-          disabled={pending || missingPickedUpQuality}
-          title={
-            missingPickedUpQuality
-              ? "Choose 0 or 500 for every picked up lot"
-              : undefined
-          }
+          disabled={pending}
         >
           {pending ? "Saving…" : run ? "Save changes" : pickedUp ? "Add picked up" : "Add entry"}
         </button>
@@ -643,6 +697,9 @@ export function MiningForm({
           </button>
         ) : null}
       </div>
+      {dialogOpen ? (
+        <FormErrorDialog messages={issues.messages} onClose={closeErrorDialog} />
+      ) : null}
     </form>
   );
 }

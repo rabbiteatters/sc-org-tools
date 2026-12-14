@@ -15,21 +15,22 @@ import {
 } from "@/lib/ore-quality-types";
 import { PICKED_UP_QUALITIES } from "@/lib/mining-types";
 
-/** Row width (px) at which the full band bar fits on its own line, so no dropdown is needed. */
-const INLINE_BAR_MIN_WIDTH = 480;
+/** Row width (px) at which the full band bar fits beside the quantity, so no dropdown is needed. */
+const INLINE_BAR_MIN_WIDTH = 600;
 
 type LotQualityProps = {
   value: string;
   onChange: (value: string) => void;
   ore: OreQualityEntry | null;
   label: string;
+  invalid?: boolean;
 };
 
 /**
  * One selection field for a lot's quality: type the 0-1000 value or open the
  * band bar and pick a band, which fills in the ore's own value for that band.
  */
-export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps) {
+export function LotQualityInput({ value, onChange, ore, label, invalid = false }: LotQualityProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -109,7 +110,7 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
         }}
       >
         <div
-          className="quality-selector-control"
+          className={invalid ? "quality-selector-control is-invalid" : "quality-selector-control"}
           onClick={() => {
             setOpen(true);
             inputRef.current?.focus();
@@ -131,6 +132,7 @@ export function LotQualityInput({ value, onChange, ore, label }: LotQualityProps
             aria-haspopup={inline ? undefined : "true"}
             aria-controls={menuOpen ? menuId : undefined}
             aria-label={`Quality 0 to 1000 for ${label}`}
+            aria-invalid={invalid || undefined}
             data-testid="lot-quality"
           />
           {band ? (
@@ -191,14 +193,17 @@ export function LotPickedUpQuality({
   value,
   onChange,
   label,
+  invalid = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  invalid?: boolean;
 }) {
   return (
     <div
-      className="lot-quality picked-up-choices"
+      className={invalid ? "lot-quality picked-up-choices is-invalid" : "lot-quality picked-up-choices"}
+      aria-invalid={invalid || undefined}
       role="radiogroup"
       aria-label={`Picked up quality for ${label}`}
     >

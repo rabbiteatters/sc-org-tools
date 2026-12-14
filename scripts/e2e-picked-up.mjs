@@ -66,10 +66,15 @@ try {
   );
 
   await form.getByTestId("lot-quantity").first().fill("7");
+  await form.getByRole("button", { name: "Add picked up" }).click();
+  const dialog = page.getByTestId("form-error-dialog");
+  await dialog.waitFor();
+  assert(/0 or 500/.test(await dialog.innerText()), "popup asks for 0 or 500");
   assert(
-    await form.getByRole("button", { name: "Add picked up" }).isDisabled(),
-    "submit stays disabled until 0 or 500 is chosen",
+    (await form.locator(".picked-up-choices.is-invalid").count()) === 1,
+    "unchosen picked up quality gets a red border",
   );
+  await dialog.getByRole("button").click();
 
   await form.locator('.picked-up-choice[data-quality="500"]').click();
   assert(
