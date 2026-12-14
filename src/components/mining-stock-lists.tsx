@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Panel } from "@/components/panel";
-import { BandBadge } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
 import { baseMaterialName, classifyMaterialForm } from "@/lib/material-form";
 import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/material-rarity";
@@ -524,7 +523,7 @@ export function StockLists({
             </a>
             <span className="stock-quality">
               {row.bestQuality != null ? (
-                <BandBadge quality={row.bestQuality} />
+                <span className="stock-q" title={`Quality ${row.bestQuality}`}>{row.bestQuality}Q</span>
               ) : (
                 "–"
               )}
