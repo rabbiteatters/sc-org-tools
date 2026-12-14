@@ -159,12 +159,20 @@ export function parseSearch(query: string): ParsedSearch {
 }
 
 export function matchesMaterialSearch(
-  item: { name: string; rarity: MaterialRarity; quality: number | null; isGem: boolean },
+  item: {
+    name: string;
+    rarity: MaterialRarity;
+    quality: number | null;
+    isGem: boolean;
+    /** Extra text plain words may also match (location, notes, ...). */
+    extra?: string;
+  },
   search: ParsedSearch | string,
 ): boolean {
   const { alternatives } = typeof search === "string" ? parseSearch(search) : search;
   if (!alternatives.length) return true;
   const name = item.name.toLowerCase();
+  const extra = item.extra?.toLowerCase() ?? "";
   const label = rarityLabel(item.rarity).toLowerCase();
   const rank = RANKED.indexOf(item.rarity);
   const itemKind: MaterialKind = item.isGem ? "gem" : "ore";
@@ -177,7 +185,12 @@ export function matchesMaterialSearch(
   const chainHit = (chain: Chain) => {
     const wordsOk =
       !chain.words.length ||
-      chain.words.some((word) => name.includes(word) || (word.length >= 3 && label.startsWith(word)));
+      chain.words.some(
+        (word) =>
+          name.includes(word) ||
+          extra.includes(word) ||
+          (word.length >= 3 && label.startsWith(word)),
+      );
     if (!wordsOk) return false;
     return (["rarity", "quality", "band"] as const).every((kind) => {
       const ofKind = chain.ranges.filter((range) => range.kind === kind);

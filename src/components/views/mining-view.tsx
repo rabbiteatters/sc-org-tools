@@ -1,3 +1,4 @@
+import { MiningSearchProvider } from "@/components/mining-search";
 import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
 import { StockDock } from "@/components/mining-stock-lists";
@@ -28,6 +29,7 @@ export function MiningView({
   locations,
 }: MiningViewProps) {
   return (
+    <MiningSearchProvider>
     <div className="app-shell">
       <SiteNav active="mining" />
 
@@ -82,5 +84,6 @@ export function MiningView({
         Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts.
       </footer>
     </div>
+    </MiningSearchProvider>
   );
 }

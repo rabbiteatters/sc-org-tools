@@ -1629,10 +1629,6 @@ a {
   margin-bottom: var(--space-3);
 }
 
-.storage-search {
-  max-width: 24rem;
-}
-
 .filter-group {
   display: flex;
   flex-wrap: wrap;

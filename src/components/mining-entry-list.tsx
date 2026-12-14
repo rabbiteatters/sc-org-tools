@@ -16,6 +16,10 @@ import {
   type OreQualityPayload,
   bandTone,
 } from "@/lib/ore-quality-types";
+import { useMiningSearch } from "@/components/mining-search";
+import { isGemName } from "@/lib/material-form";
+import { classifyMaterialRarity } from "@/lib/material-rarity";
+import { matchesMaterialSearch, parseSearch, searchIsEmpty } from "@/lib/material-search";
 import { MiningForm } from "./mining-form";
 
 function formatWhen(iso: string): string {
@@ -64,13 +68,27 @@ export function MiningEntryList({
     return counts;
   }, [entries]);
 
-  const visible = useMemo(
-    () =>
-      bandFilter === "all"
-        ? entries
-        : entries.filter((entry) => entryBand(entry) === bandFilter),
-    [entries, bandFilter],
-  );
+  const query = useMiningSearch()?.query ?? "";
+  const visible = useMemo(() => {
+    const search = parseSearch(query);
+    return entries.filter(
+      (entry) =>
+        (bandFilter === "all" || entryBand(entry) === bandFilter) &&
+        (searchIsEmpty(search) ||
+          matchesMaterialSearch(
+            {
+              name: entry.material_name,
+              rarity: classifyMaterialRarity(entry.material_name),
+              quality: entry.ore_quality,
+              isGem: isGemName(entry.material_name),
+              extra: [entry.material_type, entry.location, entry.session_name, entry.notes]
+                .filter(Boolean)
+                .join(" "),
+            },
+            search,
+          )),
+    );
+  }, [entries, bandFilter, query]);
 
   const groups = useMemo(() => {
     if (!groupByBand) return null;
@@ -247,7 +265,9 @@ export function MiningEntryList({
       {error ? <p className="form-error">{error}</p> : null}
 
       {visible.length === 0 ? (
-        <p className="empty-state">No mining runs in this band.</p>
+        <p className="empty-state">
+          {query.trim() ? "No mining runs match the search." : "No mining runs in this band."}
+        </p>
       ) : groups ? (
         groups.map((group) => (
           <section

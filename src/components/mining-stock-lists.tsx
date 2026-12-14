@@ -19,6 +19,8 @@ import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 import { BandChip } from "@/components/quality-band";
+import { SEARCH_CONTEXT, useMiningSearch } from "@/components/mining-search";
+import { useMiningRoute } from "@/lib/mining-route";
 import { matchesMaterialSearch, parseSearch, searchIsEmpty } from "@/lib/material-search";
 import {
   bandForQuality,
@@ -341,7 +343,12 @@ export function StockLists({
   const [dir, setDir] = useState<SortDir>("asc");
 
   const [mode, setMode] = useState<StockMode>("mixed");
-  const [query, setQuery] = useState("");
+  const shared = useMiningSearch();
+  const [localQuery, setLocalQuery] = useState("");
+  const query = shared?.query ?? localQuery;
+  const setQuery = shared?.setQuery ?? setLocalQuery;
+  const { tab } = useMiningRoute();
+  const searchContext = SEARCH_CONTEXT[tab];
   const [bandsOpen, setBandsOpen] = useState(false);
   const [noComplete, setNoComplete] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -475,9 +482,10 @@ export function StockLists({
           type="search"
           className="stock-search"
           data-testid="stock-search"
-          placeholder="Search materials, gems, rare+, >900…"
-          title="Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon or common, uncommon = either · or / not: gems not common, epic or >900"
-          aria-label="Filter dock materials"
+          data-context={tab}
+          placeholder={searchContext.placeholder}
+          title={searchContext.title}
+          aria-label={searchContext.label}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BandBadge, BandChip } from "@/components/quality-band";
+import { useMiningSearch } from "@/components/mining-search";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { InventoryRow } from "@/lib/inventory";
 import {
@@ -487,7 +488,8 @@ export function StoragePanel({
   const selectedKey = selectedName
     ? baseMaterialName(selectedName).toLowerCase()
     : null;
-  const [query, setQuery] = useState("");
+  const shared = useMiningSearch();
+  const query = shared?.query ?? "";
   const [stateFilter, setStateFilter] = useState<StateFilter>("all");
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>("all");
   const [showUsedUp, setShowUsedUp] = useState(false);
@@ -591,17 +593,6 @@ export function StoragePanel({
     <div className="storage" data-detail={selectedName ? "open" : "closed"}>
       <div className="storage-list-pane">
         <div className="storage-toolbar">
-          <label className="field storage-search">
-            <span>Search materials</span>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Quantainium, Legendary, rare+, >900…"
-              title="Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon or common, uncommon = either · or / not: gems not common, epic or >900"
-              autoComplete="off"
-            />
-          </label>
           <div className="filter-group" role="group" aria-label="Rarity">
             <span className="filter-label">Rarity</span>
             {RARITY_FILTERS.map((option) => (
@@ -660,7 +651,7 @@ export function StoragePanel({
         {visible.length === 0 ? (
           <p className="empty-state">
             {filtersActive
-              ? "No materials match these filters."
+              ? "No materials match these filters or the dock search."
               : "Nothing in storage right now."}
           </p>
         ) : (

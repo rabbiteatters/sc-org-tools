@@ -76,31 +76,62 @@ try {
   if (at("highestquality") < 0 || at("avg") >= 0 || at("quantity") >= 0) {
     throw new Error(`Storage should show Highest quality, not Avg quality or one Quantity: ${headers}`);
   }
-  await page.getByLabel("Search materials").fill("legendary");
+  await page.getByTestId("stock-search").fill("legendary");
   const legendaryRows = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
   if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
     throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
   }
-  await page.getByLabel("Search materials").fill("epic++");
+  await page.getByTestId("stock-search").fill("epic++");
   const epicPlus = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
   if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
     throw new Error(`epic++ should show epic and legendary only: ${epicPlus}`);
   }
-  await page.getByLabel("Search materials").fill("gems");
+  await page.getByTestId("stock-search").fill("gems");
   const gemRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
   if (gemRows.some((mark) => !mark)) throw new Error("gems should show only gem rows");
-  await page.getByLabel("Search materials").fill("ore");
+  await page.getByTestId("stock-search").fill("ore");
   const oreRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
   if (oreRows.some((mark) => mark)) throw new Error("ore should hide gem rows");
-  await page.getByLabel("Search materials").fill(">850");
+  await page.getByTestId("stock-search").fill(">850");
   const highValues = await page.locator("#storage .storage-row .band-badge-value").allInnerTexts();
   if (highValues.length < 1 || highValues.some((text) => Number(text) <= 850)) {
     throw new Error(`>850 should show highest quality above 850 only: ${highValues}`);
   }
-  await page.getByLabel("Search materials").fill("quantainium");
+  await page.getByTestId("stock-search").fill("quantainium");
   if ((await rows.count()) < 1 || (await rows.count()) > 3) {
     throw new Error("Search should narrow the list to Quantainium");
   }
+  if ((await page.locator("#storage input[type=search]").count()) !== 0) {
+    throw new Error("Storage should not have its own search; the dock search drives it");
+  }
+  const searchInput = page.getByTestId("stock-search");
+  if (!/storage/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe storage on the storage page");
+  }
+  await page.evaluate(() => { window.location.hash = "#entry-list"; });
+  await page.locator("#entry-list").waitFor({ state: "visible" });
+  if (!/entries/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe entries on the entry list");
+  }
+  if ((await searchInput.inputValue()) !== "quantainium") {
+    throw new Error("The search text should carry over between pages");
+  }
+  const entryRows = page.locator("#entry-list .entry-row");
+  const quantEntries = await entryRows.count();
+  for (const title of await entryRows.locator("h3").allInnerTexts()) {
+    if (!/quantainium/i.test(title)) throw new Error(`Entry list should follow the dock search: ${title}`);
+  }
+  await searchInput.fill("zzzz-nothing");
+  if ((await entryRows.count()) !== 0) throw new Error("Entry list should be filtered by the dock search");
+  await searchInput.fill("quantainium");
+  if ((await entryRows.count()) !== quantEntries) throw new Error("Entry list should restore with the search");
+  await page.evaluate(() => { window.location.hash = "#add-entry"; });
+  await page.locator("#add-entry").waitFor({ state: "visible" });
+  if (!/materials/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe materials on the add entry page");
+  }
+  await page.evaluate(() => { window.location.hash = "#storage"; });
+  await page.locator("#storage").waitFor({ state: "visible" });
   const nameHeader = page.getByTestId("storage-table").getByRole("columnheader", { name: /Material/ });
   await nameHeader.getByRole("button").click();
   if ((await nameHeader.getAttribute("aria-sort")) !== "ascending") {
