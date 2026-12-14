@@ -12,6 +12,7 @@ import {
   formLabel,
   groupByMaterial,
   FORM_ORDER,
+  type MaterialForm,
   type MaterialGroup,
 } from "@/lib/material-form";
 import {
@@ -34,6 +35,8 @@ type MaterialSelectorProps = {
   /** Ore or gem the dropdown starts filtered to; both can be toggled on. */
   kind?: MaterialKind;
   onKindChange?: (kind: MaterialKind) => void;
+  /** State a row click picks when the material has it (the entry's refined/unrefined choice). */
+  preferredForm?: MaterialForm;
 };
 
 export type MaterialKind = "ore" | "gem";
@@ -55,8 +58,8 @@ function variantsOf(group: Entry): MinableMaterial[] {
 }
 
 /** Refined when it exists; the state chips on each option pick the other one. */
-function defaultVariant(group: Entry): MinableMaterial {
-  return (group.refined ?? group.raw) as MinableMaterial;
+function defaultVariant(group: Entry, preferred?: MaterialForm): MinableMaterial {
+  return ((preferred && group[preferred]) ?? group.refined ?? group.raw) as MinableMaterial;
 }
 
 export function MaterialSelector({
@@ -71,6 +74,7 @@ export function MaterialSelector({
   disabled = false,
   kind,
   onKindChange,
+  preferredForm,
 }: MaterialSelectorProps) {
   const listboxId = useId();
   const generatedId = useId();
@@ -194,16 +198,16 @@ export function MaterialSelector({
       onChange("");
       return;
     }
+    const base = entries.find((entry) => normalize(entry.name) === normalize(next));
+    if (base) {
+      selectVariant(defaultVariant(base, preferredForm));
+      return;
+    }
     const match = materials.find(
       (material) => normalize(material.name) === normalize(next),
     );
     if (match) {
       selectVariant(match);
-      return;
-    }
-    const base = entries.find((entry) => normalize(entry.name) === normalize(next));
-    if (base) {
-      selectVariant(defaultVariant(base));
       return;
     }
     if (allowCustom) {
@@ -231,7 +235,7 @@ export function MaterialSelector({
       event.preventDefault();
       const chosen = filtered[highlight];
       if (open && chosen) {
-        selectVariant(defaultVariant(chosen));
+        selectVariant(defaultVariant(chosen, preferredForm));
       } else {
         commitCustom();
       }
@@ -403,7 +407,7 @@ export function MaterialSelector({
                       }
                       onMouseEnter={() => setHighlight(index)}
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => selectVariant(defaultVariant(entry))}
+                      onClick={() => selectVariant(defaultVariant(entry, preferredForm))}
                     >
                       <span className="material-selector-option-name">
                         {entry.name}

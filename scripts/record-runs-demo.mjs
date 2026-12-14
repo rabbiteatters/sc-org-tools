@@ -40,7 +40,14 @@ async function pickMaterial(block, name) {
   await click(page.locator(".material-selector-option", { hasText: name }).first());
 }
 async function setLot(lot, { form, quality, quantity }) {
-  await click(lot.getByRole("radio", { name: form, exact: true }));
+  if (form) {
+    await click(
+      lot
+        .locator("xpath=ancestor::form")
+        .getByTestId("entry-state")
+        .getByRole("radio", { name: form, exact: true }),
+    );
+  }
   await lot.getByTestId("lot-quality").fill(String(quality));
   await lot.getByTestId("lot-quantity").fill(String(quantity));
   await pause(400);
@@ -56,10 +63,10 @@ try {
   const lots = blocks.nth(0).getByTestId("run-lot");
   await setLot(lots.nth(0), { form: "Unrefined", quality: 710, quantity: 12.5 });
   await click(blocks.nth(0).getByRole("button", { name: "+ Add quality" }));
-  await setLot(lots.nth(1), { form: "Unrefined", quality: 880, quantity: 4 });
+  await setLot(lots.nth(1), { quality: 880, quantity: 4 });
   await click(form.getByRole("button", { name: "+ Add material" }));
   await pickMaterial(blocks.nth(1), "Tungsten");
-  await setLot(blocks.nth(1).getByTestId("run-lot").first(), { form: "Refined", quality: 640, quantity: 6 });
+  await setLot(blocks.nth(1).getByTestId("run-lot").first(), { quality: 640, quantity: 6 });
   await pause(800);
   await click(form.getByRole("button", { name: "Add entry" }));
   await page.getByText(/Entry added/).waitFor();

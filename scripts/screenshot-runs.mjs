@@ -16,7 +16,13 @@ async function pickMaterial(block, name) {
 }
 
 async function setLot(lot, { form, quality, quantity }) {
-  await lot.getByRole("radio", { name: form, exact: true }).click();
+  if (form) {
+    await lot
+      .locator("xpath=ancestor::form")
+      .getByTestId("entry-state")
+      .getByRole("radio", { name: form, exact: true })
+      .click();
+  }
   await lot.getByTestId("lot-quality").fill(String(quality));
   await lot.getByTestId("lot-quantity").fill(String(quantity));
 }
@@ -31,12 +37,12 @@ try {
   const lots = blocks.nth(0).getByTestId("run-lot");
   await setLot(lots.nth(0), { form: "Unrefined", quality: 710, quantity: 12.5 });
   await blocks.nth(0).getByRole("button", { name: "+ Add quality" }).click();
-  await setLot(lots.nth(1), { form: "Unrefined", quality: 880, quantity: 4 });
+  await setLot(lots.nth(1), { quality: 880, quantity: 4 });
   await blocks.nth(0).getByRole("button", { name: "+ Add quality" }).click();
-  await setLot(lots.nth(2), { form: "Refined", quality: 520, quantity: 3 });
+  await setLot(lots.nth(2), { quality: 520, quantity: 3 });
   await form.getByRole("button", { name: "+ Add material" }).click();
   await pickMaterial(blocks.nth(1), "Aluminum");
-  await setLot(blocks.nth(1).getByTestId("run-lot").first(), { form: "Unrefined", quality: 640, quantity: 20 });
+  await setLot(blocks.nth(1).getByTestId("run-lot").first(), { quality: 640, quantity: 20 });
   await page.locator("#add-entry").screenshot({ path: `${out}/runs-add-form-dark.png` });
   await form.getByRole("button", { name: "Add entry" }).click();
   await page.getByText(/Entry added/).waitFor();

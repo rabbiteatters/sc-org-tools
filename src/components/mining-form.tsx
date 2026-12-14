@@ -174,11 +174,33 @@ export function MiningForm({
       ? draftsFromRun(run, (base) => groups.has(base.toLowerCase()))
       : [prefilledMaterial(initialMaterial, groups)],
   );
+  const [entryForm, setEntryForm] = useState<MaterialForm | null>(() => {
+    const forms = new Set(
+      materials.flatMap((draft) => draft.lots.map((lot) => lot.form)),
+    );
+    return forms.size === 1 ? [...forms][0] : forms.size === 0 ? "refined" : null;
+  });
 
   function formsFor(material: string): MaterialForm[] {
     const group = groups.get(baseMaterialName(material).toLowerCase());
-    if (!group) return [classifyMaterialForm({ name: material })];
+    if (!group) return FORMS;
     return FORMS.filter((form) => group[form] != null);
+  }
+
+  function fitForm(material: string, wanted: MaterialForm): MaterialForm {
+    if (!material.trim()) return wanted;
+    const available = formsFor(material);
+    return available.includes(wanted) ? wanted : (available[0] ?? wanted);
+  }
+
+  function chooseEntryForm(form: MaterialForm) {
+    setEntryForm(form);
+    setMaterials((current) =>
+      current.map((draft) => ({
+        ...draft,
+        lots: draft.lots.map((lot) => ({ ...lot, form: fitForm(draft.material, form) })),
+      })),
+    );
   }
 
   function nameFor(draft: MaterialDraft, lot: LotDraft): string {
@@ -218,25 +240,44 @@ export function MiningForm({
   function chooseMaterial(key: string, name: string, picked?: MinableMaterial) {
     const base = baseMaterialName(name);
     const material = groups.has(base.toLowerCase()) ? base : name.trim();
-    const form: MaterialForm = picked
+    const available = formsFor(material);
+    const pickedForm: MaterialForm = picked
       ? picked.form === "raw"
         ? "raw"
         : "refined"
       : classifyMaterialForm({ name });
-    const available = formsFor(material);
-    const fit = (wanted: MaterialForm): MaterialForm =>
-      available.includes(wanted) ? wanted : (available[0] ?? "refined");
-    updateMaterial(key, (draft) => {
-      const changed = draft.material.toLowerCase() !== material.toLowerCase();
-      return {
-        ...draft,
-        material,
-        kind: changed && (picked || groups.has(base.toLowerCase())) ? kindFor(name) : draft.kind,
-        lots: changed
-          ? draft.lots.map((lot) => ({ ...lot, origName: undefined, form: fit(form) }))
-          : draft.lots,
-      };
-    });
+    // Picking the other state's chip on an option switches the whole entry.
+    const switchesEntry =
+      picked != null &&
+      entryForm != null &&
+      pickedForm !== entryForm &&
+      available.includes(entryForm) &&
+      available.includes(pickedForm);
+    const current = materials.find((draft) => draft.key === key)?.lots[0]?.form;
+    const target: MaterialForm = switchesEntry
+      ? pickedForm
+      : (entryForm ?? (picked ? current : undefined) ?? pickedForm);
+    const fit = (material: string) => fitForm(material, target);
+    if (switchesEntry) setEntryForm(target);
+    setMaterials((current) =>
+      current.map((draft) => {
+        if (draft.key !== key) {
+          return switchesEntry
+            ? { ...draft, lots: draft.lots.map((lot) => ({ ...lot, form: fit(draft.material) })) }
+            : draft;
+        }
+        const changed = draft.material.toLowerCase() !== material.toLowerCase();
+        return {
+          ...draft,
+          material,
+          kind: changed && (picked || groups.has(base.toLowerCase())) ? kindFor(name) : draft.kind,
+          lots:
+            changed || switchesEntry
+              ? draft.lots.map((lot) => ({ ...lot, origName: undefined, form: fit(material) }))
+              : draft.lots,
+        };
+      }),
+    );
   }
 
   const prefill = !run && route.tab === "add" ? route.arg : null;
@@ -251,7 +292,9 @@ export function MiningForm({
       const name = match?.name ?? prefill;
       const baseName = baseMaterialName(name);
       const base = groups.has(baseName.toLowerCase()) ? baseName : name;
-      const form: MaterialForm = match?.form === "raw" ? "raw" : classifyMaterialForm({ name });
+      const matchedForm: MaterialForm =
+        match?.form === "raw" ? "raw" : classifyMaterialForm({ name });
+      const form = fitForm(base, entryForm ?? matchedForm);
       setMaterials((current) => {
         const same = current.find(
           (draft) => draft.material.toLowerCase() === base.toLowerCase(),
@@ -342,7 +385,7 @@ export function MiningForm({
         setMaterials((current) =>
           current.map((draft) => ({
             ...draft,
-            lots: [emptyLot(draft.lots[draft.lots.length - 1]?.form ?? "refined")],
+            lots: [emptyLot(entryForm ?? draft.lots[draft.lots.length - 1]?.form ?? "raw")],
           })),
         );
         setMinedAt(toLocalInputValue(undefined));
@@ -401,6 +444,29 @@ export function MiningForm({
       <section className="run-materials" aria-label="Materials in this entry">
         <div className="run-materials-head">
           <h3>Materials</h3>
+          <div
+            className="lot-state entry-state"
+            role="radiogroup"
+            aria-label="State of every material in this entry"
+            data-testid="entry-state"
+          >
+            {FORMS.map((form) => (
+              <button
+                key={form}
+                type="button"
+                role="radio"
+                aria-checked={entryForm === form}
+                className={
+                  entryForm === form
+                    ? `form-filter-btn active lot-state-${form}`
+                    : `form-filter-btn lot-state-${form}`
+                }
+                onClick={() => chooseEntryForm(form)}
+              >
+                {formLabel(form)}
+              </button>
+            ))}
+          </div>
           <span className="run-summary" data-testid="run-summary">
             {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
             {lotCount} {lotCount === 1 ? "lot" : "lots"} ·{" "}
@@ -422,11 +488,17 @@ export function MiningForm({
                     materials={minables.materials}
                     placeholder="Search Quantainium, Bexalite…"
                     kind={draft.kind}
+                    preferredForm={entryForm ?? draft.lots[0]?.form}
                     onKindChange={(next) =>
                       updateMaterial(draft.key, (current) => ({ ...current, kind: next }))
                     }
                   />
                 </div>
+                {entryForm && draft.material.trim() && !forms.includes(entryForm) ? (
+                  <span className="run-state-note">
+                    {formLabel(forms[0] ?? entryForm)} only
+                  </span>
+                ) : null}
                 {materials.length > 1 ? (
                   <button
                     type="button"
@@ -446,36 +518,6 @@ export function MiningForm({
               <ul className="run-lots" aria-label={`Quality lots for ${label}`}>
                 {draft.lots.map((lot) => (
                   <li key={lot.key} className="run-lot" data-testid="run-lot">
-                    <div
-                      className="lot-state"
-                      role="radiogroup"
-                      aria-label={`State of lot for ${label}`}
-                    >
-                      {FORMS.map((form) => (
-                        <button
-                          key={form}
-                          type="button"
-                          role="radio"
-                          aria-checked={lot.form === form}
-                          disabled={!forms.includes(form)}
-                          title={
-                            forms.includes(form)
-                              ? undefined
-                              : `${label} has no ${formLabel(form).toLowerCase()} form`
-                          }
-                          className={
-                            lot.form === form
-                              ? `form-filter-btn active lot-state-${form}`
-                              : `form-filter-btn lot-state-${form}`
-                          }
-                          onClick={() =>
-                            updateLot(draft.key, lot.key, { form })
-                          }
-                        >
-                          {formLabel(form)}
-                        </button>
-                      ))}
-                    </div>
                     {pickedUp ? (
                       <LotPickedUpQuality
                         value={lot.quality}
@@ -533,7 +575,9 @@ export function MiningForm({
                     ...current,
                     lots: [
                       ...current.lots,
-                      emptyLot(current.lots[current.lots.length - 1]?.form ?? "refined"),
+                      emptyLot(
+                        entryForm ?? current.lots[current.lots.length - 1]?.form ?? "raw",
+                      ),
                     ],
                   }))
                 }
@@ -547,7 +591,9 @@ export function MiningForm({
         <button
           type="button"
           className="btn-secondary run-add-material"
-          onClick={() => setMaterials((current) => [...current, emptyMaterial()])}
+          onClick={() =>
+            setMaterials((current) => [...current, emptyMaterial("", entryForm ?? "raw")])
+          }
         >
           + Add material
         </button>

@@ -31,7 +31,13 @@ async function pickMaterial(block, name) {
 }
 
 async function setLot(lot, { form, quality, quantity }) {
-  await lot.getByRole("radio", { name: form, exact: true }).click();
+  if (form) {
+    await lot
+      .locator("xpath=ancestor::form")
+      .getByTestId("entry-state")
+      .getByRole("radio", { name: form, exact: true })
+      .click();
+  }
   await lot.getByTestId("lot-quality").fill(String(quality));
   await lot.getByTestId("lot-quantity").fill(String(quantity));
 }
@@ -73,15 +79,18 @@ try {
   await pickMaterial(blocks.nth(0), "Savrilium");
   const quantLots = blocks.nth(0).getByTestId("run-lot");
   await setLot(quantLots.nth(0), { form: "Unrefined", quality: 710, quantity: 12.5 });
+  assert(
+    (await form.getByTestId("entry-state").getByRole("radio", { name: "Unrefined" }).getAttribute("aria-checked")) === "true",
+    "Entry state toggle should show Unrefined",
+  );
   await blocks.nth(0).getByRole("button", { name: "+ Add quality" }).click();
-  await setLot(quantLots.nth(1), { form: "Unrefined", quality: 880, quantity: 4 });
+  await setLot(quantLots.nth(1), { quality: 880, quantity: 4 });
   assert((await quantLots.count()) === 2, "Savrilium should have two lots");
 
   await form.getByRole("button", { name: "+ Add material" }).click();
   assert((await blocks.count()) === 2, "Second material block missing");
   await pickMaterial(blocks.nth(1), "Tungsten");
   await setLot(blocks.nth(1).getByTestId("run-lot").first(), {
-    form: "Refined",
     quality: 1000,
     quantity: 5,
   });
@@ -121,8 +130,8 @@ try {
 
   await page.getByTestId("unrefined-only").click();
   assert(
-    (await page.locator(LOT).count()) === 2,
-    "Unrefined only should leave the two Savrilium lots",
+    (await page.locator(LOT).count()) === 3,
+    "Unrefined only should keep all three unrefined lots (the whole entry is unrefined)",
   );
   await page.getByTestId("unrefined-only").click();
 
@@ -272,18 +281,16 @@ try {
   await editLocation.click();
   await editLocation.fill("MIC-L1");
   await page.locator(".material-selector-option", { hasText: "MIC-L1 Shallow Frontier" }).first().click();
-  await edit.getByTestId("run-material").first().getByRole("button", { name: "+ Add quality" }).click();
-  const newLot = edit.getByTestId("run-material").first().getByTestId("run-lot").last();
-  await setLot(newLot, { form: "Refined", quality: 500, quantity: 2 });
+  await edit.getByRole("button", { name: "Remove Tungsten" }).click();
   await edit.getByRole("button", { name: "+ Add material" }).click();
   const editBlocks = edit.getByTestId("run-material");
   const ironBlock = editBlocks.last();
   await pickMaterial(ironBlock, "Iron");
-  await setLot(ironBlock.getByTestId("run-lot").first(), { form: "Unrefined", quality: 500, quantity: 10 });
+  await setLot(ironBlock.getByTestId("run-lot").first(), { quality: 500, quantity: 10 });
   await ironBlock.getByRole("button", { name: "+ Add quality" }).click();
-  await setLot(ironBlock.getByTestId("run-lot").last(), { form: "Unrefined", quality: 900, quantity: 5 });
+  await setLot(ironBlock.getByTestId("run-lot").last(), { quality: 900, quantity: 5 });
   await edit.getByRole("button", { name: "Save changes" }).click();
-  await until(async () => (await page.locator(LOT).count()) === 6, "6 lots");
+  await until(async () => (await page.locator(LOT).count()) === 4, "4 lots");
 
   // Iron at the lot's own refinery (MIC-L1, no Iron bonus) versus Levski (+8%).
   const ironLot = page.locator(`${LOT}[data-quality='500'][data-form=raw]`);

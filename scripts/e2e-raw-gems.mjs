@@ -37,8 +37,7 @@ async function logHaul({ material, type, quantity, quality }) {
   }
   await page.locator("#add-entry h2").click();
   await form
-    .getByTestId("run-lot")
-    .first()
+    .getByTestId("entry-state")
     .getByRole("radio", { name: /\((Ore|Raw)\)$/.test(material) ? "Unrefined" : "Refined", exact: true })
     .click();
   await form.getByTestId("lot-quantity").first().fill(String(quantity));
