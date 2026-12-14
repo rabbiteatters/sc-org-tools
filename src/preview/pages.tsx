@@ -9,6 +9,8 @@ import { RepView } from "@/components/views/rep-view";
 import { StorageView } from "@/components/views/storage-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import { craftMaterialNames } from "@/lib/craft-materials";
+import { materialInventory } from "@/lib/holdings";
+import { craftedItemNames, lootItemNames } from "@/lib/storage-items";
 import { buildLocationOptions } from "@/lib/location-groups";
 import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
 import { useSnapshot, type SnapshotResult } from "./data";
@@ -96,7 +98,7 @@ export function PreviewMiningPage() {
   return (
     <MiningView
       entries={derived.entries}
-      inventory={derived.inventory}
+      inventory={materialInventory(derived.inventory, state.stock, derived.entries)}
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
@@ -110,16 +112,24 @@ export function PreviewStoragePage() {
   const derived = useDerived(state);
   const minables = useSnapshot("minables");
   const catalog = useSnapshot("craft-catalog");
-  const catalogNames = useMemo(
+  const recipes = useMemo(
     () => [
-      ...(minables.status === "ready" ? minables.data.materials.map((m) => m.name) : []),
-      ...craftMaterialNames([
-        ...(catalog.status === "ready" ? catalog.data.recipes : []),
-        ...state.blueprints,
-      ]),
+      ...(catalog.status === "ready" ? catalog.data.recipes : []),
+      ...state.blueprints,
     ],
-    [minables, catalog, state.blueprints],
+    [catalog, state.blueprints],
   );
+  const names = useMemo(() => {
+    const materialNames = [
+      ...(minables.status === "ready" ? minables.data.materials.map((m) => m.name) : []),
+      ...craftMaterialNames(recipes),
+    ];
+    return {
+      materialNames,
+      lootNames: lootItemNames(recipes, materialNames),
+      craftedNames: craftedItemNames(recipes),
+    };
+  }, [minables, recipes]);
 
   if (minables.status !== "ready" || catalog.status !== "ready") {
     return <Pending active="storage" results={[minables, catalog]} />;
@@ -128,7 +138,9 @@ export function PreviewStoragePage() {
     <StorageView
       entries={derived.entries}
       inventory={derived.inventory}
-      catalogNames={catalogNames}
+      stock={state.stock}
+      crewmates={derived.crewmates}
+      {...names}
     />
   );
 }

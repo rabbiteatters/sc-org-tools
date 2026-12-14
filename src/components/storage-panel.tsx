@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
+import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
 import {
   baseMaterialName,
@@ -27,6 +29,7 @@ import {
   useMiningRoute,
 } from "@/lib/mining-route";
 import type { MiningEntry } from "@/lib/mining-types";
+import type { Holding } from "@/lib/stock-types";
 import { bandTone } from "@/lib/ore-quality-types";
 
 type StorageVariant = {
@@ -331,10 +334,14 @@ function StorageDetail({
   material,
   name,
   entries,
+  holdings,
+  crewmates,
 }: {
   material: StorageMaterial | undefined;
   name: string;
   entries: MiningEntry[];
+  holdings: Holding[] | undefined;
+  crewmates: Crewmate[];
 }) {
   const stock = useMemo(() => stockByMaterialBand(entries), [entries]);
   const sorted = useMemo(
@@ -427,6 +434,22 @@ function StorageDetail({
         </section>
       ))}
 
+      {holdings ? (
+        <section aria-label="Held by">
+          <h4 className="detail-heading">Held by</h4>
+          <HoldingsList
+            holdings={holdings}
+            crewmates={crewmates}
+            empty="Nobody holds any of this yet."
+          />
+          <AddStockForm
+            category="material"
+            itemName={material.name}
+            crewmates={crewmates}
+          />
+        </section>
+      ) : null}
+
       <section aria-label="Entries">
         <h4 className="detail-heading">Entries ({sorted.length})</h4>
         {sorted.length === 0 ? (
@@ -493,9 +516,14 @@ export function StoragePanel({
   inventory,
   entries,
   catalogNames,
+  holdings,
+  crewmates,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
+  /** Mined entries and counted stock, for the holder and sharing controls. */
+  holdings?: Holding[];
+  crewmates?: Crewmate[];
   /** Every material the org could stock; listed at 0 SCU when none is in storage. */
   catalogNames?: string[];
 }) {
@@ -569,6 +597,18 @@ export function StoragePanel({
           )
         : [],
     [entries, selectedKey],
+  );
+
+  const selectedHoldings = useMemo(
+    () =>
+      selectedKey && holdings
+        ? holdings.filter(
+            (holding) =>
+              holding.category === "material" &&
+              baseMaterialName(holding.itemName).toLowerCase() === selectedKey,
+          )
+        : undefined,
+    [holdings, selectedKey],
   );
 
   useEffect(() => {
@@ -751,6 +791,8 @@ export function StoragePanel({
             material={selected}
             name={selectedName}
             entries={selectedEntries}
+            holdings={selectedHoldings}
+            crewmates={crewmates ?? []}
           />
         </div>
       ) : null}

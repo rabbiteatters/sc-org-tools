@@ -18,6 +18,12 @@ export function listInventory(state: PreviewState): InventoryRow[] {
     string,
     { name: string; mined: number; used: number }
   >();
+  for (const line of state.stock) {
+    const key = line.item_name.toLowerCase();
+    const row = rows.get(key) ?? { name: line.item_name, mined: 0, used: 0 };
+    row.mined += line.quantity;
+    rows.set(key, row);
+  }
   for (const entry of state.mining) {
     const key = entry.material_name.toLowerCase();
     const row = rows.get(key) ?? { name: entry.material_name, mined: 0, used: 0 };

@@ -26,6 +26,10 @@ export type MiningEntry = {
   location: string | null;
   session_name: string | null;
   notes: string | null;
+  /** Crewmate holding this haul; null when it sits with the org. */
+  holder_id?: string | null;
+  /** Holder offers it to other guild members. */
+  shared?: boolean;
   mined_at: string;
   created_at: string;
   updated_at: string;

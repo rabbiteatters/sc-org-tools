@@ -17,7 +17,7 @@ export type {
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
 
 const ENTRY_COLUMNS = `id, material_name, material_type, quantity, ore_quality, quality, source,
-            location, session_name, notes, mined_at, created_at, updated_at`;
+            location, session_name, notes, holder_id, shared, mined_at, created_at, updated_at`;
 
 function cleanOptional(value: string | undefined): string | null {
   const trimmed = value?.trim() ?? "";

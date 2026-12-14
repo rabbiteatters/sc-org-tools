@@ -1,6 +1,7 @@
 import type { CraftCompletion, Blueprint } from "@/lib/blueprint-types";
 import type { Crewmate } from "@/lib/faction-types";
 import type { MiningEntry } from "@/lib/mining-types";
+import type { StockItem } from "@/lib/stock-types";
 import type { PreviewReputation, PreviewState, PreviewUsage } from "./types";
 
 const HOUR = 3_600_000;
@@ -13,6 +14,7 @@ export function emptyState(): PreviewState {
     blueprints: [] as Blueprint[],
     crafts: [] as CraftCompletion[],
     usage: [] as PreviewUsage[],
+    stock: [] as StockItem[],
     crewmates: [] as Crewmate[],
     reputations: [] as PreviewReputation[],
   };
@@ -162,5 +164,35 @@ export function buildSeed(now: number): PreviewState {
     },
   ];
 
-  return { version: 1, mining, blueprints, crafts, usage, crewmates, reputations };
+  const heldLine = (
+    index: number,
+    itemName: string,
+    category: StockItem["category"],
+    quantity: number,
+    holder: number | null,
+    shared: boolean,
+    extra: Partial<StockItem> = {},
+  ): StockItem => ({
+    id: id("stock", index),
+    item_name: itemName,
+    category,
+    quantity,
+    holder_id: holder == null ? null : id("crew", holder),
+    shared,
+    craft_id: null,
+    notes: null,
+    created_at: stamp(2 * DAY),
+    updated_at: stamp(2 * DAY),
+    ...extra,
+  });
+  const stock: StockItem[] = [
+    heldLine(0, SEED_CRAFT.name, "crafted", 1, 0, false, { craft_id: craftId }),
+    heldLine(1, "Yormandi Tongue", "loot", 4, 2, true, { notes: "Dropped on Pyro IV." }),
+    heldLine(2, "MG Scrip", "loot", 120, 1, true),
+    heldLine(3, "Wikelo Favor", "loot", 3, 0, false),
+    heldLine(4, "Carinite (Pure)", "material", 2, 3, true),
+  ];
+  mining[0] = { ...mining[0], holder_id: id("crew", 1), shared: true };
+
+  return { version: 1, mining, blueprints, crafts, usage, stock, crewmates, reputations };
 }

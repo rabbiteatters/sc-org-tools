@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "./db";
+import { createStockItem } from "./stock";
 import { getAvailableMap } from "./inventory";
 import type {
   Blueprint,
@@ -197,6 +198,17 @@ export async function completeCraft(input: {
       `insert into craft_material_usage (id, craft_id, material_name, quantity_used)
        values ($1, $2, $3, $4)`,
       [randomUUID(), craftId, material.material_name, material.needed],
+    );
+  }
+
+  if (plan.blueprint.kind === "blueprint") {
+    await createStockItem(
+      {
+        itemName: plan.blueprint.name,
+        category: "crafted",
+        quantity: plan.quantity,
+      },
+      craftId,
     );
   }
 

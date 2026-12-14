@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
             "@/app/actions": "./src/preview/actions.ts",
             "@/app/craft-actions": "./src/preview/craft-actions.ts",
             "@/app/rep-actions": "./src/preview/rep-actions.ts",
+            "@/app/stock-actions": "./src/preview/stock-actions.ts",
             "@/lib/use-router": "./src/preview/use-router.ts",
           },
         }

@@ -1,24 +1,54 @@
 "use client";
 
+import { useMemo, useState } from "react";
+
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
+import { SharedStockPanel } from "@/components/shared-stock-panel";
 import { SiteNav } from "@/components/site-nav";
+import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
+import type { Crewmate } from "@/lib/faction-types";
+import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
 import type { MiningEntry } from "@/lib/mining-types";
+import type { StockItem } from "@/lib/stock-types";
 
 type StorageViewProps = {
   entries: MiningEntry[];
+  /** All stocked names, materials and items alike. */
   inventory: InventoryRow[];
-  /** Every material the org could stock (minables and blueprint ingredients). */
-  catalogNames: string[];
+  stock: StockItem[];
+  crewmates: Crewmate[];
+  /** Minable and blueprint-ingredient materials. */
+  materialNames: string[];
+  /** Lootable items from the Wikelo recipes. */
+  lootNames: string[];
+  /** Craftable items: blueprint outputs. */
+  craftedNames: string[];
 };
+
+type StorageTab = "materials" | "loot" | "crafted" | "shared";
+
+const TABS: { key: StorageTab; label: string }[] = [
+  { key: "materials", label: "Materials" },
+  { key: "loot", label: "Loot" },
+  { key: "crafted", label: "Crafted" },
+  { key: "shared", label: "Shared" },
+];
 
 const SEARCH_HINT =
   "Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon or common, uncommon = either · or / not: gems not common, epic or >900";
 
-function StorageSearch() {
+const PLACEHOLDERS: Record<StorageTab, string> = {
+  materials: "Search materials: Quantainium, Legendary, rare+, >900…",
+  loot: "Search loot items: Yormandi, scrip, medal…",
+  crafted: "Search crafted items: rifle, helmet, cannon…",
+  shared: "Search shared stock…",
+};
+
+function StorageSearch({ tab }: { tab: StorageTab }) {
   const search = useMiningSearch();
   return (
     <div className="stock-searchbar storage-search-bar">
@@ -26,8 +56,8 @@ function StorageSearch() {
         type="search"
         className="stock-search"
         data-testid="storage-search"
-        placeholder="Search storage: Quantainium, Legendary, rare+, >900…"
-        title={SEARCH_HINT}
+        placeholder={PLACEHOLDERS[tab]}
+        title={tab === "materials" ? SEARCH_HINT : "Plain words match the item name."}
         aria-label="Filter storage"
         autoComplete="off"
         autoCapitalize="off"
@@ -39,7 +69,23 @@ function StorageSearch() {
   );
 }
 
-export function StorageView({ entries, inventory, catalogNames }: StorageViewProps) {
+export function StorageView({
+  entries,
+  inventory,
+  stock,
+  crewmates,
+  materialNames,
+  lootNames,
+  craftedNames,
+}: StorageViewProps) {
+  const [tab, setTab] = useState<StorageTab>("materials");
+  const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
+  const materials = useMemo(
+    () => materialInventory(inventory, stock, entries),
+    [inventory, stock, entries],
+  );
+  const sharedCount = holdings.filter((h) => h.shared && h.holderId).length;
+
   return (
     <MiningSearchProvider>
       <div className="app-shell">
@@ -47,20 +93,62 @@ export function StorageView({ entries, inventory, catalogNames }: StorageViewPro
 
         <PageHeader
           title="Org storage"
-          description="Every material the org can mine or craft with, stocked or not. Click one for bands and entries."
+          description="Everything the org holds: mined materials, lootable and crafted items. Members can hold stock and share it with the guild."
         />
 
         <Panel headingId="org-storage-heading" title="All items">
-          <StorageSearch />
-          <StoragePanel
-            inventory={inventory}
-            entries={entries}
-            catalogNames={catalogNames}
-          />
+          <div className="view-switch" role="tablist" aria-label="Storage categories">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                id={`storage-tab-${item.key}`}
+                aria-selected={tab === item.key}
+                aria-controls="storage-tabpanel"
+                className={tab === item.key ? "btn-primary" : "btn-secondary"}
+                onClick={() => setTab(item.key)}
+              >
+                {item.label}
+                {item.key === "shared" ? ` (${sharedCount})` : ""}
+              </button>
+            ))}
+          </div>
+
+          <StorageSearch tab={tab} />
+
+          <div
+            id="storage-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`storage-tab-${tab}`}
+          >
+            {tab === "materials" ? (
+              <StoragePanel
+                inventory={materials}
+                entries={entries}
+                catalogNames={materialNames}
+                holdings={holdings}
+                crewmates={crewmates}
+              />
+            ) : null}
+            {tab === "loot" || tab === "crafted" ? (
+              <StockItemsPanel
+                key={tab}
+                category={tab}
+                catalogNames={tab === "loot" ? lootNames : craftedNames}
+                inventory={inventory}
+                holdings={holdings.filter((h) => h.category === tab)}
+                crewmates={crewmates}
+              />
+            ) : null}
+            {tab === "shared" ? (
+              <SharedStockPanel holdings={holdings} crewmates={crewmates} />
+            ) : null}
+          </div>
         </Panel>
 
         <footer className="site-footer">
-          Storage = logged minus used in crafts. Empty rows are materials with none in stock.
+          Storage = logged minus used in crafts. Empty rows are items with none in stock.
         </footer>
       </div>
     </MiningSearchProvider>

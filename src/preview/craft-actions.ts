@@ -74,9 +74,28 @@ export async function completeCraftAction(
       notes: notes.trim() || null,
       completed_at: new Date().toISOString(),
     };
+    const now = craft.completed_at;
     mutatePreviewState((state) => ({
       ...state,
       crafts: [craft, ...state.crafts],
+      stock:
+        blueprint.kind === "blueprint"
+          ? [
+              ...state.stock,
+              {
+                id: newId(),
+                item_name: blueprint.name,
+                category: "crafted" as const,
+                quantity,
+                holder_id: null,
+                shared: false,
+                craft_id: craftId,
+                notes: null,
+                created_at: now,
+                updated_at: now,
+              },
+            ]
+          : state.stock,
       usage: [
         ...state.usage,
         ...needs.map((need) => ({
@@ -176,6 +195,7 @@ export async function deleteCraftAction(id: string): Promise<ActionResult> {
         ...state,
         crafts,
         usage: state.usage.filter((use) => use.craft_id !== id),
+        stock: state.stock.filter((line) => line.craft_id !== id),
       };
     });
     return found ? { ok: true } : { ok: false, error: "Craft record not found." };
