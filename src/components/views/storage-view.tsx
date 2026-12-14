@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { CategorySidebar } from "@/components/category-sidebar";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -11,6 +12,8 @@ import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
+import { buildCategoryTree, type CategoryKey } from "@/lib/item-category";
+import { baseMaterialName } from "@/lib/material-form";
 import type { InventoryRow } from "@/lib/inventory";
 import type { MiningEntry } from "@/lib/mining-types";
 import type { StockItem } from "@/lib/stock-types";
@@ -79,11 +82,34 @@ export function StorageView({
   craftedNames,
 }: StorageViewProps) {
   const [tab, setTab] = useState<StorageTab>("materials");
+  const [categories, setCategories] = useState<Record<string, CategoryKey>>({});
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
   const materials = useMemo(
     () => materialInventory(inventory, stock, entries),
     [inventory, stock, entries],
   );
+  const catalogByTab = useMemo(() => {
+    const materialSet = new Map<string, string>();
+    for (const name of [...materialNames, ...materials.map((row) => row.material_name)]) {
+      const base = baseMaterialName(name);
+      materialSet.set(base.toLowerCase(), base);
+    }
+    return {
+      materials: [...materialSet.values()],
+      loot: lootNames,
+      crafted: craftedNames,
+    };
+  }, [materialNames, materials, lootNames, craftedNames]);
+  const trees = useMemo(
+    () => ({
+      materials: buildCategoryTree(catalogByTab.materials, "materials"),
+      loot: buildCategoryTree(catalogByTab.loot, "loot"),
+      crafted: buildCategoryTree(catalogByTab.crafted, "crafted"),
+    }),
+    [catalogByTab],
+  );
+  const itemTab = tab === "shared" ? null : tab;
+  const selectedCategory = itemTab ? (categories[itemTab] ?? null) : null;
   const sharedCount = holdings.filter((h) => h.shared && h.holderId).length;
 
   return (
@@ -117,33 +143,46 @@ export function StorageView({
 
           <StorageSearch tab={tab} />
 
-          <div
-            id="storage-tabpanel"
-            role="tabpanel"
-            aria-labelledby={`storage-tab-${tab}`}
-          >
-            {tab === "materials" ? (
-              <StoragePanel
-                inventory={materials}
-                entries={entries}
-                catalogNames={materialNames}
-                holdings={holdings}
-                crewmates={crewmates}
+          <div className="storage-browser" data-sidebar={itemTab ? "" : undefined}>
+            {itemTab ? (
+              <CategorySidebar
+                label={`${TABS.find((item) => item.key === itemTab)?.label} categories`}
+                tree={trees[itemTab]}
+                total={catalogByTab[itemTab].length}
+                selected={selectedCategory}
+                onSelect={(key) => setCategories((current) => ({ ...current, [itemTab]: key }))}
               />
             ) : null}
-            {tab === "loot" || tab === "crafted" ? (
-              <StockItemsPanel
-                key={tab}
-                category={tab}
-                catalogNames={tab === "loot" ? lootNames : craftedNames}
-                inventory={inventory}
-                holdings={holdings.filter((h) => h.category === tab)}
-                crewmates={crewmates}
-              />
-            ) : null}
-            {tab === "shared" ? (
-              <SharedStockPanel holdings={holdings} crewmates={crewmates} />
-            ) : null}
+            <div
+              id="storage-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`storage-tab-${tab}`}
+            >
+              {tab === "materials" ? (
+                <StoragePanel
+                  inventory={materials}
+                  entries={entries}
+                  catalogNames={materialNames}
+                  holdings={holdings}
+                  crewmates={crewmates}
+                  category={selectedCategory}
+                />
+              ) : null}
+              {tab === "loot" || tab === "crafted" ? (
+                <StockItemsPanel
+                  key={tab}
+                  category={tab}
+                  catalogNames={tab === "loot" ? lootNames : craftedNames}
+                  inventory={inventory}
+                  holdings={holdings.filter((h) => h.category === tab)}
+                  crewmates={crewmates}
+                  itemCategory={selectedCategory}
+                />
+              ) : null}
+              {tab === "shared" ? (
+                <SharedStockPanel holdings={holdings} crewmates={crewmates} />
+              ) : null}
+            </div>
           </div>
         </Panel>
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
+import { matchesCategory, type CategoryKey } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
@@ -96,6 +97,16 @@ const STATE_FILTERS: { key: StateFilter; label: string }[] = [
 ];
 
 const DEFAULT_SORT: SortState = { key: "rarity", dir: "desc" };
+
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: "rarity:desc", label: "Rarity (high to low)" },
+  { value: "rarity:asc", label: "Rarity (low to high)" },
+  { value: "name:asc", label: "Name (A to Z)" },
+  { value: "name:desc", label: "Name (Z to A)" },
+  { value: "raw:desc", label: "Unrefined (most)" },
+  { value: "refined:desc", label: "Refined (most)" },
+  { value: "quality:desc", label: "Quality (best)" },
+];
 
 function formatQty(value: number): string {
   const rounded = Math.round(value * 100) / 100;
@@ -518,9 +529,12 @@ export function StoragePanel({
   catalogNames,
   holdings,
   crewmates,
+  category = null,
 }: {
   inventory: InventoryRow[];
   entries: MiningEntry[];
+  /** Sidebar category (see item-category.ts); null shows everything. */
+  category?: CategoryKey;
   /** Mined entries and counted stock, for the holder and sharing controls. */
   holdings?: Holding[];
   crewmates?: Crewmate[];
@@ -566,6 +580,7 @@ export function StoragePanel({
     const search = parseSearch(query);
     return rows
       .filter((row) => showUsedUp || row.available > 0)
+      .filter((row) => matchesCategory(row.material.name, "materials", category))
       .filter((row) => {
         if (rarityFilter === "all") return true;
         if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
@@ -583,7 +598,7 @@ export function StoragePanel({
         ),
       )
       .sort((a, b) => compareRows(a, b, sort));
-  }, [rows, query, rarityFilter, showUsedUp, sort]);
+  }, [rows, query, rarityFilter, showUsedUp, sort, category]);
 
   const selected = selectedKey
     ? materials.find((m) => m.key === selectedKey)
@@ -644,7 +659,10 @@ export function StoragePanel({
   }
 
   const filtersActive =
-    query.trim() !== "" || stateFilter !== "all" || rarityFilter !== "all";
+    query.trim() !== "" ||
+    stateFilter !== "all" ||
+    rarityFilter !== "all" ||
+    category !== null;
 
   return (
     <div className="storage" data-detail={selectedName ? "open" : "closed"}>
@@ -698,6 +716,24 @@ export function StoragePanel({
               </button>
             ) : null}
           </div>
+          <label className="storage-sort">
+            <span className="filter-label">Sort by</span>
+            <select
+              aria-label="Sort by"
+              data-testid="storage-sort"
+              value={`${sort.key}:${sort.dir}`}
+              onChange={(event) => {
+                const [key, dir] = event.target.value.split(":");
+                setSort({ key: key as SortKey, dir: dir as SortState["dir"] });
+              }}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <p className="help-text" role="status" data-testid="storage-count">

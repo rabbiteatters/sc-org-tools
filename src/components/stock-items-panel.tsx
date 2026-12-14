@@ -6,6 +6,7 @@ import { AddStockForm, crewLabel, HoldingsList } from "@/components/holdings";
 import { useMiningSearch } from "@/components/mining-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
+import { matchesCategory, type CategoryKey } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { Holding, StockCategory } from "@/lib/stock-types";
 
@@ -20,6 +21,35 @@ type ItemRow = {
 function formatQty(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}
+
+type SortMode = "stock" | "name-asc" | "name-desc" | "qty-desc" | "qty-asc" | "shared-desc";
+
+const SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: "stock", label: "In stock first" },
+  { value: "name-asc", label: "Name (A to Z)" },
+  { value: "name-desc", label: "Name (Z to A)" },
+  { value: "qty-desc", label: "Quantity (most)" },
+  { value: "qty-asc", label: "Quantity (least)" },
+  { value: "shared-desc", label: "Shared (most)" },
+];
+
+function compareItems(a: ItemRow, b: ItemRow, mode: SortMode): number {
+  const byName = a.name.localeCompare(b.name);
+  switch (mode) {
+    case "name-asc":
+      return byName;
+    case "name-desc":
+      return -byName;
+    case "qty-desc":
+      return b.available - a.available || byName;
+    case "qty-asc":
+      return a.available - b.available || byName;
+    case "shared-desc":
+      return b.sharedQuantity - a.sharedQuantity || byName;
+    default:
+      return Number(b.available > 0) - Number(a.available > 0) || byName;
+  }
 }
 
 const CATEGORY_COPY: Record<
@@ -45,8 +75,11 @@ export function StockItemsPanel({
   inventory,
   holdings,
   crewmates,
+  itemCategory = null,
 }: {
   category: Exclude<StockCategory, "material">;
+  /** Sidebar category (see item-category.ts); null shows everything. */
+  itemCategory?: CategoryKey;
   catalogNames: string[];
   inventory: InventoryRow[];
   holdings: Holding[];
@@ -57,6 +90,7 @@ export function StockItemsPanel({
   const [showEmpty, setShowEmpty] = useState(true);
   const [sharedOnly, setSharedOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("stock");
 
   const rows = useMemo(() => {
     const byName = new Map<string, ItemRow>();
@@ -84,17 +118,14 @@ export function StockItemsPanel({
       entry.available = item.available_quantity;
       entry.used = item.used_quantity;
     }
-    return [...byName.values()].sort(
-      (a, b) =>
-        Number(b.available > 0) - Number(a.available > 0) ||
-        a.name.localeCompare(b.name),
-    );
+    return [...byName.values()];
   }, [catalogNames, holdings, inventory]);
 
   const emptyCount = rows.filter((r) => r.available <= 0).length;
   const visible = useMemo(() => {
     const search = parseSearch(query);
     return rows
+      .filter((r) => matchesCategory(r.name, category, itemCategory))
       .filter((r) => showEmpty || r.available > 0)
       .filter((r) => !sharedOnly || r.sharedQuantity > 0)
       .filter((r) =>
@@ -102,8 +133,9 @@ export function StockItemsPanel({
           { name: r.name, rarity: "unknown", quality: null, isGem: false },
           search,
         ),
-      );
-  }, [rows, query, showEmpty, sharedOnly]);
+      )
+      .sort((a, b) => compareItems(a, b, sortMode));
+  }, [rows, query, showEmpty, sharedOnly, itemCategory, category, sortMode]);
 
   const selectedRow = selected
     ? rows.find((r) => r.name.toLowerCase() === selected.toLowerCase())
@@ -133,6 +165,21 @@ export function StockItemsPanel({
               Shared only
             </button>
           </div>
+          <label className="storage-sort">
+            <span className="filter-label">Sort by</span>
+            <select
+              aria-label="Sort by"
+              data-testid="items-sort"
+              value={sortMode}
+              onChange={(event) => setSortMode(event.target.value as SortMode)}
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <p className="help-text" role="status" data-testid="items-count">
           {visible.length} {visible.length === 1 ? copy.singular : copy.plural}
