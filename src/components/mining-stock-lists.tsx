@@ -22,6 +22,7 @@ import { MaterialSortControls } from "@/components/material-sort-controls";
 import { compareMaterials, DEFAULT_MATERIAL_SORT, type MaterialSort } from "@/lib/material-sort";
 import { SEARCH_CONTEXT, useMiningSearch } from "@/components/mining-search";
 import { useMiningRoute } from "@/lib/mining-route";
+import { locationIndex } from "@/lib/material-locations";
 import { matchesMaterialSearch, parseSearch, searchIsEmpty } from "@/lib/material-search";
 import {
   bandForQuality,
@@ -341,6 +342,7 @@ export function StockLists({
     () => buildMaterials(minables, inventory, entries),
     [minables, inventory, entries],
   );
+  const locations = useMemo(() => locationIndex(entries), [entries]);
   const rows = useMemo(
     () =>
       materials
@@ -354,12 +356,22 @@ export function StockLists({
       ? rows
       : rows.filter((row) =>
           matchesMaterialSearch(
-            { name: row.name, rarity: row.rarity, quality: row.bestQuality, isGem: row.isGem },
+            {
+              name: row.name,
+              rarity: row.rarity,
+              quality: row.bestQuality,
+              isGem: row.isGem,
+              extra: locations.get(row.key)?.join(" "),
+              states: [
+                ...(row.refinedStock > 0 ? ["refined"] : []),
+                ...(row.unrefinedStock > 0 ? ["unrefined", "raw"] : []),
+              ],
+            },
             search,
           ),
         );
     return sortRows(matching, sort);
-  }, [rows, sort, query]);
+  }, [rows, sort, query, locations]);
   const completion = useMemo(() => {
     const needle = query.toLowerCase();
     if (noComplete || !needle.trim()) return "";

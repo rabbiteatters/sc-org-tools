@@ -9,6 +9,7 @@ import { BandBadge, BandChip } from "@/components/quality-band";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
+import { locationIndex } from "@/lib/material-locations";
 import { compareMaterials } from "@/lib/material-sort";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
@@ -598,6 +599,7 @@ export function StoragePanel({
       ),
     [entries],
   );
+  const locationsByMaterial = useMemo(() => locationIndex(entries), [entries]);
   const locationKeys = useMemo(() => {
     if (locationFilter.length === 0) return null;
     return new Set(
@@ -624,6 +626,11 @@ export function StoragePanel({
             rarity: row.material.rarity,
             quality: row.bestQuality,
             isGem: row.material.isGem,
+            extra: locationsByMaterial.get(row.material.key)?.join(" "),
+            states: (row.variants.some((variant) => variant.available > 0)
+              ? row.variants.filter((variant) => variant.available > 0)
+              : row.variants
+            ).flatMap((variant) => (variant.form === "raw" ? ["unrefined", "raw"] : ["refined"])),
           },
           search,
         ),
@@ -637,7 +644,7 @@ export function StoragePanel({
             )
           : compareRows(a, b, sort),
       );
-  }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder, locationKeys]);
+  }, [rows, query, rarityFilter, showUsedUp, sort, category, dockOrder, locationKeys, locationsByMaterial]);
 
   const selected = selectedKey
     ? materials.find((m) => m.key === selectedKey)

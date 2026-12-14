@@ -309,6 +309,26 @@ try {
   await page.keyboard.press("Escape");
   if ((await rows.count()) !== allCount) throw new Error("Clearing the location filter should restore the list");
 
+  const dockText = () => page.getByTestId("stock-lists").evaluate((el) => el.querySelector(".stock-grid, [role=list], ul")?.textContent ?? el.textContent ?? "");
+  await page.getByTestId("stock-search").fill("daymar");
+  const searchPlaces = await listNames();
+  if (!searchPlaces.includes("Agricium") || !searchPlaces.includes("Copper") || searchPlaces.includes("Quantainium")) {
+    throw new Error(`Dock search should also match locations: ${searchPlaces}`);
+  }
+  const dockPlaces = await dockText();
+  if (!/Agric/.test(dockPlaces)) throw new Error("Dock search should match locations in the dock too");
+  await page.getByTestId("stock-search").fill("refined");
+  const refinedOnly = await listNames();
+  if (!refinedOnly.includes("Agricium") || refinedOnly.includes("Gold")) {
+    throw new Error(`Searching refined should skip unrefined-only stock: ${refinedOnly}`);
+  }
+  await page.getByTestId("stock-search").fill("unrefined");
+  const rawOnly = await listNames();
+  if (!rawOnly.includes("Gold") || rawOnly.includes("Copper")) {
+    throw new Error(`Searching unrefined should show unrefined stock: ${rawOnly}`);
+  }
+  await page.getByTestId("stock-search").fill("");
+
   await rows.first().click();
   await page.getByTestId("storage-detail").waitFor();
   if (!/^#storage\/Quantainium/.test(new URL(page.url()).hash)) {

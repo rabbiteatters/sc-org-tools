@@ -42,7 +42,7 @@ export const SEARCH_CONTEXT: Record<MiningTab, { label: string; placeholder: str
   },
   storage: {
     label: "Filter storage and dock materials",
-    placeholder: "Search storage: Quantainium, Legendary, rare+, >900…",
-    title: `Filters the storage table and the dock. ${RANGE_HINT}`,
+    placeholder: "Search storage: Quantainium, Legendary, Daymar, refined, >900…",
+    title: `Filters the storage table and the dock. Plain words also match location and state (refined, unrefined). ${RANGE_HINT}`,
   },
 };
