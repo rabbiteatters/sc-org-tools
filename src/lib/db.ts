@@ -3,22 +3,31 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
+
+/**
+ * Route handlers, pages and server actions can be bundled separately, so the
+ * connection state lives on globalThis: otherwise each bundle would start its
+ * own in-memory PGlite and a login written by a route handler would be
+ * invisible to the pages.
+ */
+const shared = globalThis as typeof globalThis & {
+  __scOrgPool?: pg.Pool;
+  __scOrgLocal?: Promise<PGlite>;
+};
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    shared.__scOrgPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    return (await shared.__scOrgPool.query(text, params)).rows as T[];
   }
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
+  shared.__scOrgLocal ??= startLocal().catch((error: unknown) => {
+    shared.__scOrgLocal = undefined;
     throw error;
   });
-  return (await (await local).query<T>(text, params)).rows;
+  return (await (await shared.__scOrgLocal).query<T>(text, params)).rows;
 }
 
 async function startLocal(): Promise<PGlite> {

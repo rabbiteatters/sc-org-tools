@@ -1,0 +1,310 @@
+/**
+ * End-to-end test for Discord login + RSI org membership verification.
+ * Starts a mock Discord / RSI server, then `next dev` configured against it,
+ * and drives the account page and Storage gating with Playwright.
+ *
+ *   node scripts/e2e-account.mjs            # PORT (default 3217) must be free
+ *
+ * Needs no network and no real credentials. Stop any other `next dev` for this
+ * checkout first (they share the .next directory).
+ */
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { createMockState, startMock } from "./mock-external.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const port = Number(process.env.PORT ?? 3217);
+const base = `http://127.0.0.1:${port}`;
+const state = createMockState();
+state.orgMembers.TESTORG = [{ nick: "Pilot_One", rank: "Captain" }, { hidden: true }];
+state.profiles.set("pilot_one", {
+  handle: "Pilot_One",
+  bio: null,
+  mainOrg: { sid: "TESTORG", name: "Test Org", rank: "Captain" },
+});
+state.profiles.set("wingman", {
+  handle: "Wingman",
+  bio: null,
+  mainOrg: { sid: "OTHERORG", name: "Other Org", rank: "Boss" },
+});
+
+const mock = await startMock(state);
+const server = spawn(
+  process.execPath,
+  [path.join(root, "node_modules/next/dist/bin/next"), "dev", "-p", String(port), "-H", "127.0.0.1"],
+  {
+    cwd: root,
+    env: {
+      ...process.env,
+      NEXT_TELEMETRY_DISABLED: "1",
+      DATABASE_URL: "",
+      DISCORD_CLIENT_ID: "test-client",
+      DISCORD_CLIENT_SECRET: "test-secret",
+      DISCORD_REDIRECT_URI: `${base}/api/auth/discord/callback`,
+      SESSION_SECRET: "e2e-session-secret-e2e-session-secret",
+      DISCORD_GUILD_ID: "guild-1",
+      ORG_SID: "TESTORG",
+      ORG_RECHECK_COOLDOWN_SECONDS: "2",
+      DISCORD_API_BASE: `${mock.url}/api/v10`,
+      DISCORD_AUTHORIZE_URL: `${mock.url}/oauth2/authorize`,
+      RSI_BASE_URL: mock.url,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  },
+);
+let serverLog = "";
+server.stdout.on("data", (chunk) => (serverLog += chunk));
+server.stderr.on("data", (chunk) => (serverLog += chunk));
+
+const browser = await chromium.launch();
+const errors = [];
+let failed = false;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+const step = (name) => console.log(JSON.stringify({ ok: true, step: name }));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const users = {};
+async function newUser(name) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, colorScheme: "dark" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(90_000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  users[name] = { context, page };
+  return users[name];
+}
+
+async function signIn(page, who) {
+  state.loginAs = who;
+  await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/api/auth/discord/callback")),
+    page.getByTestId("discord-login-page").click(),
+  ]);
+  await page.waitForLoadState("networkidle");
+}
+
+async function claimAndVerify(page, handle) {
+  const previous = await page
+    .getByTestId("verification-code")
+    .innerText({ timeout: 500 })
+    .catch(() => null);
+  await page.getByTestId("handle-input").fill(handle);
+  await page.getByTestId("get-code").click();
+  await page.waitForFunction(
+    (old) => {
+      const text = document.querySelector("[data-testid=verification-code]")?.textContent?.trim();
+      return Boolean(text) && text !== old;
+    },
+    previous?.trim() ?? null,
+  );
+  const code = (await page.getByTestId("verification-code").innerText()).trim();
+  assert(/^SCORG-[A-Z2-9]{8}$/.test(code), `Unexpected code ${code}`);
+  return code;
+}
+
+async function flash(page, pattern) {
+  await page.getByText(pattern).first().waitFor();
+}
+
+async function openVentureCoreDetail(page) {
+  await page.goto(`${base}/storage/`, { waitUntil: "networkidle" });
+  await page.getByTestId("show-empty").click();
+  await page.getByTestId("items-table").waitFor();
+  await page.getByTestId("storage-search").fill("Venture Core");
+  await page.locator("[data-testid=items-table] .storage-row", { hasText: "Venture Core" }).first().click();
+  const detail = page.getByTestId("items-detail");
+  await detail.waitFor();
+  return detail.getByTestId("add-stock-form");
+}
+
+async function recheck(page) {
+  await sleep(2300);
+  await page.getByTestId("recheck-org").click();
+}
+
+try {
+  for (let i = 0; i < 180; i += 1) {
+    const ready = await fetch(`${base}/api/auth/session`).then((r) => r.ok, () => false);
+    if (ready) break;
+    if (server.exitCode !== null) throw new Error(`next dev exited:\n${serverLog}`);
+    assert(i < 179, `next dev did not start:\n${serverLog}`);
+    await sleep(1000);
+  }
+  step("server ready");
+
+  // 1. Signed out.
+  const alice = await newUser("alice");
+  {
+    const { page } = alice;
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await page.getByTestId("discord-login-page").waitFor();
+    await page.getByTestId("discord-login").waitFor();
+    const form = await openVentureCoreDetail(page);
+    await page.getByTestId("holding-access-note").waitFor();
+    assert(/Sign in with Discord/.test(await page.getByTestId("holding-access-note").innerText()), "Signed-out note should ask for login");
+    assert(await form.getByRole("button", { name: "Add stock" }).isDisabled(), "Add stock must be locked when signed out");
+    step("signed-out storage is read only");
+  }
+
+  // 2. Discord user outside the guild is refused.
+  const carol = await newUser("carol");
+  {
+    state.loginAs = "carol";
+    await carol.page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await carol.page.getByTestId("discord-login-page").click();
+    await carol.page.getByTestId("auth-error").waitFor();
+    assert(/not a member of the org's Discord server/.test(await carol.page.getByTestId("auth-error").innerText()), "Guild refusal message");
+    assert((await carol.context.cookies()).every((c) => c.name !== "sc_session"), "No session for non-guild member");
+    assert(state.lastScope === "identify guilds.members.read", `Scopes were ${state.lastScope}`);
+    step("guild membership required");
+  }
+
+  // 3. Alice: login, handle claim, verification and org check.
+  {
+    const { page, context } = alice;
+    await signIn(page, "alice");
+    await page.getByTestId("discord-identity").waitFor();
+    assert(/Alice/.test(await page.getByTestId("discord-identity").innerText()), "Discord identity shown");
+    const session = (await context.cookies()).find((c) => c.name === "sc_session");
+    assert(session?.httpOnly && session.sameSite === "Lax", "Session cookie must be httpOnly + Lax");
+    assert(!(await page.evaluate(() => document.cookie)).includes("sc_session"), "Session cookie must not be script-readable");
+    await page.getByTestId("account-menu").waitFor();
+    assert(/unverified/i.test(await page.getByTestId("account-menu").innerText()), "Nav shows unverified");
+
+    await claimAndVerify(page, "Ghost_Pilot");
+    await page.getByTestId("verify-handle").click();
+    await flash(page, /no citizen with that handle/);
+    step("handle not found");
+
+    const code = await claimAndVerify(page, "Pilot_One");
+    await page.getByTestId("verify-handle").click();
+    await flash(page, /was not found in the bio/);
+    state.profiles.get("pilot_one").bio = `Fly safe ${code.toLowerCase()} o7`;
+    await page.waitForLoadState("networkidle");
+    await page.getByTestId("verify-handle").click();
+    await page.getByTestId("handle-verified").waitFor();
+    await page.getByTestId("org-status").waitFor();
+    assert(/org member · captain/i.test(await page.getByTestId("org-status").innerText()), "Org status shows rank");
+    step("handle verified and org member");
+
+    const form = await openVentureCoreDetail(page);
+    assert((await page.getByTestId("holding-access-note").count()) === 0, "Verified member sees no lock");
+    await form.locator("input[name=quantity]").fill("2");
+    await form.getByRole("button", { name: "Add stock" }).click();
+    await page.getByTestId("items-detail").getByTestId("holdings-list").waitFor();
+    assert(/org member/i.test(await page.getByTestId("account-menu").innerText()), "Nav shows org member");
+    step("verified member can add stock");
+  }
+
+  // 4. Bob: duplicate handle, then a non-member who joins as an affiliate.
+  const bob = await newUser("bob");
+  {
+    const { page } = bob;
+    await signIn(page, "bob");
+    await page.getByTestId("handle-input").fill("pilot_one");
+    await page.getByTestId("get-code").click();
+    await flash(page, /already verified by another Discord account/);
+    step("one Discord account per handle");
+
+    const code = await claimAndVerify(page, "Wingman");
+    state.profiles.get("wingman").bio = code;
+    await page.getByTestId("verify-handle").click();
+    await page.getByTestId("handle-verified").waitFor();
+    await page.getByTestId("org-status").waitFor();
+    assert(/not in org/i.test(await page.getByTestId("org-status").innerText()), "Wingman is not in the org");
+    const form = await openVentureCoreDetail(page);
+    await page.getByTestId("holding-access-note").waitFor();
+    assert(/Only verified org members/.test(await page.getByTestId("holding-access-note").innerText()), "Non-member note");
+    const addStock = form.getByRole("button", { name: "Add stock" });
+    assert(await addStock.isDisabled(), "Non-member cannot add stock");
+    // The server enforces the same rule when the disabled button is bypassed.
+    await form.locator("input[name=quantity]").fill("1");
+    await addStock.evaluate((button) => button.removeAttribute("disabled"));
+    await addStock.click();
+    await form.getByText(/Only verified org members/).waitFor();
+    step("non-member is read only");
+
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await page.getByTestId("recheck-org").click();
+    await flash(page, /Checked just now/);
+    step("re-check cooldown");
+
+    state.orgMembers.TESTORG.push({ nick: "Wingman", rank: "Officer", main: false });
+    await recheck(page);
+    await page.getByText("Org member · Officer").waitFor();
+    step("affiliate found in the member list");
+
+    state.rsiMode = "blocked";
+    await recheck(page);
+    await flash(page, /RSI refused the request/);
+    assert(/org member · officer/i.test(await page.getByTestId("org-status").innerText()), "A blocked check must not revoke membership");
+    state.rsiMode = "ok";
+    step("blocked RSI keeps last known status");
+  }
+
+  // 5. Redacted main org is reported, not treated as a plain "not a member".
+  {
+    const { page } = alice;
+    state.profiles.get("pilot_one").mainOrg = { hidden: true };
+    state.orgMembers.TESTORG = [{ hidden: true }];
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await recheck(page);
+    await page.getByText("Redacted on RSI").first().waitFor();
+    await openVentureCoreDetail(page);
+    await page.getByTestId("holding-access-note").waitFor();
+    step("redacted org shown and gated");
+
+    state.profiles.get("pilot_one").mainOrg = { sid: "TESTORG", name: "Test Org", rank: "Captain" };
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await recheck(page);
+    await page.getByText("Org member · Captain").waitFor();
+    step("re-check restores membership");
+  }
+
+  // 6. Unlink frees the handle; sign out; forged cookies are ignored.
+  {
+    const { page, context } = alice;
+    await page.getByTestId("unlink-handle").click();
+    await page.getByTestId("handle-input").waitFor();
+    await page.getByTestId("get-code").waitFor();
+    await bob.page.getByTestId("handle-input").waitFor({ state: "detached" }).catch(() => undefined);
+    await page.getByTestId("sign-out").click();
+    await page.getByTestId("discord-login-page").waitFor();
+    assert((await context.cookies()).every((c) => c.name !== "sc_session"), "Sign out clears the session");
+    await context.addCookies([{ name: "sc_session", value: "eyJzdWIiOiIxMDAxIn0.forged", url: base }]);
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await page.getByTestId("discord-login-page").waitFor();
+    step("unlink, sign out and forged cookie");
+  }
+
+  {
+    const { page } = bob;
+    await page.goto(`${base}/account`, { waitUntil: "networkidle" });
+    await page.getByTestId("unlink-handle").click();
+    await page.getByTestId("get-code").waitFor();
+    await page.getByTestId("handle-input").fill("Pilot_One");
+    await page.getByTestId("get-code").click();
+    await page.getByTestId("code-box").waitFor();
+    step("freed handle can be claimed by another account");
+  }
+
+  assert(errors.length === 0, `Page errors: ${errors.join(" | ")}`);
+  console.log("e2e-account: ok");
+} catch (error) {
+  failed = true;
+  console.error(error);
+  for (const [name, user] of Object.entries(users)) {
+    console.error(`--- ${name} page: ${user.page.url()} ---\n${(await user.page.innerText("body").catch(() => "")).slice(0, 1500)}`);
+  }
+  console.error("--- next dev log (tail) ---\n" + serverLog.slice(-3000));
+} finally {
+  await browser.close();
+  server.kill("SIGTERM");
+  await mock.close();
+  process.exit(failed ? 1 : 0);
+}

@@ -1,0 +1,145 @@
+/**
+ * Pure parsers for the public RSI pages. They have no imports so scripts can
+ * load them directly. RSI has no official API for any of this: the markup was
+ * checked against the live site and every parser returns null / empty rather
+ * than throwing when the page shape is not recognised.
+ */
+
+export const HANDLE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{2,29}$/;
+export const SID_PATTERN = /^[A-Za-z0-9_-]{2,20}$/;
+
+export type RsiMainOrg = {
+  /** "V" is public. Anything else (H, R, ...) is redacted by the citizen. */
+  visibility: string;
+  hidden: boolean;
+  sid: string | null;
+  name: string | null;
+  rank: string | null;
+};
+
+export type RsiProfile = {
+  handle: string | null;
+  bio: string | null;
+  mainOrg: RsiMainOrg | null;
+};
+
+export type RsiOrgMember = {
+  nick: string;
+  rank: string | null;
+  visibility: string;
+  hidden: boolean;
+  main: boolean;
+};
+
+const ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
+    if (body[0] === "#") {
+      const code =
+        body[1]?.toLowerCase() === "x"
+          ? Number.parseInt(body.slice(2), 16)
+          : Number.parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return ENTITIES[body.toLowerCase()] ?? match;
+  });
+}
+
+export function htmlToText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]*>/g, " "),
+  )
+    .replace(/[ \t\r\f\v\u00a0]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .trim();
+}
+
+function labelled(block: string, label: RegExp): string | null {
+  const match = block.match(
+    new RegExp(
+      `<span class="label[^"]*">\\s*${label.source}\\s*</span>\\s*<(?:strong|span) class="value[^"]*">([\\s\\S]*?)</(?:strong|span)>`,
+      "i",
+    ),
+  );
+  const text = match ? htmlToText(match[1]) : "";
+  return text || null;
+}
+
+function parseBio(html: string): string | null {
+  const start = html.search(/<div class="entry bio"/i);
+  if (start < 0) return null;
+  const value = html
+    .slice(start)
+    .match(/<div class="value[^"]*">([\s\S]*?)<\/div>/i);
+  const text = value ? htmlToText(value[1]) : "";
+  return text || null;
+}
+
+function parseMainOrg(html: string): RsiMainOrg | null {
+  const open = html.match(
+    /<div class="[^"]*\bmain-org\b[^"]*\bvisibility-(\w+)[^"]*">/i,
+  ) ?? html.match(/<div class="[^"]*\borg main\b[^"]*\bvisibility-(\w+)[^"]*">/i);
+  if (!open || open.index === undefined) return null;
+  const block = html.slice(open.index, open.index + 6000);
+  const visibility = open[1].toUpperCase();
+  const redacted = /\bREDACTED\b/.test(htmlToText(block.slice(0, 2500)));
+  const hidden = visibility !== "V" || redacted;
+  const sid = labelled(block, /Spectrum Identification \(SID\)/);
+  const name = block.match(
+    /<a href="\/orgs\/[^"]*" class="value[^"]*"[^>]*>([\s\S]*?)<\/a>/i,
+  );
+  return {
+    visibility,
+    hidden,
+    sid: hidden ? null : sid,
+    name: !hidden && name ? htmlToText(name[1]) || null : null,
+    rank: hidden ? null : labelled(block, /Organization rank/),
+  };
+}
+
+export function parseProfile(html: string): RsiProfile {
+  const info = html.match(/<div class="profile left-col">([\s\S]*?)<div class="main-org/i);
+  return {
+    handle: labelled(info ? info[1] : html, /Handle name/),
+    bio: parseBio(html),
+    mainOrg: parseMainOrg(html),
+  };
+}
+
+/** Parses the `data.html` of the getOrgMembers response. */
+export function parseOrgMembers(html: string): RsiOrgMember[] {
+  const members: RsiOrgMember[] = [];
+  for (const item of html.split(/<li class="member-item/i).slice(1)) {
+    const visibility = item.match(/\borg-visibility-(\w+)/i)?.[1]?.toUpperCase() ?? "V";
+    const nick = item.match(/<span class="[^"]*\bnick\b[^"]*">([\s\S]*?)<\/span>/i);
+    const rank = item.match(/<span class="rank">([\s\S]*?)<\/span>/i);
+    members.push({
+      nick: nick ? htmlToText(nick[1]) : "",
+      rank: rank ? htmlToText(rank[1]) || null : null,
+      visibility,
+      hidden: visibility !== "V",
+      main: /\borg-main\b/.test(item.slice(0, 200)),
+    });
+  }
+  return members;
+}
+
+/** Cloudflare and similar challenge pages come back as HTML with a 200/403/503. */
+export function looksBlocked(html: string): boolean {
+  return /cf-browser-verification|cf-challenge|Just a moment\.\.\.|Attention Required! \| Cloudflare|id="challenge-form"/i.test(
+    html,
+  );
+}

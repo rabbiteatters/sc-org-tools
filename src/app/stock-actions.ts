@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireHoldingAccess } from "@/lib/auth/accounts";
 import {
   createStockItem,
   deleteStockItem,
@@ -29,6 +30,7 @@ export async function addStockItemAction(
   formData: FormData,
 ): Promise<ActionResult> {
   try {
+    await requireHoldingAccess();
     await createStockItem({
       itemName: String(formData.get("itemName") ?? ""),
       category: String(formData.get("category") ?? "loot") as StockCategory,
@@ -51,6 +53,7 @@ export async function setHoldingAction(
   shared: boolean,
 ): Promise<ActionResult> {
   try {
+    await requireHoldingAccess();
     if (!(await setHolding(kind, id, holderId, shared))) {
       return { ok: false, error: "Holding not found." };
     }
@@ -72,6 +75,7 @@ export async function claimHoldingAction(
 
 export async function deleteStockItemAction(id: string): Promise<ActionResult> {
   try {
+    await requireHoldingAccess();
     if (!(await deleteStockItem(id))) {
       return { ok: false, error: "Stock line not found." };
     }

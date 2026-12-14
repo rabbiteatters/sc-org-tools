@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { HoldingAccessNotice, HoldingAccessProvider } from "@/components/holding-access";
 import { CategoryBar } from "@/components/category-bar";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { PageHeader } from "@/components/page-header";
@@ -9,6 +10,7 @@ import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
+import { OPEN_ACCESS, type HoldingAccess } from "@/lib/auth/account-types";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
 import type { InventoryRow } from "@/lib/inventory";
@@ -29,6 +31,8 @@ type StorageViewProps = {
   lootNames: string[];
   /** Craftable items: blueprint outputs. */
   craftedNames: string[];
+  /** Who may hold, share or add stock. Open when Discord login is off. */
+  access?: HoldingAccess;
 };
 
 const SEARCH_HINT =
@@ -63,6 +67,7 @@ export function StorageView({
   materialNames,
   lootNames,
   craftedNames,
+  access = OPEN_ACCESS,
 }: StorageViewProps) {
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -97,6 +102,7 @@ export function StorageView({
 
   return (
     <MiningSearchProvider>
+      <HoldingAccessProvider access={access}>
       <div className="app-shell">
         <SiteNav active="storage" />
 
@@ -104,6 +110,8 @@ export function StorageView({
           title="Org storage"
           description="Items the org has in storage: mined materials, loot and crafted gear. Members can hold stock and share it with the guild."
         />
+
+        <HoldingAccessNotice />
 
         <Panel headingId="org-storage-heading" title="All items">
           <div className="storage-filterbar">
@@ -160,6 +168,7 @@ export function StorageView({
           Storage = logged minus used in crafts. Items with none in stock are hidden; use Show empty to add stock to one.
         </footer>
       </div>
+      </HoldingAccessProvider>
     </MiningSearchProvider>
   );
 }

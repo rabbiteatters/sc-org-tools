@@ -8,6 +8,7 @@ import {
   deleteStockItemAction,
   setHoldingAction,
 } from "@/app/stock-actions";
+import { useHoldingAccess } from "@/components/holding-access";
 import type { Crewmate } from "@/lib/faction-types";
 import type { Holding, StockCategory } from "@/lib/stock-types";
 import { useRouter } from "@/lib/use-router";
@@ -85,11 +86,13 @@ function TakeControl({
   crewmates: Crewmate[];
   onDone?: () => void;
 }) {
-  const { pending, error, run } = useAction();
+  const { pending: busy, error, run } = useAction();
+  const { canManage, reason } = useHoldingAccess();
+  const pending = busy || !canManage;
   const [claimer, setClaimer] = useState("");
   const options = crewmates.filter((crew) => crew.id !== holding.holderId);
   return (
-    <span className="holding-take">
+    <span className="holding-take" title={reason ?? undefined}>
       <MemberSelect
         crewmates={options}
         value={claimer}
@@ -129,7 +132,9 @@ function HoldingRow({
   crewmates: Crewmate[];
   showItem?: boolean;
 }) {
-  const { pending, error, run } = useAction();
+  const { pending: busy, error, run } = useAction();
+  const { canManage, reason } = useHoldingAccess();
+  const pending = busy || !canManage;
   const canDelete = holding.kind === "stock";
   return (
     <li className="holding-row" data-testid="holding-row" data-shared={holding.shared || undefined}>
@@ -139,7 +144,7 @@ function HoldingRow({
         <span className="source-tag">{holding.origin}</span>
         {holding.notes ? <span className="holding-notes">{holding.notes}</span> : null}
       </div>
-      <div className="holding-controls">
+      <div className="holding-controls" title={reason ?? undefined}>
         <MemberSelect
           crewmates={crewmates}
           value={holding.holderId ?? ""}
@@ -219,7 +224,9 @@ export function AddStockForm({
   suggestions?: string[];
   crewmates: Crewmate[];
 }) {
-  const { pending, error, run } = useAction();
+  const { pending: busy, error, run } = useAction();
+  const { canManage, reason } = useHoldingAccess();
+  const pending = busy || !canManage;
   const formRef = useRef<HTMLFormElement>(null);
   const listId = useId();
   return (
@@ -282,8 +289,13 @@ export function AddStockForm({
       </div>
       {error ? <p className="form-error">{error}</p> : null}
       <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={pending}>
-          {pending ? "Adding…" : "Add stock"}
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={pending}
+          title={reason ?? undefined}
+        >
+          {busy ? "Adding…" : "Add stock"}
         </button>
       </div>
     </form>

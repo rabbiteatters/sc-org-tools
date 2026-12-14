@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountMenu } from "./account-menu";
 import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
@@ -12,7 +13,7 @@ const LINKS = [
 export function SiteNav({
   active,
 }: {
-  active: (typeof LINKS)[number]["key"];
+  active?: (typeof LINKS)[number]["key"] | "account";
 }) {
   return (
     <header className="site-header">
@@ -31,6 +32,7 @@ export function SiteNav({
           </Link>
         ))}
       </nav>
+      <AccountMenu />
       <ThemeToggle />
     </header>
   );

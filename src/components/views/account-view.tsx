@@ -1,0 +1,325 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  logoutAction,
+  recheckOrgAction,
+  startHandleClaimAction,
+  unlinkHandleAction,
+  verifyHandleAction,
+  type ActionResult,
+} from "@/app/account-actions";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
+import { SiteNav } from "@/components/site-nav";
+import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
+import { useRouter } from "@/lib/use-router";
+
+const ORG_STATUS_LABEL = {
+  member: "Org member",
+  not_member: "Not in org",
+  hidden: "Redacted on RSI",
+  not_found: "Handle not found",
+} as const;
+
+function formatWhen(iso: string | null): string {
+  if (!iso) return "never";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? "unknown"
+    : date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function useAccountAction(demo: boolean) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  function run(task: () => Promise<ActionResult>) {
+    if (demo) return;
+    setMessage(null);
+    startTransition(async () => {
+      const result = await task();
+      setMessage(
+        result.ok
+          ? { kind: "ok", text: result.notice }
+          : { kind: "error", text: result.error },
+      );
+      router.refresh();
+    });
+  }
+  return { pending: pending || demo, message, run };
+}
+
+function Avatar({ account }: { account: Account }) {
+  if (account.avatarUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="account-avatar large" src={account.avatarUrl} alt="" width={40} height={40} />;
+  }
+  return (
+    <span className="account-avatar large account-avatar-fallback" aria-hidden="true">
+      {(account.globalName ?? account.username).slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
+  if (!orgSid) return <span className="badge">No org configured</span>;
+  if (!account.orgStatus) return <span className="badge badge-warning">Not checked</span>;
+  const member = account.orgStatus === "member";
+  return (
+    <span className={member ? "badge badge-accent" : "badge badge-warning"} data-testid="org-status">
+      {ORG_STATUS_LABEL[account.orgStatus]}
+      {member && account.orgRank ? ` · ${account.orgRank}` : ""}
+    </span>
+  );
+}
+
+function HandleSection({
+  account,
+  orgSid,
+  demo,
+}: {
+  account: Account;
+  orgSid: string | null;
+  demo: boolean;
+}) {
+  const { pending, message, run } = useAccountAction(demo);
+  const [copied, setCopied] = useState(false);
+
+  if (account.handleVerified && account.rsiHandle) {
+    return (
+      <div className="account-block" data-testid="handle-verified">
+        <dl className="account-facts">
+          <div>
+            <dt>RSI handle</dt>
+            <dd>
+              <strong>{account.rsiHandle}</strong>{" "}
+              <span className="badge badge-accent">Verified</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{orgSid ? `Org ${orgSid}` : "Organisation"}</dt>
+            <dd>
+              <OrgStatusBadge account={account} orgSid={orgSid} />
+              {account.orgStale && account.orgStatus ? (
+                <span className="badge badge-warning">Re-check needed</span>
+              ) : null}
+            </dd>
+          </div>
+          <div>
+            <dt>Last checked</dt>
+            <dd>{formatWhen(account.orgCheckedAt)}</dd>
+          </div>
+        </dl>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            data-testid="recheck-org"
+            disabled={pending || !orgSid}
+            onClick={() => run(() => recheckOrgAction())}
+          >
+            {pending ? "Working…" : "Re-check org"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            data-testid="unlink-handle"
+            disabled={pending}
+            onClick={() => run(() => unlinkHandleAction())}
+          >
+            Unlink handle
+          </button>
+        </div>
+        {message ? (
+          <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
+            {message.text}
+          </p>
+        ) : null}
+        {account.orgStatus === "hidden" ? (
+          <p className="form-hint">
+            RSI hides redacted members, so this cannot be confirmed until your main organization
+            is public (RSI account, Settings, Privacy).
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  const code = account.verificationCode;
+  return (
+    <div className="account-block">
+      <form
+        className="entry-form account-handle-form"
+        action={(formData) => run(() => startHandleClaimAction(formData))}
+      >
+        <label className="field">
+          <span>RSI handle</span>
+          <input
+            name="handle"
+            required
+            minLength={3}
+            maxLength={30}
+            pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,29}"
+            defaultValue={account.rsiHandle ?? ""}
+            placeholder="Your in-game handle"
+            autoComplete="off"
+            data-testid="handle-input"
+            disabled={demo}
+          />
+        </label>
+        <div className="form-actions">
+          <button type="submit" className="btn-primary" disabled={pending} data-testid="get-code">
+            {code ? "Issue a new code" : "Get verification code"}
+          </button>
+        </div>
+      </form>
+      {code ? (
+        <div className="account-code" data-testid="code-box">
+          <p>
+            Paste this code anywhere in the <strong>Bio</strong> of your{" "}
+            <a
+              href={`https://robertsspaceindustries.com/account/profile`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              RSI profile
+            </a>
+            , save it, then verify. You can remove it afterwards.
+          </p>
+          <div className="account-code-row">
+            <code data-testid="verification-code">{code}</code>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                void navigator.clipboard?.writeText(code).then(() => setCopied(true));
+              }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn-primary"
+              data-testid="verify-handle"
+              disabled={pending}
+              onClick={() => run(() => verifyHandleAction())}
+            >
+              {pending ? "Checking RSI…" : `Verify ${account.rsiHandle}`}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {message ? (
+        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
+          {message.text}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SignOut({ demo }: { demo: boolean }) {
+  const { pending, run } = useAccountAction(demo);
+  return (
+    <button
+      type="button"
+      className="btn-ghost"
+      data-testid="sign-out"
+      disabled={pending}
+      onClick={() => run(() => logoutAction())}
+    >
+      Sign out
+    </button>
+  );
+}
+
+export function AccountView({
+  state,
+  authError,
+}: {
+  state: AccountState;
+  authError?: string | null;
+}) {
+  const { account, demo = false, orgSid } = state;
+  return (
+    <div className="app-shell">
+      <SiteNav active="account" />
+      <PageHeader
+        title="Account"
+        description="Sign in with Discord and prove your RSI handle to hold and share org storage."
+      />
+
+      {demo ? (
+        <p className="access-note" role="note" data-testid="demo-account-note">
+          <span className="badge badge-accent">Demo</span>
+          This preview cannot sign in or call RSI. The verified org member below is sample data;
+          the full app checks your Discord login and RSI profile.
+        </p>
+      ) : null}
+
+      {authError ? (
+        <p className="form-error" role="alert" data-testid="auth-error">
+          {authError}
+        </p>
+      ) : null}
+
+      {!state.enabled ? (
+        <Panel headingId="account-heading" title="Login not configured" narrow>
+          <p className="empty-state compact" data-testid="auth-disabled">
+            Discord login is off on this server, so storage is open to everyone. Set{" "}
+            {state.missing.length ? state.missing.join(", ") : "the Discord env vars"} to turn on
+            org membership checks (see the README).
+          </p>
+        </Panel>
+      ) : !account ? (
+        <Panel headingId="account-heading" title="Sign in" narrow>
+          <p className="panel-lead">
+            Discord identifies you
+            {state.guildRequired ? " and confirms you are in the org's Discord server" : ""}. Your
+            RSI handle is verified separately, with a code in your RSI bio.
+          </p>
+          <div className="form-actions">
+            <a
+              href="/api/auth/discord/login?next=/account"
+              className="btn-primary"
+              data-testid="discord-login-page"
+            >
+              Sign in with Discord
+            </a>
+          </div>
+        </Panel>
+      ) : (
+        <>
+          <Panel headingId="account-heading" title="Discord" narrow>
+            <div className="account-identity" data-testid="discord-identity">
+              <Avatar account={account} />
+              <div>
+                <strong>{account.globalName ?? account.username}</strong>
+                <span className="account-sub">@{account.username}</span>
+              </div>
+              {state.guildRequired ? (
+                <span className="badge badge-accent">Server member</span>
+              ) : null}
+              <SignOut demo={demo} />
+            </div>
+          </Panel>
+          <Panel
+            headingId="rsi-heading"
+            title="RSI handle and org"
+            description={
+              orgSid
+                ? `Membership of ${orgSid} is read from the public RSI profile and member list.`
+                : undefined
+            }
+            narrow
+          >
+            <HandleSection account={account} orgSid={orgSid} demo={demo} />
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}
