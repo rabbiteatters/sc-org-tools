@@ -3,6 +3,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { key: "mining", href: "/", label: "Mining" },
+  { key: "storage", href: "/storage", label: "Storage" },
   { key: "craft", href: "/craft", label: "Crafting" },
   { key: "catalog", href: "/catalog", label: "Catalog" },
   { key: "rep", href: "/rep", label: "Reputation" },

@@ -29,8 +29,9 @@ try {
   await materialInput.click();
   await materialInput.fill("Iron (Ore)");
   await page
-    .locator(".material-selector-option", { hasText: "Iron (Ore)" })
+    .locator(".material-selector-option", { hasText: "Iron" })
     .first()
+    .locator(".material-state-btn.form-badge-raw")
     .click();
   await page.locator("#add-entry h2").click();
 
@@ -113,16 +114,13 @@ try {
 
   await openTab("View storage");
   await page
-    .locator("#storage .storage-link", { hasText: "Iron (Ore)" })
+    .locator("#storage .storage-link", { hasText: "Iron" })
     .first()
     .click();
   const stock = await page.getByTestId("storage-detail").innerText();
   assert(/picked up/i.test(stock), "storage detail should mention picked up stock");
   await openTab("View entry list");
-  const summary = await page
-    .locator('section[aria-labelledby="summary-heading"]')
-    .innerText();
-  assert(/picked up/i.test(summary), "summary should mention picked up runs");
+  await page.getByTestId("stock-lists").waitFor({ state: "visible" });
 
   await pickedRows.first().getByRole("button", { name: "Edit" }).click();
   const edit = page.locator("#entry-list .entry-row form");

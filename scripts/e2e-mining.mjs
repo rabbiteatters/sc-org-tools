@@ -36,13 +36,9 @@ try {
   if (!body.includes("Quantainium") || !body.includes("710")) {
     throw new Error("Mining entry did not appear after save");
   }
-  if (!body.includes("By material")) {
-    throw new Error("Material summary missing");
-  }
-  const rare = await page.getByTestId("rare-plus-stat").innerText();
-  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
-  if (!(rareTotal >= 12.5) || !/legendary/i.test(rare) || !/epic/i.test(rare)) {
-    throw new Error(`Rare+ stat should count Quantainium stock: ${rare}`);
+  await page.getByRole("heading", { name: "Material stock", level: 2 }).waitFor({ state: "visible" });
+  if (await page.getByTestId("stock-lists").getByText("Quantainium (Raw)").count()) {
+    throw new Error("Raw materials must not appear in the summary lists");
   }
   await page.goto(`${base}/#storage`, { waitUntil: "networkidle" });
   await page.locator("#stock-heading").waitFor({ state: "visible" });
@@ -50,6 +46,7 @@ try {
     throw new Error("Only the Storage section should show for /#storage");
   }
 
+  await page.getByTestId("stock-lists").waitFor({ state: "visible" });
   const rows = page.locator("#storage .storage-row");
   const rowTexts = await rows.allInnerTexts();
   if (!rowTexts.some((text) => /Quantainium/.test(text) && /legendary/i.test(text))) {
@@ -71,11 +68,71 @@ try {
     }
   }
   await page.getByRole("button", { name: "All", exact: true }).first().click();
-  await page.getByLabel("Search materials").fill("quantainium");
+  const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
+  const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
+  if (at("rarity") < 0 || at("rarity") > at("unrefined") || at("unrefined") + 1 !== at("refined")) {
+    throw new Error(`Rarity should come before the split Unrefined / Refined quantities: ${headers}`);
+  }
+  if (at("highestquality") < 0 || at("avg") >= 0 || at("quantity") >= 0) {
+    throw new Error(`Storage should show Highest quality, not Avg quality or one Quantity: ${headers}`);
+  }
+  await page.getByTestId("stock-search").fill("legendary");
+  const legendaryRows = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  if (legendaryRows.length < 1 || legendaryRows.some((text) => !/legendary/i.test(text))) {
+    throw new Error(`Searching a rarity should filter by it: ${legendaryRows}`);
+  }
+  await page.getByTestId("stock-search").fill("epic++");
+  const epicPlus = await page.locator("#storage .storage-row .rarity-badge").allInnerTexts();
+  if (epicPlus.length < 1 || epicPlus.some((text) => !/epic|legendary/i.test(text))) {
+    throw new Error(`epic++ should show epic and legendary only: ${epicPlus}`);
+  }
+  await page.getByTestId("stock-search").fill("gems");
+  const gemRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  if (gemRows.some((mark) => !mark)) throw new Error("gems should show only gem rows");
+  await page.getByTestId("stock-search").fill("ore");
+  const oreRows = await page.locator("#storage .storage-row").evaluateAll((items) => items.map((item) => !!item.querySelector(".stock-gem")));
+  if (oreRows.some((mark) => mark)) throw new Error("ore should hide gem rows");
+  await page.getByTestId("stock-search").fill(">850");
+  const highValues = await page.locator("#storage .storage-row .band-badge-value").allInnerTexts();
+  if (highValues.length < 1 || highValues.some((text) => Number(text) <= 850)) {
+    throw new Error(`>850 should show highest quality above 850 only: ${highValues}`);
+  }
+  await page.getByTestId("stock-search").fill("quantainium");
   if ((await rows.count()) < 1 || (await rows.count()) > 3) {
     throw new Error("Search should narrow the list to Quantainium");
   }
-  const nameHeader = page.getByRole("columnheader", { name: /Material/ });
+  if ((await page.locator("#storage input[type=search]").count()) !== 0) {
+    throw new Error("Storage should not have its own search; the dock search drives it");
+  }
+  const searchInput = page.getByTestId("stock-search");
+  if (!/storage/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe storage on the storage page");
+  }
+  await page.evaluate(() => { window.location.hash = "#entry-list"; });
+  await page.locator("#entry-list").waitFor({ state: "visible" });
+  if (!/entries/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe entries on the entry list");
+  }
+  if ((await searchInput.inputValue()) !== "quantainium") {
+    throw new Error("The search text should carry over between pages");
+  }
+  const entryRows = page.locator("#entry-list .entry-row");
+  const quantEntries = await entryRows.count();
+  for (const title of await entryRows.locator("h3").allInnerTexts()) {
+    if (!/quantainium/i.test(title)) throw new Error(`Entry list should follow the dock search: ${title}`);
+  }
+  await searchInput.fill("zzzz-nothing");
+  if ((await entryRows.count()) !== 0) throw new Error("Entry list should be filtered by the dock search");
+  await searchInput.fill("quantainium");
+  if ((await entryRows.count()) !== quantEntries) throw new Error("Entry list should restore with the search");
+  await page.evaluate(() => { window.location.hash = "#add-entry"; });
+  await page.locator("#add-entry").waitFor({ state: "visible" });
+  if (!/materials/i.test((await searchInput.getAttribute("placeholder")) ?? "")) {
+    throw new Error("Dock search placeholder should describe materials on the add entry page");
+  }
+  await page.evaluate(() => { window.location.hash = "#storage"; });
+  await page.locator("#storage").waitFor({ state: "visible" });
+  const nameHeader = page.getByTestId("storage-table").getByRole("columnheader", { name: /Material/ });
   await nameHeader.getByRole("button").click();
   if ((await nameHeader.getAttribute("aria-sort")) !== "ascending") {
     throw new Error("Clicking Material should sort by name ascending");
@@ -93,7 +150,9 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("storage-detail").waitFor();
 
-  await page.getByRole("link", { name: "Add entry for this material" }).click();
+  const addLinks = page.getByTestId("storage-detail").getByRole("link", { name: "Add entry", exact: true });
+  if ((await addLinks.count()) !== 1) throw new Error("Storage view should have a single Add entry button");
+  await addLinks.click();
   await page.locator("#add-entry").waitFor({ state: "visible" });
   const prefilled = await page
     .locator('#add-entry input[type="hidden"][name="materialName"]')

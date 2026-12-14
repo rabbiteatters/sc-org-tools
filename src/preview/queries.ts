@@ -1,7 +1,6 @@
 import type { InventoryRow } from "@/lib/inventory";
 import type { CrewmateReputation, Crewmate } from "@/lib/faction-types";
 import type {
-  MaterialSummary,
   MiningEntry,
 } from "@/lib/mining-types";
 import type { PreviewState } from "./types";
@@ -14,43 +13,17 @@ export function sortedMining(state: PreviewState): MiningEntry[] {
   );
 }
 
-export function summarizeByMaterial(state: PreviewState): MaterialSummary[] {
-  const groups = new Map<string, MiningEntry[]>();
-  for (const entry of state.mining) {
-    const list = groups.get(entry.material_name) ?? [];
-    list.push(entry);
-    groups.set(entry.material_name, list);
-  }
-  return [...groups.entries()]
-    .map(([material_name, entries]) => {
-      const qualities = entries
-        .map((e) => e.ore_quality)
-        .filter((q): q is number => q != null);
-      return {
-        material_name,
-        entry_count: entries.length,
-        total_quantity: entries.reduce((sum, e) => sum + e.quantity, 0),
-        avg_quality: qualities.length
-          ? qualities.reduce((sum, q) => sum + q, 0) / qualities.length
-          : null,
-        min_quality: qualities.length ? Math.min(...qualities) : null,
-        max_quality: qualities.length ? Math.max(...qualities) : null,
-        legacy_count: entries.length - qualities.length,
-        picked_up_count: entries.filter((e) => e.source === "picked_up").length,
-      };
-    })
-    .sort(
-      (a, b) =>
-        b.total_quantity - a.total_quantity ||
-        a.material_name.localeCompare(b.material_name),
-    );
-}
-
 export function listInventory(state: PreviewState): InventoryRow[] {
   const rows = new Map<
     string,
     { name: string; mined: number; used: number }
   >();
+  for (const line of state.stock) {
+    const key = line.item_name.toLowerCase();
+    const row = rows.get(key) ?? { name: line.item_name, mined: 0, used: 0 };
+    row.mined += line.quantity;
+    rows.set(key, row);
+  }
   for (const entry of state.mining) {
     const key = entry.material_name.toLowerCase();
     const row = rows.get(key) ?? { name: entry.material_name, mined: 0, used: 0 };

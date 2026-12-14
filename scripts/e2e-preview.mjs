@@ -39,12 +39,190 @@ try {
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
   await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
-  const rare = await page.getByTestId("rare-plus-stat").innerText();
-  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
-  if (!(rareTotal > 0) || !/rare\s*[\d.]+/i.test(rare) || !/legendary\s*12/i.test(rare)) {
-    throw new Error(`Unexpected rare+ stat: ${rare}`);
+  const stockLists = page.getByTestId("stock-lists");
+  const cells = stockLists.locator("li.stock-cell");
+  const readCells = () =>
+    cells.evaluateAll((items) =>
+      items.map((item) => ({
+        name: item.querySelector(".stock-name")?.getAttribute("aria-label") ?? "",
+        label: item.querySelector(".stock-name-text")?.textContent ?? "",
+        title: item.querySelector(".stock-name")?.getAttribute("title") ?? "",
+        text: item.innerText,
+      })),
+    );
+  const items = await readCells();
+  const names = items.map((item) => item.name);
+  const find = (name) => items.find((item) => item.name === name);
+  const ouratite = find("Ouratite");
+  const hadanite = find("Hadanite");
+  if (!ouratite || !/910/.test(ouratite.text) || !/5\.33\s*SCU/.test(ouratite.text)) {
+    throw new Error(`Refined summary row wrong: ${JSON.stringify(ouratite)}`);
   }
-  step("rare-plus-stat");
+  if (!hadanite || !/860/.test(hadanite.text) || !/\b5\s*SCU/.test(hadanite.text)) {
+    throw new Error(`Gem summary row wrong: ${JSON.stringify(hadanite)}`);
+  }
+  const aphorite = find("Aphorite");
+  if (!aphorite || !/\b0\s*SCU/.test(aphorite.text)) {
+    throw new Error(`Gems not in storage should be listed with 0 SCU: ${JSON.stringify(aphorite)}`);
+  }
+  if ((await stockLists.locator(".stock-cell-empty").count()) < 1) {
+    throw new Error("Materials not in storage should be dimmed");
+  }
+  for (const item of items) {
+    if ((item.label.length < 5 && item.label !== item.name) || item.label.length > 7 || !item.name.toLowerCase().startsWith(item.label.toLowerCase())) {
+      throw new Error(`Name should be a short prefix: ${item.label} for ${item.name}`);
+    }
+    if (!item.title.startsWith(item.name)) {
+      throw new Error(`Full name should be the hover hint: ${item.title}`);
+    }
+  }
+  const labels = items
+    .filter((item) => !/\(\s*pure\s*\)$/i.test(item.name))
+    .map((item) => item.label.toLowerCase());
+  if (new Set(labels).size !== labels.length) {
+    throw new Error(`Short names must be unique: ${labels.join(", ")}`);
+  }
+  if (names.some((name) => /\(\s*(raw|ore)\s*\)/i.test(name))) {
+    throw new Error(`Form variants must not be listed separately: ${names.join(", ")}`);
+  }
+  const lower = names.map((name) => name.toLowerCase());
+  if (new Set(lower).size !== lower.length) {
+    throw new Error(`Duplicate materials in summary: ${names.join(", ")}`);
+  }
+  const alpha = [...names].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
+  if (alpha.join("|") !== names.join("|")) {
+    throw new Error(`Summary should be alphabetical by default: ${names.join(", ")}`);
+  }
+  if (!names.includes("Ouratite") || !names.includes("Hadanite")) {
+    throw new Error("Refined and gems should be in one list");
+  }
+  const perRow = () =>
+    cells.evaluateAll((nodes) => {
+      const tops = new Map();
+      for (const node of nodes) {
+        const top = Math.round(node.getBoundingClientRect().top);
+        tops.set(top, (tops.get(top) ?? 0) + 1);
+      }
+      return Math.max(...tops.values());
+    });
+  const originalViewport = page.viewportSize();
+  for (const [width, expected] of [[1680, 10], [1280, 10], [800, 5], [430, 5], [390, 5], [360, 5]]) {
+    await page.setViewportSize({ width, height: 900 });
+    const count = await perRow();
+    if (count < expected) throw new Error(`Expected at least ${expected} materials per row at ${width}px, got ${count}`);
+  }
+  if (originalViewport) await page.setViewportSize(originalViewport);
+  const modeGroup = stockLists.getByTestId("stock-mode");
+  const mode = (label) => modeGroup.getByRole("button", { name: label, exact: true });
+  if ((await mode("Mixed").getAttribute("aria-pressed")) !== "true") {
+    throw new Error("Mixed should be the default summary mode");
+  }
+  const mixedCount = items.length;
+  await mode("Unrefined").click();
+  const unrefinedItems = await readCells();
+  const byName = (list, name) => list.find((item) => item.name === name);
+  const quant = byName(unrefinedItems, "Quantainium");
+  if (!quant || !/12\s*SCU/.test(quant.text) || /RAW/.test(quant.text)) {
+    throw new Error(`Unrefined mode should show raw stock without tags: ${JSON.stringify(quant)}`);
+  }
+  const ouratiteRaw = byName(unrefinedItems, "Ouratite");
+  if (ouratiteRaw && !/\b0\s*SCU/.test(ouratiteRaw.text)) {
+    throw new Error(`Unrefined mode must not show refined stock: ${ouratiteRaw.text}`);
+  }
+  if (!byName(unrefinedItems, "Inert Materials") || unrefinedItems.length >= mixedCount) {
+    throw new Error("Unrefined mode should list only materials that have an unrefined form");
+  }
+  await mode("Refined").click();
+  const refinedItems = await readCells();
+  const quantRefined = byName(refinedItems, "Quantainium");
+  if (!quantRefined || !/\b0\s*SCU/.test(quantRefined.text) || refinedItems.some((item) => /RAW/.test(item.text))) {
+    throw new Error(`Refined mode must ignore unrefined stock: ${JSON.stringify(quantRefined)}`);
+  }
+  if (byName(refinedItems, "Inert Materials") || !/5\.33\s*SCU/.test(byName(refinedItems, "Ouratite")?.text ?? "")) {
+    throw new Error("Refined mode should list refined materials with their refined stock");
+  }
+  await mode("Mixed").click();
+  if ((await readCells()).length !== mixedCount) throw new Error("Mixed mode should list every material");
+  const viewport = stockLists.getByTestId("stock-viewport");
+  const toggle = stockLists.getByTestId("stock-more");
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  if ((await viewport.getAttribute("data-capped")) !== "false" || (await toggle.count()) !== 0) {
+    throw new Error("A list that fits in a third of the page should not be capped");
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  if ((await viewport.getAttribute("data-capped")) !== "true") {
+    throw new Error("A list taller than a third of the page should be capped");
+  }
+  const cappedHeight = await viewport.evaluate((el) => el.getBoundingClientRect().height);
+  const cellHeight = await cells.first().evaluate((el) => el.getBoundingClientRect().height);
+  const cappedRows = Math.round(cappedHeight / (cellHeight + 8));
+  if (cappedRows < 3 || cappedRows > 5 || cappedHeight > 844 / 3 + cellHeight) {
+    throw new Error(`Capped list should show 3-5 rows within a third of the page, got ${cappedRows} rows, ${cappedHeight}px`);
+  }
+  if ((await toggle.getAttribute("aria-expanded")) !== "false") throw new Error("Dock should start collapsed");
+  await toggle.click();
+  if ((await viewport.getAttribute("data-capped")) !== "false" || (await viewport.evaluate((el) => el.getBoundingClientRect().height)) <= cappedHeight) {
+    throw new Error("Show all should expand the full list");
+  }
+  await toggle.click();
+  if ((await viewport.getAttribute("data-capped")) !== "true") {
+    throw new Error("Show less should collapse the list again");
+  }
+  await page.setViewportSize(originalViewport ?? { width: 1280, height: 900 });
+  const cellWidths = await cells.evaluateAll((nodes) => [...new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().width)))]);
+  if (cellWidths.length !== 1) {
+    throw new Error(`Items should have a fixed width, got ${cellWidths.join(", ")}`);
+  }
+  for (const unrefinedName of ["Quantainium", "Gold"]) {
+    const unrefined = find(unrefinedName);
+    if (!unrefined || !/RAW/.test(unrefined.text) || !/Unrefined only/.test(unrefined.title)) {
+      throw new Error(`${unrefinedName} should show its unrefined stock with a RAW hint: ${JSON.stringify(unrefined)}`);
+    }
+    if (/\b0\s*SCU/.test(unrefined.text)) {
+      throw new Error(`${unrefinedName} should show unrefined stock instead of 0: ${unrefined.text}`);
+    }
+  }
+  if (items.some((item) => /RAW/.test(item.text) && !/Unrefined only/.test(item.title))) {
+    throw new Error("Every RAW tag needs the unrefined hint");
+  }
+  if (await stockLists.getByRole("button", { name: "Quality", exact: true }).count()) {
+    throw new Error("Quality sort should be replaced by Rarity");
+  }
+  await stockLists.getByRole("button", { name: "Rarity", exact: true }).click();
+  const rarityAsc = await readCells();
+  if (!/Common/.test(rarityAsc[0].title)) {
+    throw new Error(`Rarity ascending should start with Common: ${rarityAsc[0].title}`);
+  }
+  await stockLists.getByTestId("stock-sort-dir").click();
+  const rarityDesc = await readCells();
+  if (!/Legendary/.test(rarityDesc[0].title)) {
+    throw new Error(`Rarity descending should start with Legendary: ${rarityDesc[0].title}`);
+  }  await stockLists.getByRole("button", { name: "Name", exact: true }).click();
+  const names2 = (await readCells()).map((item) => item.name);
+  if (names2[0].localeCompare(names2[names2.length - 1], undefined, { sensitivity: "base" }) < 0) {
+    throw new Error("Name descending should start with Z");
+  }
+  const search = stockLists.getByTestId("stock-search");
+  await search.fill("ouRat");
+  const found = await readCells();
+  if (found.length !== 1 || !/Ouratite/i.test(found[0].title)) {
+    throw new Error(`Search should narrow to Ouratite: ${JSON.stringify(found)}`);
+  }
+  await search.fill("zzzz-none");
+  if ((await readCells()).length !== 0) throw new Error("Search with no match should list nothing");
+  await search.fill("");
+  if ((await readCells()).length < 20) throw new Error("Clearing search should restore the list");
+  const searchBox = await search.boundingBox();
+  const listBox = await stockLists.getByTestId("stock-viewport").boundingBox();
+  const modeBox = await modeGroup.boundingBox();
+  if (!(searchBox.y < modeBox.y && modeBox.y < listBox.y)) {
+    throw new Error("Dock order should be search, mode and sort controls, then the list");
+  }  await page.getByRole("tab", { name: "View storage", exact: true }).click();
+  await stockLists.waitFor({ state: "visible" });
+  await page.getByRole("tab", { name: "Add entry", exact: true }).click();
+  await stockLists.waitFor({ state: "visible" });
+  await page.getByRole("tab", { name: "View entry list", exact: true }).click();
+  step("summary-stock-lists");
 
   await page.getByRole("tab", { name: "View storage", exact: true }).click();
   const storageRows = page.locator("#storage .storage-row");
@@ -65,13 +243,21 @@ try {
   }
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("storage-detail").waitFor();
-  await page.getByRole("link", { name: "Add entry for this material" }).click();
+  const addLinks = page.getByTestId("storage-detail").getByRole("link", { name: "Add entry", exact: true });
+  if ((await addLinks.count()) !== 1) throw new Error("Storage view should have a single Add entry button");
+  await addLinks.click();
   const prefilled = await page
     .locator('#add-entry input[type="hidden"][name="materialName"]')
     .inputValue();
   if (!/Quantainium/.test(prefilled)) {
     throw new Error(`Add entry not prefilled: ${prefilled}`);
   }
+  if (!/location=/.test(new URL(page.url()).hash)) {
+    throw new Error(`Add entry should prefill the last location: ${page.url()}`);
+  }
+  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label="Material type"]');
+  const typeLabels = await typeGroup.getByRole("radio").allInnerTexts();
+  if (typeLabels.join() !== "Ore,Gem") throw new Error(`Type should be Ore or Gem: ${typeLabels}`);
   step("storage-list-detail");
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   step("mining-seeded");

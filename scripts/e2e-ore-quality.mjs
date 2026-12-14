@@ -29,10 +29,12 @@ async function pickMaterial(name) {
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(name);
-  await page
-    .locator(".material-selector-option", { hasText: name })
-    .first()
-    .click();
+  const unrefined = /\((Ore|Raw)\)$/.test(name);
+  const option = page
+    .locator(".material-selector-option", { hasText: name.replace(/ \((Ore|Raw)\)$/, "") })
+    .first();
+  if (unrefined) await option.locator(".material-state-btn.form-badge-raw").click();
+  else await option.click();
 }
 
 async function logHaul({ material, quantity, quality }) {
@@ -106,10 +108,7 @@ try {
   );
   await page.locator("#entry-list .band-group-toggle input").uncheck();
 
-  const sumText = await page
-    .locator('section[aria-labelledby="summary-heading"]')
-    .innerText();
-  assert(/B4/.test(sumText), "summaries should show bands");
+  await page.getByTestId("stock-lists").waitFor({ state: "visible" });
   await openTab("View storage");
   const invText = await page
     .locator('section[aria-labelledby="stock-heading"]')

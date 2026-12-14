@@ -1,7 +1,7 @@
+import { MiningSearchProvider } from "@/components/mining-search";
 import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
-import { MiningStats } from "@/components/mining-stats";
-import { MiningSummaries } from "@/components/mining-summaries";
+import { StockDock } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -10,13 +10,11 @@ import { StoragePanel } from "@/components/storage-panel";
 import type { InventoryRow } from "@/lib/inventory";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
-import { summarizeByBand } from "@/lib/mining-bands";
-import type { MaterialSummary, MiningEntry } from "@/lib/mining-types";
+import type { MiningEntry } from "@/lib/mining-types";
 import type { OreQualityPayload } from "@/lib/ore-quality-types";
 
 type MiningViewProps = {
   entries: MiningEntry[];
-  byMaterial: MaterialSummary[];
   inventory: InventoryRow[];
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
@@ -25,23 +23,26 @@ type MiningViewProps = {
 
 export function MiningView({
   entries,
-  byMaterial,
   inventory,
   minables,
   oreQuality,
   locations,
 }: MiningViewProps) {
-  const byBand = summarizeByBand(entries);
   return (
+    <MiningSearchProvider>
     <div className="app-shell">
       <SiteNav active="mining" />
 
       <PageHeader
         title="Mining"
-        description="Log each mining run with its in-game quality, quantity and location, then review the entry list and what the org has in storage."
+        description="Log mining runs, review entries and see org storage."
       />
 
-      <MiningStats entries={entries} inventory={inventory} />
+      <StockDock
+        minables={minables}
+        inventory={inventory}
+        entries={entries}
+      />
 
       <MiningTabs
         add={
@@ -49,7 +50,7 @@ export function MiningView({
             headingId="add-run-heading"
             title="Add entry"
             narrow
-            description="Pick the material and enter the in-game quality (0–1000). The game sorts quality into 8 bands, and each ore has its own value for every band."
+            description="Pick a material and enter its in-game quality (0–1000)."
           >
             <MiningForm
               minables={minables}
@@ -59,44 +60,24 @@ export function MiningView({
           </Panel>
         }
         list={
-          <div className="page-grid page-grid-reverse">
-            <div className="page-col">
-              <Panel
-                headingId="runs-heading"
-                title="Entry list"
-                description="Newest first. Edit or delete an entry to correct the record."
-              >
-                <MiningEntryList
-                  entries={entries}
-                  minables={minables}
-                  oreQuality={oreQuality}
-                  locations={locations}
-                />
-              </Panel>
-            </div>
-            <div className="page-col">
-              <Panel
-                headingId="summary-heading"
-                title="Summary"
-                description="Totals by material and quality band."
-              >
-                {byMaterial.length === 0 ? (
-                  <p className="empty-state">
-                    No summary yet. Add an entry to see totals by material and
-                    quality band.
-                  </p>
-                ) : (
-                  <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
-                )}
-              </Panel>
-            </div>
-          </div>
+          <Panel
+            headingId="runs-heading"
+            title="Entry list"
+            description="Newest first. Edit or delete to correct."
+          >
+            <MiningEntryList
+              entries={entries}
+              minables={minables}
+              oreQuality={oreQuality}
+              locations={locations}
+            />
+          </Panel>
         }
         storage={
           <Panel
             headingId="stock-heading"
             title="Storage"
-            description="Materials on hand across the org. Click a material for its quality bands and entries. Crafting uses this stock."
+            description="Org stock by material. Click one for bands and entries."
           >
             <StoragePanel inventory={inventory} entries={entries} />
           </Panel>
@@ -107,5 +88,6 @@ export function MiningView({
         Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts.
       </footer>
     </div>
+    </MiningSearchProvider>
   );
 }

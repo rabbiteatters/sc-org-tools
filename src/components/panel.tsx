@@ -5,7 +5,7 @@ type PanelProps = {
   id?: string;
   /** Id for the heading, referenced by aria-labelledby. */
   headingId: string;
-  title: string;
+  title: ReactNode;
   description?: string;
   actions?: ReactNode;
   /** Cap the width for single-panel views such as forms and lists. */

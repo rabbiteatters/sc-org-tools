@@ -5,22 +5,19 @@ import {
   PICKED_UP_QUALITIES,
 } from "./mining-types";
 import type {
-  MaterialSummary,
   MiningEntry,
   MiningInput,
 } from "./mining-types";
 import { QUALITY_MAX } from "./ore-quality-types";
 
 export type {
-  MaterialSummary,
   MiningEntry,
   MiningInput,
-  QualityBandSummary,
 } from "./mining-types";
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
 
 const ENTRY_COLUMNS = `id, material_name, material_type, quantity, ore_quality, quality, source,
-            location, session_name, notes, mined_at, created_at, updated_at`;
+            location, session_name, notes, holder_id, shared, mined_at, created_at, updated_at`;
 
 function cleanOptional(value: string | undefined): string | null {
   const trimmed = value?.trim() ?? "";
@@ -152,20 +149,4 @@ export async function deleteMiningEntry(id: string): Promise<boolean> {
     [id],
   );
   return rows.length > 0;
-}
-
-export async function summarizeByMaterial(): Promise<MaterialSummary[]> {
-  return sql<MaterialSummary>(
-    `select material_name,
-            count(*)::int as entry_count,
-            coalesce(sum(quantity), 0)::float as total_quantity,
-            avg(ore_quality)::float as avg_quality,
-            min(ore_quality)::float as min_quality,
-            max(ore_quality)::float as max_quality,
-            (count(*) filter (where ore_quality is null))::int as legacy_count,
-            (count(*) filter (where source = 'picked_up'))::int as picked_up_count
-     from mining_entries
-     group by material_name
-     order by total_quantity desc, material_name asc`,
-  );
 }

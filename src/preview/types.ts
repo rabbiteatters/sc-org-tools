@@ -1,6 +1,7 @@
 import type { Blueprint, CraftCompletion } from "@/lib/blueprint-types";
 import type { Crewmate } from "@/lib/faction-types";
 import type { MiningEntry } from "@/lib/mining-types";
+import type { StockItem } from "@/lib/stock-types";
 
 export type PreviewUsage = {
   id: string;
@@ -28,6 +29,8 @@ export type PreviewState = {
   blueprints: Blueprint[];
   crafts: CraftCompletion[];
   usage: PreviewUsage[];
+  /** Loot, crafted outputs and hand-counted stock held by crewmates. */
+  stock: StockItem[];
   crewmates: Crewmate[];
   reputations: PreviewReputation[];
 };

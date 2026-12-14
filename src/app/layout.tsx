@@ -22,6 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-theme="dark"
+      data-scroll-behavior="smooth"
       style={{ colorScheme: "dark" }}
       className={`${outfit.variable} h-full antialiased`}
       suppressHydrationWarning

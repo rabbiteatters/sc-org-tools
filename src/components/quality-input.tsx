@@ -135,8 +135,7 @@ export function QualityInput({
           </>
         ) : (
           <>
-            Enter the in-game quality value. Bands 1–8 share the same cut-offs;
-            each ore maps every band to its own value.
+            Enter the in-game quality (0–1000).
           </>
         )}
         {legacyPurity != null ? (
@@ -194,7 +193,7 @@ export function PickedUpQualityInput({
       </div>
       <p className="quality-hint" role="status">
         {value === ""
-          ? "Pick the quality shown on the item: 0 or 500. Picked up items skip the per-ore band values."
+          ? "Quality shown on the item: 0 or 500."
           : `Picked up at quality ${value}.`}
       </p>
     </div>

@@ -5,9 +5,9 @@ import {
   classifyMaterialForm,
   formFilterLabel,
   formLabel,
-  partitionByForm,
-  FORM_ORDER,
+  groupByMaterial,
   type MaterialForm,
+  type MaterialGroup,
 } from "@/lib/material-form";
 import {
   classifyMaterialRarity,
@@ -16,76 +16,76 @@ import {
   type MaterialRarity,
 } from "@/lib/material-rarity";
 
-type FormSplitProps<T> = {
+export type StateFilter = "all" | MaterialForm;
+
+type MaterialStateListProps<T> = {
   items: T[];
   getName: (item: T) => string;
   getMaterialType?: (item: T) => string | null | undefined;
-  getKey?: (item: T) => string;
-  renderItem: (item: T) => ReactNode;
+  /** One row per material; `state` is the active state filter. */
+  renderGroup: (group: MaterialGroup<T>, state: StateFilter) => ReactNode;
   emptyMessage?: string;
   listClassName?: string;
 };
 
-type FormTab = "all" | MaterialForm;
 type RarityTab = "all" | MaterialRarity;
 
-export function FormSplitList<T>({
+/**
+ * One row per material (base name), with the unrefined and refined stock of
+ * that material together. Filter by state and rarity.
+ */
+export function MaterialStateList<T>({
   items,
   getName,
   getMaterialType,
-  getKey,
-  renderItem,
+  renderGroup,
   emptyMessage = "Nothing here yet.",
   listClassName = "summary-table",
-}: FormSplitProps<T>) {
-  const [formTab, setFormTab] = useState<FormTab>("all");
+}: MaterialStateListProps<T>) {
+  const [stateTab, setStateTab] = useState<StateFilter>("all");
   const [rarityTab, setRarityTab] = useState<RarityTab>("all");
-  const keyOf = getKey ?? getName;
 
-  const enriched = useMemo(
+  const groups = useMemo(
     () =>
-      items.map((item) => {
-        const name = getName(item);
-        return {
-          item,
-          form: classifyMaterialForm({
-            name,
+      groupByMaterial(
+        items,
+        getName,
+        (item) =>
+          classifyMaterialForm({
+            name: getName(item),
             materialType: getMaterialType?.(item),
           }),
-          rarity: classifyMaterialRarity(name),
-        };
-      }),
+      ).map((group) => ({
+        group,
+        rarity: classifyMaterialRarity(group.name),
+      })),
     [items, getName, getMaterialType],
   );
 
-  const byForm = useMemo(
-    () => partitionByForm(enriched, (row) => row.form),
-    [enriched],
+  const stateCounts = useMemo(() => {
+    const counts = { raw: 0, refined: 0 };
+    for (const { group } of groups) {
+      if (group.raw) counts.raw += 1;
+      if (group.refined) counts.refined += 1;
+    }
+    return counts;
+  }, [groups]);
+
+  const inState = groups.filter(
+    ({ group }) => stateTab === "all" || group[stateTab] != null,
   );
-
-  const formFiltered =
-    formTab === "all"
-      ? enriched
-      : formTab === "raw"
-        ? byForm.raw
-        : formTab === "gem"
-          ? byForm.gem
-          : byForm.refined;
-
   const visible =
     rarityTab === "all"
-      ? formFiltered
-      : formFiltered.filter((row) => row.rarity === rarityTab);
+      ? inState
+      : inState.filter((row) => row.rarity === rarityTab);
 
   const rarityCounts = useMemo(() => {
     const counts = Object.fromEntries(
       RARITY_ORDER.map((r) => [r, 0]),
     ) as Record<MaterialRarity, number>;
-    for (const row of formFiltered) {
-      counts[row.rarity] += 1;
-    }
+    for (const row of inState) counts[row.rarity] += 1;
     return counts;
-  }, [formFiltered]);
+  }, [inState]);
 
   if (items.length === 0) {
     return <p className="empty-state">{emptyMessage}</p>;
@@ -96,25 +96,24 @@ export function FormSplitList<T>({
       <div
         className="form-filter-row"
         role="tablist"
-        aria-label="Raw, refined, or gems"
+        aria-label="Unrefined or refined"
       >
         {(
           [
-            ["all", `All (${items.length})`],
-            ["raw", `Raw (${byForm.raw.length})`],
-            ["refined", `Refined (${byForm.refined.length})`],
-            ["gem", `Gems (${byForm.gem.length})`],
+            ["all", `All (${groups.length})`],
+            ["raw", `${formFilterLabel("raw")} (${stateCounts.raw})`],
+            ["refined", `${formFilterLabel("refined")} (${stateCounts.refined})`],
           ] as const
         ).map(([key, label]) => (
           <button
             key={key}
             type="button"
             role="tab"
-            aria-selected={formTab === key}
+            aria-selected={stateTab === key}
             className={
-              formTab === key ? "form-filter-btn active" : "form-filter-btn"
+              stateTab === key ? "form-filter-btn active" : "form-filter-btn"
             }
-            onClick={() => setFormTab(key)}
+            onClick={() => setStateTab(key)}
           >
             {label}
           </button>
@@ -131,9 +130,7 @@ export function FormSplitList<T>({
           role="tab"
           aria-selected={rarityTab === "all"}
           className={
-            rarityTab === "all"
-              ? "form-filter-btn active"
-              : "form-filter-btn"
+            rarityTab === "all" ? "form-filter-btn active" : "form-filter-btn"
           }
           onClick={() => setRarityTab("all")}
         >
@@ -159,46 +156,24 @@ export function FormSplitList<T>({
         )}
       </div>
 
-      {formTab === "all" && rarityTab === "all" ? (
-        <div className="form-split-sections">
-          {FORM_ORDER.map((form) => {
-            const sectionItems =
-              form === "raw"
-                ? byForm.raw
-                : form === "gem"
-                  ? byForm.gem
-                  : byForm.refined;
-            return (
-              <FormSection
-                key={form}
-                form={form}
-                count={sectionItems.length}
-                listClassName={listClassName}
-                items={sectionItems}
-                keyOf={keyOf}
-                renderItem={renderItem}
-              />
-            );
-          })}
-        </div>
-      ) : visible.length === 0 ? (
+      {visible.length === 0 ? (
         <p className="empty-state">
           No{" "}
-          {formTab === "all"
-            ? rarityLabel(rarityTab as MaterialRarity).toLowerCase()
-            : formFilterLabel(formTab).toLowerCase()}{" "}
+          {stateTab === "all"
+            ? rarityTab === "all"
+              ? ""
+              : `${rarityLabel(rarityTab).toLowerCase()} `
+            : `${formFilterLabel(stateTab).toLowerCase()} `}
           materials
-          {rarityTab !== "all" && formTab !== "all"
+          {rarityTab !== "all" && stateTab !== "all"
             ? ` · ${rarityLabel(rarityTab).toLowerCase()}`
             : ""}
           .
         </p>
       ) : (
         <ul className={listClassName}>
-          {visible.map(({ item, form, rarity }) => (
-            <li key={`${form}-${rarity}-${keyOf(item)}`}>
-              {renderItem(item)}
-            </li>
+          {visible.map(({ group }) => (
+            <li key={group.key}>{renderGroup(group, stateTab)}</li>
           ))}
         </ul>
       )}
@@ -206,55 +181,26 @@ export function FormSplitList<T>({
   );
 }
 
-function FormSection<T>({
-  form,
-  count,
-  items,
-  listClassName,
-  keyOf,
-  renderItem,
-}: {
-  form: MaterialForm;
-  count: number;
-  items: { item: T; form: MaterialForm; rarity: MaterialRarity }[];
-  listClassName: string;
-  keyOf: (item: T) => string;
-  renderItem: (item: T) => ReactNode;
-}) {
-  return (
-    <section className="form-section" aria-label={formFilterLabel(form)}>
-      <h3 className="form-section-title">
-        <span className={`form-badge form-badge-${form}`}>
-          {formFilterLabel(form)}
-        </span>
-        <span className="form-section-count">{count}</span>
-      </h3>
-      {items.length === 0 ? (
-        <p className="empty-state compact">None logged.</p>
-      ) : (
-        <ul className={listClassName}>
-          {items.map(({ item, rarity }) => (
-            <li key={`${form}-${rarity}-${keyOf(item)}`}>{renderItem(item)}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/** Compact badges for a material name (form + rarity). */
+/** Material name, a gem marker when relevant, the state(s) and rarity. */
 export function MaterialBadges({
   name,
   materialType,
+  states,
 }: {
   name: string;
   materialType?: string | null;
+  /** Show these states instead of classifying `name`. */
+  states?: MaterialForm[];
 }) {
-  const form = classifyMaterialForm({ name, materialType });
+  const forms = states ?? [classifyMaterialForm({ name, materialType })];
   const rarity = classifyMaterialRarity(name);
   return (
     <>
-      <span className={`form-badge form-badge-${form}`}>{formLabel(form)}</span>
+      {forms.map((form) => (
+        <span key={form} className={`form-badge form-badge-${form}`}>
+          {formLabel(form)}
+        </span>
+      ))}
       <span className={`rarity-badge rarity-badge-${rarity}`}>
         {rarityLabel(rarity)}
       </span>

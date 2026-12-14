@@ -10,7 +10,7 @@ export type MinableMaterial = {
   isRaw: boolean;
   /** UEX is_pure */
   isPure: boolean;
-  /** Raw / Refined / Gem form used across selector / inventory / summaries */
+  /** Unrefined (raw) / refined state used across selector / inventory / summaries */
   form: MaterialForm;
   /** SC mining rarity tier (UEX has no rarity field) */
   rarity: MaterialRarity;

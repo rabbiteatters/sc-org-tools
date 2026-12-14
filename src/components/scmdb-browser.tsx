@@ -261,12 +261,11 @@ export function ScmdbBrowser({
         . {catalog.statusMessage}
       </p>
       <p className="scmdb-merge-note">
-        Similar missions are merged using placeholders like [DESTINATION],
-        [LOCATION], and [TARGET] when data supports it — same mental model as{" "}
+        Similar missions are merged under placeholders like [DESTINATION], as on{" "}
         <a href="https://scmdb.net/" target="_blank" rel="noreferrer">
           SCMDB
         </a>
-        . Selecting a card still shows which crewmates can run or craft it.
+        .
       </p>
 
       <div className="scmdb-toolbar">
@@ -869,7 +868,7 @@ function BlueprintDetail({
           : needs.length === 0
             ? "No materials listed."
             : "Org stock is short for one craft."}{" "}
-        Inventory is shared — same math as Crafting.
+        Shared inventory, same math as Crafting.
       </p>
       {needs.length === 0 ? (
         <p className="empty-state compact">No ingredient rows.</p>

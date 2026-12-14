@@ -6,7 +6,11 @@ import { CatalogView } from "@/components/views/catalog-view";
 import { CraftView } from "@/components/views/craft-view";
 import { MiningView } from "@/components/views/mining-view";
 import { RepView } from "@/components/views/rep-view";
+import { StorageView } from "@/components/views/storage-view";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
+import { craftMaterialNames } from "@/lib/craft-materials";
+import { materialInventory, minableInventory } from "@/lib/holdings";
+import { craftedItemNames, lootItemNames } from "@/lib/storage-items";
 import { buildLocationOptions } from "@/lib/location-groups";
 import { FALLBACK_LOCATIONS } from "@/lib/locations-fallback";
 import { useSnapshot, type SnapshotResult } from "./data";
@@ -15,7 +19,6 @@ import {
   listInventory,
   sortedCrewmates,
   sortedMining,
-  summarizeByMaterial,
 } from "./queries";
 import { PREVIEW_ORE_QUALITY } from "./ore-quality";
 import type { PreviewState } from "./types";
@@ -24,7 +27,7 @@ import { usePreviewState } from "./use-preview-state";
 /** Preview makes no network calls: the bundled snapshot is the location list. */
 const PREVIEW_LOCATIONS = buildLocationOptions(FALLBACK_LOCATIONS);
 
-type Active = "mining" | "craft" | "rep" | "catalog";
+type Active = "mining" | "storage" | "craft" | "rep" | "catalog";
 
 function Pending({
   active,
@@ -54,7 +57,6 @@ function useDerived(state: PreviewState) {
   return useMemo(
     () => ({
       entries: sortedMining(state),
-      byMaterial: summarizeByMaterial(state),
       inventory: listInventory(state),
       crewmates: sortedCrewmates(state),
       reputations: joinedReputations(state),
@@ -77,7 +79,8 @@ function sortRecipes(recipes: CraftCatalogPayload["recipes"]) {
 }
 
 export function PreviewMiningPage() {
-  const derived = useDerived(usePreviewState());
+  const state = usePreviewState();
+  const derived = useDerived(state);
   const minables = useSnapshot("minables");
 
   if (minables.status !== "ready") {
@@ -86,11 +89,51 @@ export function PreviewMiningPage() {
   return (
     <MiningView
       entries={derived.entries}
-      byMaterial={derived.byMaterial}
-      inventory={derived.inventory}
+      inventory={minableInventory(
+        materialInventory(derived.inventory, state.stock, derived.entries),
+        minables.data,
+      )}
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}
       locations={PREVIEW_LOCATIONS}
+    />
+  );
+}
+
+export function PreviewStoragePage() {
+  const state = usePreviewState();
+  const derived = useDerived(state);
+  const minables = useSnapshot("minables");
+  const catalog = useSnapshot("craft-catalog");
+  const recipes = useMemo(
+    () => [
+      ...(catalog.status === "ready" ? catalog.data.recipes : []),
+      ...state.blueprints,
+    ],
+    [catalog, state.blueprints],
+  );
+  const names = useMemo(() => {
+    const materialNames = [
+      ...(minables.status === "ready" ? minables.data.materials.map((m) => m.name) : []),
+      ...craftMaterialNames(recipes),
+    ];
+    return {
+      materialNames,
+      lootNames: lootItemNames(recipes, materialNames),
+      craftedNames: craftedItemNames(recipes),
+    };
+  }, [minables, recipes]);
+
+  if (minables.status !== "ready" || catalog.status !== "ready") {
+    return <Pending active="storage" results={[minables, catalog]} />;
+  }
+  return (
+    <StorageView
+      entries={derived.entries}
+      inventory={derived.inventory}
+      stock={state.stock}
+      crewmates={derived.crewmates}
+      {...names}
     />
   );
 }

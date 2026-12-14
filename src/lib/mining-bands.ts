@@ -1,5 +1,5 @@
-import type { MiningEntry, QualityBandSummary } from "./mining-types";
-import { QUALITY_BANDS, bandForQuality } from "./ore-quality-types";
+import type { MiningEntry } from "./mining-types";
+import { bandForQuality } from "./ore-quality-types";
 
 /** Band 0 is the pseudo-band for legacy purity % entries (no 0-1000 quality). */
 export const LEGACY_BAND = 0;
@@ -8,32 +8,6 @@ export function entryBand(entry: Pick<MiningEntry, "ore_quality">): number {
   return entry.ore_quality == null
     ? LEGACY_BAND
     : bandForQuality(entry.ore_quality).band;
-}
-
-/** Totals per quality band, highest band first, legacy entries last. */
-export function summarizeByBand(
-  entries: Pick<MiningEntry, "ore_quality" | "quantity" | "source">[],
-): QualityBandSummary[] {
-  const rows = new Map<number, QualityBandSummary>();
-  for (const entry of entries) {
-    const band = entryBand(entry);
-    const row = rows.get(band) ?? {
-      band,
-      entry_count: 0,
-      total_quantity: 0,
-      picked_up_quantity: 0,
-    };
-    row.entry_count += 1;
-    row.total_quantity += entry.quantity;
-    if (entry.source === "picked_up") row.picked_up_quantity += entry.quantity;
-    rows.set(band, row);
-  }
-  const ordered = [...QUALITY_BANDS]
-    .reverse()
-    .map((band) => rows.get(band.band))
-    .filter((row): row is QualityBandSummary => row !== undefined);
-  const legacy = rows.get(LEGACY_BAND);
-  return legacy ? [...ordered, legacy] : ordered;
 }
 
 export type MaterialQualityStock = {

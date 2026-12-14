@@ -9,26 +9,23 @@ export type InventoryRow = {
 
 export async function listInventory(): Promise<InventoryRow[]> {
   return sql<InventoryRow>(
-    `with mined as (
-       select lower(material_name) as material_key,
-              min(material_name) as material_name,
-              coalesce(sum(quantity), 0)::float as mined_quantity
+    `with moves as (
+       select lower(material_name) as material_key, material_name,
+              quantity::float as logged, 0::float as used
        from mining_entries
-       group by lower(material_name)
-     ),
-     used as (
-       select lower(material_name) as material_key,
-              min(material_name) as material_name,
-              coalesce(sum(quantity_used), 0)::float as used_quantity
+       union all
+       select lower(item_name), item_name, quantity::float, 0::float
+       from stock_items
+       union all
+       select lower(material_name), material_name, 0::float, quantity_used::float
        from craft_material_usage
-       group by lower(material_name)
      )
-     select coalesce(m.material_name, u.material_name) as material_name,
-            coalesce(m.mined_quantity, 0)::float as mined_quantity,
-            coalesce(u.used_quantity, 0)::float as used_quantity,
-            (coalesce(m.mined_quantity, 0) - coalesce(u.used_quantity, 0))::float as available_quantity
-     from mined m
-     full outer join used u on m.material_key = u.material_key
+     select min(material_name) as material_name,
+            coalesce(sum(logged), 0)::float as mined_quantity,
+            coalesce(sum(used), 0)::float as used_quantity,
+            (coalesce(sum(logged), 0) - coalesce(sum(used), 0))::float as available_quantity
+     from moves
+     group by material_key
      order by available_quantity desc, material_name asc`,
   );
 }
