@@ -725,6 +725,7 @@ export function StoragePanel({
               label="Location"
               testId="storage-filter-location"
               allLabel="All locations"
+              searchable
               options={locationOptions.map((option) => ({ value: option, label: option }))}
               selected={locationFilter}
               onChange={setLocationFilter}

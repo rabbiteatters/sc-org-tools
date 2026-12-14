@@ -184,6 +184,18 @@ try {
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Uncommon to Epic") {
     throw new Error("Dragging from nearer the high end should move the high end only");
   }
+  const filterBoxes = await page.locator(".storage-toolbar .category-dd").evaluateAll((items) =>
+    items.map((item) => ({
+      width: Math.round(item.getBoundingClientRect().width),
+      left: Math.round(item.getBoundingClientRect().left),
+      clipped: [...item.querySelectorAll(".multi-dd-value")].some((value) => value.scrollWidth > value.clientWidth),
+    })),
+  );
+  if (filterBoxes.length < 3 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
+    throw new Error(`Filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
+  }
+  const gaps = filterBoxes.slice(1).map((box, index) => box.left - (filterBoxes[index].left + filterBoxes[index].width));
+  if (new Set(gaps).size !== 1) throw new Error(`Filters should be evenly spaced: ${gaps}`);
   await dragRarity(page, "common", "rare");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Epic") {
     throw new Error("Dragging from nearer the low end should move the low end only");
@@ -378,6 +390,29 @@ try {
   await page.locator(".multi-dd[data-open] .category-option-all input").click();
   await page.keyboard.press("Escape");
   if ((await rows.count()) !== allCount) throw new Error("Clearing the location filter should restore the list");
+
+  const loc = page.getByTestId("storage-filter-location");
+  await loc.click();
+  await loc.fill("day");
+  const shown = await page.locator(".multi-dd[data-open] .category-option").allInnerTexts();
+  if (shown.length < 1 || shown.some((text) => !/day/i.test(text))) {
+    throw new Error(`Typing in Location should narrow the list: ${shown}`);
+  }
+  await loc.press("Enter");
+  if ((await loc.getAttribute("data-summary")) !== "Daymar" || (await loc.inputValue()) !== "") {
+    throw new Error("Enter should tick the first match and clear the typed text");
+  }
+  const typedRows = await listNames();
+  if (!typedRows.includes("Agricium") || typedRows.includes("Quantainium")) {
+    throw new Error(`Typed location should filter the list: ${typedRows}`);
+  }
+  await loc.fill("zzzz");
+  if (!(await page.locator(".multi-dd[data-open] .category-empty").count())) throw new Error("Location should say when nothing matches");
+  await page.keyboard.press("Escape");
+  await loc.click();
+  await page.locator(".multi-dd[data-open] .category-option-all input").click();
+  await page.keyboard.press("Escape");
+  if ((await rows.count()) !== allCount) throw new Error("Clearing the typed location filter should restore the list");
 
   const dockText = () => page.getByTestId("stock-lists").evaluate((el) => el.querySelector(".stock-grid")?.textContent ?? el.textContent ?? "");
   await page.getByTestId("stock-search").fill("daymar");
