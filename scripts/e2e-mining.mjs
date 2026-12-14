@@ -6,6 +6,7 @@ const page = await browser.newPage();
 
 const dragRarity = async (page, from, to) => {
   const stop = (name) => page.getByTestId(`storage-filter-rarity-${name}`);
+  if (!(await stop(from).isVisible())) await page.getByTestId("storage-filter-rarity").click();
   const a = await stop(from).boundingBox();
   const b = await stop(to).boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -120,6 +121,19 @@ try {
   }
   await page.getByTestId("stock-sort-dir").click();
 
+  await page.getByTestId("storage-filter-rarity").click();
+  for (const name of ["common", "uncommon", "rare", "epic", "legendary"]) {
+    if ((await page.getByTestId(`storage-filter-rarity-${name}`).getAttribute("aria-pressed")) !== "true") {
+      throw new Error(`All should show every rarity highlighted (${name})`);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await page.getByTestId("storage-filter-state").click();
+  const stateTicks = await page.locator(".multi-dd[data-open] .category-option input").evaluateAll((boxes) => boxes.map((box) => box.checked));
+  if (stateTicks.length < 3 || stateTicks.some((ticked) => !ticked)) {
+    throw new Error(`All should show every state option ticked: ${stateTicks}`);
+  }
+  await page.keyboard.press("Escape");
   await dragRarity(page, "rare", "legendary");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Legendary") {
     throw new Error("Dragging across the rarity tags should select that range");
@@ -171,6 +185,7 @@ try {
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "All") {
     throw new Error("All should clear the rarity range");
   }
+  await page.keyboard.press("Escape");
   const headers = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s▲▼]+/g, "").toLowerCase());
   const at = (label) => headers.findIndex((h) => h.toLowerCase().startsWith(label));
   if (at("rarity") >= 0 || at("material") !== 0 || at("unrefined") + 1 !== at("refined")) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { rarityLabel, type MaterialRarity } from "@/lib/material-rarity";
 
 const STEPS: MaterialRarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
@@ -37,6 +37,24 @@ export function RarityRangeFilter({
   const trackRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ anchor: number; start: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: globalThis.PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   function indexAt(clientX: number): number {
     const box = trackRef.current?.getBoundingClientRect();
@@ -94,8 +112,6 @@ export function RarityRangeFilter({
       event.preventDefault();
       const next = index + (event.key === "ArrowRight" ? 1 : -1);
       trackRef.current?.querySelectorAll<HTMLButtonElement>("[data-step]")[next]?.focus();
-    } else if (event.key === "Escape") {
-      onChange([]);
     }
   }
 
@@ -105,68 +121,87 @@ export function RarityRangeFilter({
       ? rarityLabel(STEPS[range.lo])
       : `${rarityLabel(STEPS[range.lo])} to ${rarityLabel(STEPS[range.hi])}`;
 
+  const view = range ?? { lo: 0, hi: STEPS.length - 1 };
+
   return (
-    <div
-      className="rarity-range"
-      role="group"
-      aria-label="Rarity"
-      data-testid={testId}
-      data-dragging={dragging || undefined}
-    >
-      <span className="multi-dd-label">Rarity</span>
+    <div className="category-dd multi-dd" ref={rootRef} data-open={open || undefined}>
       <button
         type="button"
-        className="rarity-range-all"
-        aria-pressed={!range}
-        data-testid={`${testId}-all`}
-        onClick={() => onChange([])}
+        className="category-chip"
+        data-testid={testId}
+        aria-pressed={!!range}
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
       >
-        All
+        <span className="multi-dd-label">Rarity</span>
+        <span className="multi-dd-value" data-testid={`${testId}-value`}>
+          {summary}
+        </span>
+        <span className="category-caret" aria-hidden="true">
+          ▾
+        </span>
       </button>
-      <div
-        className="rarity-range-track"
-        ref={trackRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      >
-        <span className="rarity-range-rail" aria-hidden="true" />
-        {range ? (
-          <span
-            className="rarity-range-fill"
-            aria-hidden="true"
-            style={{
-              left: `${((range.lo + 0.5) / STEPS.length) * 100}%`,
-              width: `${((range.hi - range.lo) / STEPS.length) * 100}%`,
-            }}
-          />
-        ) : null}
-        {STEPS.map((rarity, index) => {
-          const inRange = !!range && index >= range.lo && index <= range.hi;
-          const end = !!range && (index === range.lo || index === range.hi);
-          return (
+      {open ? (
+        <div
+          className="category-menu rarity-range-menu"
+          role="group"
+          aria-label="Rarity range"
+          data-dragging={dragging || undefined}
+        >
+          <div className="rarity-range-head">
+            <span className="rarity-range-hint">Drag across the tags, or click one</span>
             <button
-              key={rarity}
               type="button"
-              data-step={index}
-              data-testid={`${testId}-${rarity}`}
-              data-end={end || undefined}
-              aria-pressed={inRange}
-              className={`rarity-range-stop${inRange ? " active" : ""}`}
-              onKeyDown={(event) => onKeyDown(event, index)}
+              className="rarity-range-all"
+              aria-pressed={!range}
+              data-testid={`${testId}-all`}
+              onClick={() => onChange([])}
             >
-              <span className="rarity-range-dot" aria-hidden="true" />
-              <span className={`rarity-badge rarity-range-tag rarity-badge-${rarity}`}>
-                {rarityLabel(rarity)}
-              </span>
+              All
             </button>
-          );
-        })}
-      </div>
-      <span className="multi-dd-value" data-testid={`${testId}-value`}>
-        {summary}
-      </span>
+          </div>
+          <div
+            className="rarity-range-track"
+            ref={trackRef}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
+            <span className="rarity-range-rail" aria-hidden="true" />
+            <span
+              className="rarity-range-fill"
+              aria-hidden="true"
+              style={{
+                left: `${((view.lo + 0.5) / STEPS.length) * 100}%`,
+                width: `${((view.hi - view.lo) / STEPS.length) * 100}%`,
+              }}
+            />
+            {STEPS.map((rarity, index) => {
+              const inRange = index >= view.lo && index <= view.hi;
+              const end = !!range && (index === range.lo || index === range.hi);
+              return (
+                <button
+                  key={rarity}
+                  type="button"
+                  data-step={index}
+                  data-testid={`${testId}-${rarity}`}
+                  data-end={end || undefined}
+                  aria-pressed={inRange}
+                  className={`rarity-range-stop${inRange ? " active" : ""}`}
+                  onKeyDown={(event) => onKeyDown(event, index)}
+                >
+                  <span className="rarity-range-dot" aria-hidden="true" />
+                  <span className={`rarity-badge rarity-range-tag rarity-badge-${rarity}`}>
+                    {rarityLabel(rarity)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

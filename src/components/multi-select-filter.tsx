@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 export type MultiSelectOption = { value: string; label: string };
 
 /**
- * Dropdown of checkboxes. An empty selection means "no filter" (everything shows).
+ * Dropdown of checkboxes. An empty selection means "no filter" (everything shows) and
+ * is drawn with every option ticked; ticking an option from there keeps only that one.
  */
 export function MultiSelectFilter({
   label,
@@ -47,7 +48,12 @@ export function MultiSelectFilter({
     labels.length === 0 ? allLabel : labels.length === 1 ? labels[0] : `${labels.length} selected`;
 
   function toggle(value: string) {
-    onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
+    if (selected.length === 0) {
+      onChange([value]);
+      return;
+    }
+    const next = selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value];
+    onChange(next.length === options.length ? [] : next);
   }
 
   return (
@@ -80,7 +86,7 @@ export function MultiSelectFilter({
             <label className="category-option" key={option.value}>
               <input
                 type="checkbox"
-                checked={selected.includes(option.value)}
+                checked={selected.length === 0 || selected.includes(option.value)}
                 onChange={() => toggle(option.value)}
               />
               <span>{option.label}</span>

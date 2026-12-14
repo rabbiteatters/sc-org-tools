@@ -2582,16 +2582,22 @@ a {
   font-size: var(--text-sm);
 }
 
-.rarity-range {
+.rarity-range-menu {
+  gap: var(--space-3);
+  min-width: 24rem;
+  padding: var(--space-3) var(--space-4);
+}
+
+.rarity-range-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: var(--text-sm);
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.rarity-range-hint {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
 }
 
 .rarity-range-all {
@@ -2615,8 +2621,7 @@ a {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: 22rem;
-  max-width: 100%;
+  width: 100%;
   touch-action: none;
   user-select: none;
   cursor: pointer;
@@ -2691,12 +2696,8 @@ a {
 }
 
 @media (max-width: 640px) {
-  .rarity-range {
-    border-radius: 14px;
-  }
-
-  .rarity-range-track {
-    width: 100%;
+  .rarity-range-menu {
+    min-width: 0;
   }
 
   .rarity-range-stop .rarity-badge.rarity-range-tag {

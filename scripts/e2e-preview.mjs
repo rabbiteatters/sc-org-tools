@@ -36,6 +36,7 @@ function step(name) {
 
 const dragRarity = async (page, from, to) => {
   const stop = (name) => page.getByTestId(`storage-filter-rarity-${name}`);
+  if (!(await stop(from).isVisible())) await page.getByTestId("storage-filter-rarity").click();
   const a = await stop(from).boundingBox();
   const b = await stop(to).boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
