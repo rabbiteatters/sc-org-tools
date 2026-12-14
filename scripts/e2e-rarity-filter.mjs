@@ -47,6 +47,12 @@ try {
   const sum = Object.values(counts).reduce((a, b) => a + b, 0) + unknownCount;
   assert(sum === total, `Rarity counts ${sum} should add up to ${total}`);
 
+  const listed = await block
+    .locator(".material-selector-option-name")
+    .evaluateAll((items) => items.map((item) => item.firstChild?.textContent?.trim() ?? ""));
+  const sorted = [...listed].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  assert(listed.length > 5 && listed.join("|") === sorted.join("|"), `Materials list alphabetically: ${listed.slice(0, 12)}`);
+
   const low = block.locator("[role=slider][data-handle=low]");
   const high = block.locator("[role=slider][data-handle=high]");
   const shown = async () => block.locator(".material-selector-option").count();

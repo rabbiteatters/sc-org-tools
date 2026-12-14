@@ -153,14 +153,7 @@ export function MaterialSelector({
             code: first.code,
           };
         })
-        .sort((a, b) => {
-          const rarity =
-            RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
-          if (rarity !== 0) return rarity;
-          const category = a.category.localeCompare(b.category);
-          if (category !== 0) return category;
-          return a.name.localeCompare(b.name);
-        }),
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
     [materials],
   );
 
@@ -195,7 +188,7 @@ export function MaterialSelector({
   const grouped = useMemo(() => {
     const map = new Map<string, Entry[]>();
     for (const entry of filtered) {
-      const key = `${rarityLabel(entry.rarity)} · ${entry.category}`;
+      const key = entry.name.trim().charAt(0).toUpperCase() || "#";
       const bucket = map.get(key) ?? [];
       bucket.push(entry);
       map.set(key, bucket);
