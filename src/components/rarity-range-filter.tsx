@@ -56,16 +56,16 @@ export function RarityRangeFilter({
     };
   }, [open]);
 
-  function indexAt(clientX: number): number {
+  function indexAt(clientY: number): number {
     const box = trackRef.current?.getBoundingClientRect();
-    if (!box || box.width === 0) return 0;
-    const ratio = (clientX - box.left) / box.width;
+    if (!box || box.height === 0) return 0;
+    const ratio = (clientY - box.top) / box.height;
     return Math.min(STEPS.length - 1, Math.max(0, Math.floor(ratio * STEPS.length)));
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    const start = indexAt(event.clientX);
+    const start = indexAt(event.clientY);
     const anchor =
       range && range.lo !== range.hi && start === range.lo
         ? range.hi
@@ -80,7 +80,7 @@ export function RarityRangeFilter({
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const state = drag.current;
     if (!state) return;
-    const index = indexAt(event.clientX);
+    const index = indexAt(event.clientY);
     if (!state.moved && index === state.start) return;
     state.moved = true;
     const next = { lo: Math.min(state.anchor, index), hi: Math.max(state.anchor, index) };
@@ -108,9 +108,9 @@ export function RarityRangeFilter({
         const only = range && range.lo === index && range.hi === index;
         onChange(only ? [] : fromRange({ lo: index, hi: index }));
       }
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    } else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
-      const next = index + (event.key === "ArrowRight" ? 1 : -1);
+      const next = index + (event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1);
       trackRef.current?.querySelectorAll<HTMLButtonElement>("[data-step]")[next]?.focus();
     }
   }
@@ -150,7 +150,7 @@ export function RarityRangeFilter({
           data-dragging={dragging || undefined}
         >
           <div className="rarity-range-head">
-            <span className="rarity-range-hint">Drag across the tags, or click one</span>
+            <span className="rarity-range-hint">Drag or click a rarity</span>
             <button
               type="button"
               className="rarity-range-all"
@@ -174,8 +174,8 @@ export function RarityRangeFilter({
               className="rarity-range-fill"
               aria-hidden="true"
               style={{
-                left: `${((view.lo + 0.5) / STEPS.length) * 100}%`,
-                width: `${((view.hi - view.lo) / STEPS.length) * 100}%`,
+                top: `${((view.lo + 0.5) / STEPS.length) * 100}%`,
+                height: `${((view.hi - view.lo) / STEPS.length) * 100}%`,
               }}
             />
             {STEPS.map((rarity, index) => {

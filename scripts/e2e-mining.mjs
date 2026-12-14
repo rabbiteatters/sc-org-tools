@@ -2,11 +2,15 @@ import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage();
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 
 const dragRarity = async (page, from, to) => {
   const stop = (name) => page.getByTestId(`storage-filter-rarity-${name}`);
   if (!(await stop(from).isVisible())) await page.getByTestId("storage-filter-rarity").click();
+  await page.mouse.move(0, 0);
+  const lower = (await stop(from).boundingBox()).y > (await stop(to).boundingBox()).y ? from : to;
+  await stop(lower).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
   const a = await stop(from).boundingBox();
   const b = await stop(to).boundingBox();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -136,7 +140,7 @@ try {
   await page.keyboard.press("Escape");
   await dragRarity(page, "rare", "legendary");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Rare to Legendary") {
-    throw new Error("Dragging across the rarity tags should select that range");
+    throw new Error("Dragging across the rarity tags should select that range: " + await page.getByTestId("storage-filter-rarity-value").innerText());
   }
   const rareChips = await page.locator("#storage .rarity-chip").allInnerTexts();
   if (rareChips.length < 3 || new Set(rareChips.map((t) => t.toLowerCase())).size < 2) {
@@ -333,6 +337,7 @@ try {
   if (!phone.chipFirst) throw new Error("The rarity chip should stay in front of the name at 390px");
   await page.setViewportSize({ width: 1280, height: 900 });
 
+  await page.waitForTimeout(600);
   const countBox = await page.getByTestId("storage-count").boundingBox();
   const sortBox = await page.getByTestId("storage-sort-dock").boundingBox();
   if (!countBox || !sortBox || sortBox.x < countBox.x + countBox.width || Math.abs(sortBox.y + sortBox.height / 2 - (countBox.y + countBox.height / 2)) > 14) {
