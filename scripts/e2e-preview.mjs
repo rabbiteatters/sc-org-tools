@@ -110,6 +110,37 @@ try {
     if (count < expected) throw new Error(`Expected at least ${expected} materials per row at ${width}px, got ${count}`);
   }
   if (originalViewport) await page.setViewportSize(originalViewport);
+  const modeGroup = stockLists.getByTestId("stock-mode");
+  const mode = (label) => modeGroup.getByRole("button", { name: label, exact: true });
+  if ((await mode("Mixed").getAttribute("aria-pressed")) !== "true") {
+    throw new Error("Mixed should be the default summary mode");
+  }
+  const mixedCount = items.length;
+  await mode("Unrefined").click();
+  const unrefinedItems = await readCells();
+  const byName = (list, name) => list.find((item) => item.name === name);
+  const quant = byName(unrefinedItems, "Quantainium");
+  if (!quant || !/12\s*SCU/.test(quant.text) || /RAW/.test(quant.text)) {
+    throw new Error(`Unrefined mode should show raw stock without tags: ${JSON.stringify(quant)}`);
+  }
+  const ouratiteRaw = byName(unrefinedItems, "Ouratite");
+  if (ouratiteRaw && !/\b0\s*SCU/.test(ouratiteRaw.text)) {
+    throw new Error(`Unrefined mode must not show refined stock: ${ouratiteRaw.text}`);
+  }
+  if (!byName(unrefinedItems, "Inert Materials") || unrefinedItems.length >= mixedCount) {
+    throw new Error("Unrefined mode should list only materials that have an unrefined form");
+  }
+  await mode("Refined").click();
+  const refinedItems = await readCells();
+  const quantRefined = byName(refinedItems, "Quantainium");
+  if (!quantRefined || !/\b0\s*SCU/.test(quantRefined.text) || refinedItems.some((item) => /RAW/.test(item.text))) {
+    throw new Error(`Refined mode must ignore unrefined stock: ${JSON.stringify(quantRefined)}`);
+  }
+  if (byName(refinedItems, "Inert Materials") || !/5\.33\s*SCU/.test(byName(refinedItems, "Ouratite")?.text ?? "")) {
+    throw new Error("Refined mode should list refined materials with their refined stock");
+  }
+  await mode("Mixed").click();
+  if ((await readCells()).length !== mixedCount) throw new Error("Mixed mode should list every material");
   const viewport = stockLists.getByTestId("stock-viewport");
   const toggle = page.getByTestId("summary-toggle");
   await page.setViewportSize({ width: 1280, height: 1100 });

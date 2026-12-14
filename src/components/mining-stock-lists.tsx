@@ -10,7 +10,28 @@ import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
 
-type StockState = "refined" | "unrefined" | "empty";
+type StockMode = "unrefined" | "refined" | "mixed";
+
+/** stocked: shows its own stock; unrefined: mixed mode fallback; empty: none. */
+type StockState = "stocked" | "unrefined" | "empty";
+
+type FormStock = {
+  stock: number;
+  linkName: string;
+  bestQuality: number | null;
+  bestQuantity: number;
+};
+
+type Material = {
+  key: string;
+  name: string;
+  isGem: boolean;
+  rarity: MaterialRarity;
+  /** Null when the material has no refined (or no unrefined) variant at all. */
+  refined: FormStock | null;
+  unrefined: FormStock | null;
+  fallbackLink: string;
+};
 
 type StockRow = {
   key: string;
@@ -59,6 +80,12 @@ function shortLabels(names: string[]): Map<string, string> {
 type SortKey = "name" | "rarity";
 type SortDir = "asc" | "desc";
 
+const MODE_OPTIONS: { key: StockMode; label: string }[] = [
+  { key: "unrefined", label: "Unrefined" },
+  { key: "refined", label: "Refined" },
+  { key: "mixed", label: "Mixed" },
+];
+
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name" },
   { key: "rarity", label: "Rarity" },
@@ -83,11 +110,11 @@ type Group = { refined: Set<string>; unrefined: Set<string> };
  * the refined stock when there is any, otherwise the unrefined stock, and is
  * empty only when neither is in storage.
  */
-function buildRows(
+function buildMaterials(
   minables: MinablesPayload,
   inventory: InventoryRow[],
   entries: MiningEntry[],
-): StockRow[] {
+): Material[] {
   const groups = new Map<string, Group>();
   function add(name: string, unrefined: boolean) {
     const key = baseMaterialName(name).toLowerCase();
@@ -138,7 +165,7 @@ function buildRows(
     return { stock, linkName, bestQuality, bestQuantity: Math.min(atBest, stock) };
   }
 
-  const rows: StockRow[] = [];
+  const rows: Material[] = [];
   for (const [key, group] of groups) {
     const refinedNames = [...group.refined];
     const unrefinedNames = [...group.unrefined];
@@ -148,24 +175,57 @@ function buildRows(
     const base = baseMaterialName(all[0]);
     const name = all.find((n) => n.toLowerCase() === key) ?? base;
 
-    const state: StockState =
-      refined.stock > 0 ? "refined" : unrefined.stock > 0 ? "unrefined" : "empty";
-    const shown = state === "unrefined" ? unrefined : refined;
     rows.push({
       key,
       name,
-      linkName:
-        state === "empty" ? (refinedNames[0] ?? unrefinedNames[0] ?? name) : shown.linkName,
       isGem: classifyMaterialForm({ name: base }) === "gem",
       rarity: classifyMaterialRarity(name),
-      state,
-      refinedStock: refined.stock,
-      unrefinedStock: unrefined.stock,
-      bestQuality: state === "empty" ? null : shown.bestQuality,
-      bestQuantity: state === "empty" ? 0 : shown.bestQuantity,
+      refined: refinedNames.length > 0 ? refined : null,
+      unrefined: unrefinedNames.length > 0 ? unrefined : null,
+      fallbackLink: refinedNames[0] ?? unrefinedNames[0] ?? name,
     });
+  }  return rows;
+}
+
+/** What a material looks like in the chosen mode, or null if it has no such form. */
+function project(material: Material, mode: StockMode): StockRow | null {
+  const { refined, unrefined } = material;
+  const own = mode === "unrefined" ? unrefined : refined;
+  if (mode !== "mixed" && !own) return null;
+  const base = {
+    key: material.key,
+    name: material.name,
+    isGem: material.isGem,
+    rarity: material.rarity,
+    refinedStock: refined?.stock ?? 0,
+    unrefinedStock: unrefined?.stock ?? 0,
+  };
+  const empty: StockRow = {
+    ...base,
+    linkName: own?.linkName ?? material.fallbackLink,
+    state: "empty",
+    bestQuality: null,
+    bestQuantity: 0,
+  };
+  if (mode === "mixed") {
+    if (refined && refined.stock > 0) {
+      return { ...base, ...pick(refined), state: "stocked" };
+    }
+    if (unrefined && unrefined.stock > 0) {
+      return { ...base, ...pick(unrefined), state: "unrefined" };
+    }
+    return empty;
   }
-  return rows;
+  if (own && own.stock > 0) return { ...base, ...pick(own), state: "stocked" };
+  return empty;
+}
+
+function pick(form: FormStock) {
+  return {
+    linkName: form.linkName,
+    bestQuality: form.bestQuality,
+    bestQuantity: form.bestQuantity,
+  };
 }
 
 function sortRows(rows: StockRow[], key: SortKey, dir: SortDir): StockRow[] {
@@ -182,15 +242,21 @@ function sortRows(rows: StockRow[], key: SortKey, dir: SortDir): StockRow[] {
   });
 }
 
-function cellTitle(row: StockRow): string {
+function cellTitle(row: StockRow, mode: StockMode): string {
   const parts = [row.name, row.isGem ? "Gem" : "Material", rarityLabel(row.rarity)];
   if (row.state === "unrefined") {
     parts.push(
       `Unrefined only: ${formatQty(row.unrefinedStock)} SCU raw/ore in storage, none refined yet`,
     );
   } else if (row.state === "empty") {
-    parts.push("None in storage");
-  } else if (row.unrefinedStock > 0) {
+    parts.push(
+      mode === "unrefined"
+        ? "No unrefined in storage"
+        : mode === "refined"
+          ? "No refined in storage"
+          : "None in storage",
+    );
+  } else if (mode === "mixed" && row.unrefinedStock > 0) {
     parts.push(`Also ${formatQty(row.unrefinedStock)} SCU unrefined`);
   }
   return parts.join(" · ");
@@ -267,17 +333,26 @@ export function StockLists({
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [dir, setDir] = useState<SortDir>("asc");
 
-  const rows = useMemo(
-    () => buildRows(minables, inventory, entries),
+  const [mode, setMode] = useState<StockMode>("mixed");
+
+  const materials = useMemo(
+    () => buildMaterials(minables, inventory, entries),
     [minables, inventory, entries],
+  );
+  const rows = useMemo(
+    () =>
+      materials
+        .map((material) => project(material, mode))
+        .filter((row): row is StockRow => row != null),
+    [materials, mode],
   );
   const sorted = useMemo(
     () => sortRows(rows, sortKey, dir),
     [rows, sortKey, dir],
   );
   const labels = useMemo(
-    () => shortLabels(rows.map((row) => row.name)),
-    [rows],
+    () => shortLabels(materials.map((material) => material.name)),
+    [materials],
   );
   const gridRef = useRef<HTMLUListElement>(null);
   const [cap, setCap] = useState<Cap | null>(null);
@@ -334,7 +409,7 @@ export function StockLists({
   }, [cap, onCappedChange]);
 
   const collapsed = cap != null && !expanded;
-  const refinedCount = rows.filter((row) => row.state === "refined").length;
+  const stockedCount = rows.filter((row) => row.state === "stocked").length;
   const unrefinedCount = rows.filter((row) => row.state === "unrefined").length;
   const dirLabel =
     sortKey === "name"
@@ -349,15 +424,37 @@ export function StockLists({
     <div
       className="stock-lists"
       data-testid="stock-lists"
-      title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Refined and unrefined stock are grouped; the refined stock is shown, or the unrefined stock (RAW tag) when there is no refined. Greyed out means none refined."
+      title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock and gems, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
     >
       <div className="stock-toolbar">
         <span className="stock-count">
-          {refinedCount} refined · {unrefinedCount} unrefined · {rows.length} total
+          {mode === "mixed"
+            ? `${stockedCount} refined · ${unrefinedCount} unrefined · ${rows.length} total`
+            : `${stockedCount}/${rows.length} in storage`}
           <span className="stock-hint">
-            {" "}· grey = none refined; RAW = unrefined stock only · hover a name for details
+            {mode === "mixed"
+              ? " · grey = none refined; RAW = unrefined stock only"
+              : " · grey = none in storage"}
+            {" "}· hover a name for details
           </span>
         </span>
+        <div className="stock-controls">
+        <div className="filter-group" role="group" aria-label="Summary mode" data-testid="stock-mode">
+          <span className="filter-label">Show</span>
+          {MODE_OPTIONS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={mode === option.key}
+              className={
+                mode === option.key ? "form-filter-btn active" : "form-filter-btn"
+              }
+              onClick={() => setMode(option.key)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         <div className="filter-group" role="group" aria-label="Sort summary">
           <span className="filter-label">Sort</span>
           {SORT_OPTIONS.map((option) => (
@@ -385,6 +482,7 @@ export function StockLists({
             <span aria-hidden="true">{dir === "asc" ? "▲" : "▼"}</span> {dirLabel}
           </button>
         </div>
+        </div>
       </div>
       <div
         className={collapsed ? "stock-viewport stock-viewport-capped" : "stock-viewport"}
@@ -408,7 +506,7 @@ export function StockLists({
               className="stock-name storage-link"
               href={`#storage/${encodeURIComponent(row.linkName)}`}
               aria-label={row.name}
-              title={cellTitle(row)}
+              title={cellTitle(row, mode)}
             >
               <span className="stock-name-text" aria-hidden="true">
                 {labels.get(row.name) ?? row.name}
@@ -433,7 +531,7 @@ export function StockLists({
             </span>
             <span
               className="stock-qty"
-              title={`${formatQty(row.bestQuantity)} SCU${row.state === "unrefined" ? " (unrefined)" : ""}`}
+              title={`${formatQty(row.bestQuantity)} SCU${mode === "unrefined" || row.state === "unrefined" ? " (unrefined)" : ""}`}
             >
               {formatQty(row.bestQuantity)}
               <span className="stock-unit"> SCU</span>
