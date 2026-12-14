@@ -148,16 +148,16 @@ export function RarityRangeFilter({
       </button>
       {open ? (
         <div
-          className="category-menu rarity-range-menu"
+          className="category-menu rarity-filter-menu"
           role="group"
           aria-label="Rarity range"
           data-dragging={dragging || undefined}
         >
-          <div className="rarity-range-head">
-            <span className="rarity-range-hint">Drag or click a rarity</span>
+          <div className="rarity-filter-head">
+            <span className="rarity-filter-hint">Drag or click a rarity</span>
             <button
               type="button"
-              className="rarity-range-all"
+              className="rarity-filter-all"
               aria-pressed={!range}
               data-testid={`${testId}-all`}
               onClick={() => onChange([])}
@@ -166,16 +166,16 @@ export function RarityRangeFilter({
             </button>
           </div>
           <div
-            className="rarity-range-track"
+            className="rarity-filter-track"
             ref={trackRef}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
           >
-            <span className="rarity-range-rail" aria-hidden="true" />
+            <span className="rarity-filter-rail" aria-hidden="true" />
             <span
-              className="rarity-range-fill"
+              className="rarity-filter-fill"
               aria-hidden="true"
               style={{
                 top: `${((view.lo + 0.5) / STEPS.length) * 100}%`,
@@ -193,11 +193,11 @@ export function RarityRangeFilter({
                   data-testid={`${testId}-${rarity}`}
                   data-end={end || undefined}
                   aria-pressed={inRange}
-                  className={`rarity-range-stop${inRange ? " active" : ""}`}
+                  className={`rarity-filter-stop${inRange ? " active" : ""}`}
                   onKeyDown={(event) => onKeyDown(event, index)}
                 >
-                  <span className="rarity-range-dot" aria-hidden="true" />
-                  <span className={`rarity-badge rarity-range-tag rarity-badge-${rarity}`}>
+                  <span className="rarity-filter-dot" aria-hidden="true" />
+                  <span className={`rarity-badge rarity-filter-tag rarity-badge-${rarity}`}>
                     {rarityLabel(rarity)}
                   </span>
                 </button>

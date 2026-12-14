@@ -164,7 +164,7 @@ try {
       throw new Error(`All should show every rarity highlighted (${name})`);
     }
   }
-  const tagWidths = await page.locator(".rarity-range-tag").evaluateAll((tags) => [...new Set(tags.map((tag) => Math.round(tag.getBoundingClientRect().width * 10) / 10))]);
+  const tagWidths = await page.locator(".rarity-filter-tag").evaluateAll((tags) => [...new Set(tags.map((tag) => Math.round(tag.getBoundingClientRect().width * 10) / 10))]);
   if (tagWidths.length !== 1) throw new Error(`Rarity chips in the dropdown should share one width: ${tagWidths}`);
   await page.keyboard.press("Escape");
   await page.getByTestId("storage-filter-state").click();
