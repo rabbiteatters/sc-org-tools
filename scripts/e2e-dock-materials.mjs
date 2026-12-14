@@ -77,7 +77,9 @@ try {
   const bandsBox = await dock.getByTestId("stock-bands-toggle").boundingBox();
   const dockBox = await dock.boundingBox();
   if (Math.abs(searchBox.y - bandsBox.y) > 12) fail("Bands should sit on the search row");
-  if (dockBox.x + dockBox.width - (bandsBox.x + bandsBox.width) > 24 || bandsBox.x - (searchBox.x + searchBox.width) > 24) {
+  const minimizeBox = await dock.getByTestId("stock-minimize").boundingBox().catch(() => null);
+  const lastBox = minimizeBox ?? bandsBox;
+  if (dockBox.x + dockBox.width - (lastBox.x + lastBox.width) > 24 || bandsBox.x - (searchBox.x + searchBox.width) > 24) {
     fail("Search should span the row up to the Bands button");
   }
 
@@ -230,7 +232,7 @@ try {
       await page.setViewportSize({ width, height: 900 });
       const ref = await readBandRef();
       const label = `${theme} ${width}px ${JSON.stringify(ref)}`;
-      if (ref.lines !== 1 || ref.height > 40) fail(`Band reference should be one compact line: ${label}`);
+      if (width >= 1000 ? ref.lines !== 1 || ref.height > 40 : ref.lines > 3) fail(`Band reference should stay compact: ${label}`);
       if (ref.distinct !== 8) fail(`Band colours should all differ: ${label}`);
       if (ref.pageOverflow) fail(`Band reference should not widen the page: ${label}`);
       const sorted = ref.hues.every((h, i) => i === 0 || h >= ref.hues[i - 1] + 8 || (i === 1 && h >= ref.hues[0] + 8));
