@@ -130,7 +130,7 @@ export function RarityRange({ stops, low, high, onChange, label = "Rarity range"
               className={`rarity-range-stop rarity-btn rarity-btn-${stop.key}`}
               onClick={() => pickRow(index)}
             >
-              <span>{stop.label}</span>
+              <span className={`rarity-badge rarity-badge-${stop.key}`}>{stop.label}</span>
               <span className="category-count">{stop.count}</span>
             </button>
           </li>

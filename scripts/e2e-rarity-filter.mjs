@@ -33,15 +33,16 @@ try {
   const total = await kindTotal();
 
   const stops = block.locator(".rarity-range-stop");
-  const names = (await stops.allInnerTexts()).map((text) => text.trim().split(/\s+/)[0]);
+  const cap = (word) => word[0] + word.slice(1).toLowerCase();
+  const names = (await stops.allInnerTexts()).map((text) => cap(text.trim().split(/\s+/)[0]));
   assert(names.join(",") === "Common,Uncommon,Rare,Epic,Legendary", `Rarity stops: ${names}`);
   const counts = Object.fromEntries(
     (await stops.allInnerTexts()).map((text) => {
       const [label, count] = text.trim().split(/\s+/);
-      return [label, Number(count)];
+      return [cap(label), Number(count)];
     }),
   );
-  const unknownBox = block.locator(".selector-side label", { hasText: /^Unknown/ });
+  const unknownBox = block.locator(".selector-side label", { hasText: /^Unknown/i });
   const unknownCount = (await unknownBox.count()) ? Number((await unknownBox.innerText()).match(/(\d+)\s*$/)[1]) : 0;
   const sum = Object.values(counts).reduce((a, b) => a + b, 0) + unknownCount;
   assert(sum === total, `Rarity counts ${sum} should add up to ${total}`);
@@ -113,7 +114,7 @@ try {
   );
 
   // Click a row label to move the nearest handle
-  await stops.filter({ hasText: /^Epic/ }).click();
+  await stops.filter({ hasText: /^Epic/i }).click();
   assert((await range()).join("-") === "Common-Epic", `Row click moved the high handle: ${await range()}`);
 
   // Ore and Gem toggle independently

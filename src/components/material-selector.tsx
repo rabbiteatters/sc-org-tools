@@ -314,7 +314,9 @@ export function MaterialSelector({
               setOpen(true);
             }}
           />
-          <span>{rarityLabel("unknown")}</span>
+          <span>
+            <span className="rarity-badge rarity-badge-unknown">{rarityLabel("unknown")}</span>
+          </span>
           <span className="category-count">{rarityCounts.unknown}</span>
         </label>
       ) : null}

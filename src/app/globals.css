@@ -2767,8 +2767,9 @@ a {
   cursor: pointer;
 }
 
-.rarity-range-stop > span:first-child {
-  flex: 1;
+.rarity-range-stop > .rarity-badge {
+  flex: none;
+  margin-right: auto;
 }
 
 .rarity-range-stop:hover {
