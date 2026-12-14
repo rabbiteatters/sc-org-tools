@@ -309,9 +309,13 @@ type StockProps = {
  */
 export function StockDock(props: StockProps) {
   const [expanded, setExpanded] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const listId = useId();
   return (
-    <section className="stock-dock" aria-labelledby="dock-heading">
+    <section
+      className={minimized ? "stock-dock stock-dock-minimized" : "stock-dock"}
+      aria-labelledby="dock-heading"
+    >
       <h2 id="dock-heading" className="sr-only">
         Material stock
       </h2>
@@ -320,6 +324,8 @@ export function StockDock(props: StockProps) {
         listId={listId}
         expanded={expanded}
         onExpandedChange={setExpanded}
+        minimized={minimized}
+        onMinimizedChange={setMinimized}
       />
     </section>
   );
@@ -332,11 +338,15 @@ export function StockLists({
   expanded = true,
   onExpandedChange,
   onCappedChange,
+  minimized = false,
+  onMinimizedChange,
 }: StockProps & {
   listId?: string;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   onCappedChange?: (capped: boolean) => void;
+  minimized?: boolean;
+  onMinimizedChange?: (minimized: boolean) => void;
 }) {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [dir, setDir] = useState<SortDir>("asc");
@@ -352,6 +362,7 @@ export function StockLists({
   const [noComplete, setNoComplete] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const bandsId = useId();
+  const bodyId = useId();
 
   const materials = useMemo(
     () => buildMaterials(minables, inventory, entries),
@@ -415,6 +426,7 @@ export function StockLists({
       setCap(null);
       return;
     }
+    if (grid.offsetHeight === 0) return;
     const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
     const cell = first.offsetHeight;
     const pitch = cell + gap;
@@ -460,6 +472,7 @@ export function StockLists({
   }, [cap, onCappedChange]);
 
   const collapsed = cap != null && !expanded;
+  const showBody = !minimized;
   const dirLabel =
     sortKey === "name"
       ? dir === "asc"
@@ -473,6 +486,7 @@ export function StockLists({
     <div
       className="stock-lists"
       data-testid="stock-lists"
+      data-minimized={minimized}
       title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
     >
       <div className="stock-searchbar">
@@ -503,6 +517,7 @@ export function StockLists({
             }
           }}
         />
+        {showBody ? (
         <button
           type="button"
           className={bandsOpen ? "stock-seg-btn stock-bands-btn active" : "stock-seg-btn stock-bands-btn"}
@@ -514,7 +529,23 @@ export function StockLists({
         >
           Bands <span aria-hidden="true">{bandsOpen ? "▴" : "▾"}</span>
         </button>
+        ) : null}
+        {onMinimizedChange ? (
+          <button
+            type="button"
+            className="stock-seg-btn stock-minimize-btn"
+            data-testid="stock-minimize"
+            aria-expanded={!minimized}
+            aria-controls={bodyId}
+            aria-label={minimized ? "Expand material dock" : "Minimize material dock"}
+            title={minimized ? "Show the material list again" : "Minimize, keep only the search bar"}
+            onClick={() => onMinimizedChange(!minimized)}
+          >
+            <span aria-hidden="true">{minimized ? "▾" : "▴"}</span>
+          </button>
+        ) : null}
       </div>
+      <div id={bodyId} className="stock-body" hidden={!showBody}>
       <div className="stock-toolbar">
         <div className="stock-controls">
           <div className="stock-seg" role="group" aria-label="Dock mode" data-testid="stock-mode">
@@ -648,6 +679,7 @@ export function StockLists({
           {expanded ? "Show less" : `Show all ${sorted.length} materials`}
         </button>
       ) : null}
+      </div>
     </div>
   );
 }
