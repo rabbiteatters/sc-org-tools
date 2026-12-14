@@ -260,13 +260,20 @@
   gap: var(--space-1);
 }
 
-.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active) {
-  opacity: 0.4;
+.quality-selector-bar .band-chip:not(.active) {
+  border-color: var(--border);
+  background: transparent;
 }
 
-.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active):hover,
-.quality-selector-bar:has(.band-chip.active) .band-chip:not(.active):focus-visible {
-  opacity: 0.85;
+.quality-selector-bar .band-chip:not(.active):hover,
+.quality-selector-bar .band-chip:not(.active):focus-visible {
+  border-color: color-mix(in srgb, var(--b, var(--band-legacy)) 50%, transparent);
+  background: color-mix(in srgb, var(--b, var(--band-legacy)) 10%, transparent);
+}
+
+.quality-selector-bar .band-chip.active {
+  background: color-mix(in srgb, var(--b, var(--band-legacy)) 30%, transparent);
+  box-shadow: 0 0 0 1px var(--b, var(--band-legacy));
 }
 
 .quality-selector-inline-bar .band-chip {
