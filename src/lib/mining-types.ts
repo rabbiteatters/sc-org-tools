@@ -31,29 +31,6 @@ export type MiningEntry = {
   updated_at: string;
 };
 
-export type MaterialSummary = {
-  material_name: string;
-  entry_count: number;
-  total_quantity: number;
-  /** Quality stats cover entries with an ore quality (0-1000); null if none. */
-  avg_quality: number | null;
-  min_quality: number | null;
-  max_quality: number | null;
-  /** Entries still on the legacy purity % scale. */
-  legacy_count: number;
-  /** Entries that were picked up rather than mined. */
-  picked_up_count: number;
-};
-
-/** Haul totals for one quality band (band 0 = legacy purity %, no band). */
-export type QualityBandSummary = {
-  band: number;
-  entry_count: number;
-  total_quantity: number;
-  /** Part of `total_quantity` that was picked up rather than mined. */
-  picked_up_quantity: number;
-};
-
 export type MiningInput = {
   materialName: string;
   materialType?: string;

@@ -106,10 +106,7 @@ try {
   );
   await page.locator("#entry-list .band-group-toggle input").uncheck();
 
-  const sumText = await page
-    .locator('section[aria-labelledby="summary-heading"]')
-    .innerText();
-  assert(/B4/.test(sumText), "summaries should show bands");
+  await page.getByTestId("stock-lists").waitFor({ state: "visible" });
   await openTab("View storage");
   const invText = await page
     .locator('section[aria-labelledby="stock-heading"]')

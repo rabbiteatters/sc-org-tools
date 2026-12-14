@@ -39,13 +39,6 @@ try {
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
   await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
-  const rare = await page.getByTestId("rare-plus-stat").innerText();
-  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
-  if (!(rareTotal > 0) || !/rare\s*[\d.]+/i.test(rare) || !/legendary\s*12/i.test(rare)) {
-    throw new Error(`Unexpected rare+ stat: ${rare}`);
-  }
-  step("rare-plus-stat");
-
   const stockLists = page.getByTestId("stock-lists");
   const refinedRows = await stockLists.getByRole("region", { name: "Refined in storage" }).locator("tbody tr").allInnerTexts();
   const gemRows = await stockLists.getByRole("region", { name: "Gems in storage" }).locator("tbody tr").allInnerTexts();

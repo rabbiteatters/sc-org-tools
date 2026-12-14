@@ -15,7 +15,6 @@ import {
   listInventory,
   sortedCrewmates,
   sortedMining,
-  summarizeByMaterial,
 } from "./queries";
 import { PREVIEW_ORE_QUALITY } from "./ore-quality";
 import type { PreviewState } from "./types";
@@ -54,7 +53,6 @@ function useDerived(state: PreviewState) {
   return useMemo(
     () => ({
       entries: sortedMining(state),
-      byMaterial: summarizeByMaterial(state),
       inventory: listInventory(state),
       crewmates: sortedCrewmates(state),
       reputations: joinedReputations(state),
@@ -86,7 +84,6 @@ export function PreviewMiningPage() {
   return (
     <MiningView
       entries={derived.entries}
-      byMaterial={derived.byMaterial}
       inventory={derived.inventory}
       minables={minables.data}
       oreQuality={PREVIEW_ORE_QUALITY}

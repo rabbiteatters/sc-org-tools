@@ -36,13 +36,9 @@ try {
   if (!body.includes("Quantainium") || !body.includes("710")) {
     throw new Error("Mining entry did not appear after save");
   }
-  if (!body.includes("By material")) {
-    throw new Error("Material summary missing");
-  }
-  const rare = await page.getByTestId("rare-plus-stat").innerText();
-  const rareTotal = Number(rare.match(/in storage\s+([\d.]+)/)?.[1]);
-  if (!(rareTotal >= 12.5) || !/legendary/i.test(rare) || !/epic/i.test(rare)) {
-    throw new Error(`Rare+ stat should count Quantainium stock: ${rare}`);
+  await page.getByRole("heading", { name: "Summary", level: 2 }).waitFor({ state: "visible" });
+  if (await page.getByTestId("stock-lists").getByText("Quantainium").count()) {
+    throw new Error("Raw materials must not appear in the summary lists");
   }
   await page.goto(`${base}/#storage`, { waitUntil: "networkidle" });
   await page.locator("#stock-heading").waitFor({ state: "visible" });

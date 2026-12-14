@@ -1,7 +1,6 @@
 import { MiningEntryList } from "@/components/mining-entry-list";
 import { MiningForm } from "@/components/mining-form";
-import { MiningStats } from "@/components/mining-stats";
-import { MiningSummaries } from "@/components/mining-summaries";
+import { StockLists } from "@/components/mining-stock-lists";
 import { MiningTabs } from "@/components/mining-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -10,13 +9,11 @@ import { StoragePanel } from "@/components/storage-panel";
 import type { InventoryRow } from "@/lib/inventory";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
-import { summarizeByBand } from "@/lib/mining-bands";
-import type { MaterialSummary, MiningEntry } from "@/lib/mining-types";
+import type { MiningEntry } from "@/lib/mining-types";
 import type { OreQualityPayload } from "@/lib/ore-quality-types";
 
 type MiningViewProps = {
   entries: MiningEntry[];
-  byMaterial: MaterialSummary[];
   inventory: InventoryRow[];
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
@@ -25,13 +22,11 @@ type MiningViewProps = {
 
 export function MiningView({
   entries,
-  byMaterial,
   inventory,
   minables,
   oreQuality,
   locations,
 }: MiningViewProps) {
-  const byBand = summarizeByBand(entries);
   return (
     <div className="app-shell">
       <SiteNav active="mining" />
@@ -41,7 +36,13 @@ export function MiningView({
         description="Log each mining run with its in-game quality, quantity and location, then review the entry list and what the org has in storage."
       />
 
-      <MiningStats entries={entries} inventory={inventory} />
+      <Panel
+        headingId="summary-heading"
+        title="Summary"
+        description="Refined materials and gems in storage: highest quality on hand and the quantity at that quality."
+      >
+        <StockLists inventory={inventory} entries={entries} />
+      </Panel>
 
       <MiningTabs
         add={
@@ -59,38 +60,18 @@ export function MiningView({
           </Panel>
         }
         list={
-          <div className="page-grid page-grid-reverse">
-            <div className="page-col">
-              <Panel
-                headingId="runs-heading"
-                title="Entry list"
-                description="Newest first. Edit or delete an entry to correct the record."
-              >
-                <MiningEntryList
-                  entries={entries}
-                  minables={minables}
-                  oreQuality={oreQuality}
-                  locations={locations}
-                />
-              </Panel>
-            </div>
-            <div className="page-col">
-              <Panel
-                headingId="summary-heading"
-                title="Summary"
-                description="Totals by material and quality band."
-              >
-                {byMaterial.length === 0 ? (
-                  <p className="empty-state">
-                    No summary yet. Add an entry to see totals by material and
-                    quality band.
-                  </p>
-                ) : (
-                  <MiningSummaries byMaterial={byMaterial} byBand={byBand} />
-                )}
-              </Panel>
-            </div>
-          </div>
+          <Panel
+            headingId="runs-heading"
+            title="Entry list"
+            description="Newest first. Edit or delete an entry to correct the record."
+          >
+            <MiningEntryList
+              entries={entries}
+              minables={minables}
+              oreQuality={oreQuality}
+              locations={locations}
+            />
+          </Panel>
         }
         storage={
           <Panel
