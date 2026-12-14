@@ -3,18 +3,16 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
 const min = await (await fetch(`${base}/api/minables`)).json();
 const raw = (min.materials ?? []).filter((m) => m.form === "raw").length;
 const refined = (min.materials ?? []).filter((m) => m.form === "refined").length;
-const gem = (min.materials ?? []).filter((m) => m.form === "gem").length;
 const withRarity = (min.materials ?? []).filter(
   (m) => m.rarity && m.rarity !== "unknown",
 ).length;
 console.log(
-  `minables source=${min.source} count=${min.count} raw=${raw} refined=${refined} gem=${gem} rarityKnown=${withRarity} msg=${min.statusMessage}`,
+  `minables source=${min.source} count=${min.count} raw=${raw} refined=${refined} rarityKnown=${withRarity} msg=${min.statusMessage}`,
 );
-if (!raw || !refined || !gem || raw + refined + gem !== min.count) {
+if (!raw || !refined || raw + refined !== min.count) {
   console.error("minables form split missing or inconsistent", {
     raw,
     refined,
-    gem,
     count: min.count,
   });
   process.exit(1);
@@ -25,8 +23,8 @@ if (withRarity < 40) {
 }
 
 const sampleGem = (min.materials ?? []).find((m) => m.name === "Hadanite");
-if (!sampleGem || sampleGem.form !== "gem" || sampleGem.rarity !== "epic") {
-  console.error("Hadanite should be gem / epic", sampleGem);
+if (!sampleGem || sampleGem.form !== "refined" || sampleGem.rarity !== "epic") {
+  console.error("Hadanite should be refined / epic", sampleGem);
   process.exit(1);
 }
 
@@ -51,18 +49,16 @@ const home = await fetch(`${base}/`);
 const homeHtml = await home.text();
 const homeFormOk =
   homeHtml.includes("form-filter-btn") &&
-  homeHtml.includes("Raw (") &&
+  homeHtml.includes("Unrefined (") &&
   homeHtml.includes("Refined (") &&
-  homeHtml.includes("Gems (") &&
-  homeHtml.includes(" raw / ") &&
-  homeHtml.includes(" refined / ") &&
-  homeHtml.includes(" gems)") &&
+  homeHtml.includes(" unrefined / ") &&
+  homeHtml.includes(" refined)") &&
   homeHtml.includes("All rarities");
 console.log(
   `home ${home.status} dark=${homeHtml.includes('data-theme="dark"')} selector=${homeHtml.includes("material-selector")} status=${homeHtml.includes("minables-status")} formSplit=${homeFormOk}`,
 );
 if (!homeFormOk) {
-  console.error("home missing Raw/Refined/Gems/rarity UI markers");
+  console.error("home missing Unrefined/Refined/rarity UI markers");
   process.exit(1);
 }
 

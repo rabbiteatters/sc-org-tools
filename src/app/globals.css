@@ -664,10 +664,6 @@ a {
   --tone: var(--tone-accent);
 }
 
-.form-badge-gem {
-  --tone: var(--tone-gem);
-}
-
 .rarity-badge-common {
   --tone: var(--rarity-common);
 }
@@ -1049,13 +1045,33 @@ a {
 }
 
 .material-selector-option-name .form-badge,
-.material-selector-option-name .rarity-badge {
+.material-selector-option-name .rarity-badge,
+.material-selector-option-meta .form-badge {
   margin-left: var(--space-2);
 }
 
 .material-selector-option-meta {
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.material-state-btn {
+  border: 0;
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.material-state-btn:hover,
+.material-state-btn:focus-visible {
+  filter: brightness(1.25);
+}
+
+.storage-split {
+  display: block;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 
 .material-selector-empty {

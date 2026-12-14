@@ -43,7 +43,7 @@ const HAULS: HaulSeed[] = [
   { material: "Taranite", type: "Refined · Mineral", quantity: 9, quality: 88, location: "Pyro belt", session: "Pyro scout", daysAgo: 4 },
   { material: "Quantainium (Raw)", type: "Raw · Mineral", quantity: 12, quality: 95, location: "Pyro belt", session: "Pyro scout", notes: "Hauled before it destabilised.", daysAgo: 4 },
   { material: "Gold (Ore)", type: "Raw · Metal", quantity: 8, quality: 71, location: "Lyria", session: "Moon hop", daysAgo: 3 },
-  { material: "Hadanite", type: "Gem · Mineral", quantity: 5, quality: 86, location: "Aberdeen", session: "Gem hunt", daysAgo: 2 },
+  { material: "Hadanite", type: "Refined · Mineral", quantity: 5, quality: 86, location: "Aberdeen", session: "Gem hunt", daysAgo: 2 },
   { material: "Aslarite", type: "Refined · Mineral", quantity: 14, quality: 59, location: "Wala", session: "Gem hunt", daysAgo: 1 },
   { material: "Iron", type: "Refined · Metal", quantity: 16, quality: 74, location: "Daymar", session: "Surface run", daysAgo: 1 },
   { material: "Gold (Ore)", type: "Raw · Metal", quantity: 3, quality: 50, pickedUp: true, location: "Port Tressler", session: "Wreck salvage", notes: "Looted from a crate.", daysAgo: 1 },

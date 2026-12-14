@@ -241,7 +241,7 @@ try {
   }
   await page.reload({ waitUntil: "networkidle" });
   await page.getByTestId("storage-detail").waitFor();
-  await page.getByRole("link", { name: "Add entry for this material" }).click();
+  await page.getByRole("link", { name: /^Add (\w+ )?entry( for this material)?$/ }).last().click();
   const prefilled = await page
     .locator('#add-entry input[type="hidden"][name="materialName"]')
     .inputValue();

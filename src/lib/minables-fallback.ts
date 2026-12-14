@@ -47,15 +47,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Metal"
   },
   {
-    "id": "apho-gem-aphorite",
+    "id": "apho-refined-aphorite",
     "name": "Aphorite",
     "code": "APHO",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "rare",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "bery-refined-beryl",
@@ -190,15 +190,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Metal"
   },
   {
-    "id": "doli-gem-dolivine",
+    "id": "doli-refined-dolivine",
     "name": "Dolivine",
     "code": "DOLI",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "rare",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "gold-refined-gold",
@@ -223,15 +223,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Metal"
   },
   {
-    "id": "hada-gem-hadanite",
+    "id": "hada-refined-hadanite",
     "name": "Hadanite",
     "code": "HADA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "epic",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "heph-refined-hephaestanite",
@@ -289,15 +289,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Metal"
   },
   {
-    "id": "jana-gem-janalite",
+    "id": "jana-refined-janalite",
     "name": "Janalite",
     "code": "JANA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "legendary",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "lara-refined-laranite",
@@ -520,81 +520,81 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Mineral"
   },
   {
-    "id": "bera-gem-beradom",
+    "id": "bera-refined-beradom",
     "name": "Beradom",
     "code": "BERA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "rare",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "glac-gem-glacosite",
+    "id": "glac-refined-glacosite",
     "name": "Glacosite",
     "code": "GLAC",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "rare",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "feyn-gem-feynmaline",
+    "id": "feyn-refined-feynmaline",
     "name": "Feynmaline",
     "code": "FEYN",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "epic",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "cari-gem-carinite",
+    "id": "cari-refined-carinite",
     "name": "Carinite",
     "code": "CARI",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "uncommon",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "jacl-gem-jaclium",
+    "id": "jacl-refined-jaclium",
     "name": "Jaclium",
     "code": "JACL",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "form": "gem",
+    "form": "refined",
     "rarity": "legendary",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
-    "id": "sald-gem-saldynium-ore",
+    "id": "sald-raw-saldynium-ore",
     "name": "Saldynium (Ore)",
     "code": "SALD",
     "category": "Mineral",
     "isRaw": false,
     "isPure": false,
-    "form": "gem",
+    "form": "raw",
     "rarity": "legendary",
-    "materialType": "Gem · Mineral"
+    "materialType": "Raw · Mineral"
   },
   {
-    "id": "jaco-gem-jaclium-ore",
+    "id": "jaco-raw-jaclium-ore",
     "name": "Jaclium (Ore)",
     "code": "JACO",
     "category": "Mineral",
     "isRaw": true,
     "isPure": false,
-    "form": "gem",
+    "form": "raw",
     "rarity": "legendary",
-    "materialType": "Gem · Mineral"
+    "materialType": "Raw · Mineral"
   },
   {
     "id": "tino-raw-tin-ore",
@@ -608,15 +608,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Metal"
   },
   {
-    "id": "carp-gem-carinite-pure",
+    "id": "carp-refined-carinite-pure",
     "name": "Carinite (Pure)",
     "code": "CARP",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "form": "gem",
+    "form": "refined",
     "rarity": "uncommon",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "atac-refined-atacamite",
@@ -707,15 +707,15 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Mineral"
   },
   {
-    "id": "sada-gem-sadaryx",
+    "id": "sada-refined-sadaryx",
     "name": "Sadaryx",
     "code": "SADA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "form": "gem",
+    "form": "refined",
     "rarity": "epic",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   },
   {
     "id": "ourw-raw-ouratite-raw",
@@ -729,36 +729,36 @@ export const FALLBACK_MINABLES: MinableMaterial[] = [
     "materialType": "Raw · Minteral"
   },
   {
-    "id": "sada-gem-sadaryx-raw",
+    "id": "sada-raw-sadaryx-raw",
     "name": "Sadaryx (Raw)",
     "code": "SADA",
     "category": "Mineral",
     "isRaw": true,
     "isPure": true,
-    "form": "gem",
+    "form": "raw",
     "rarity": "epic",
-    "materialType": "Gem · Mineral"
+    "materialType": "Raw · Mineral"
   },
   {
-    "id": "carw-gem-caranite-raw",
+    "id": "carw-raw-caranite-raw",
     "name": "Caranite (Raw)",
     "code": "CARW",
     "category": "Mineral",
     "isRaw": true,
     "isPure": true,
-    "form": "gem",
+    "form": "raw",
     "rarity": "unknown",
-    "materialType": "Gem · Mineral"
+    "materialType": "Raw · Mineral"
   },
   {
-    "id": "cara-gem-caranite",
+    "id": "cara-refined-caranite",
     "name": "Caranite",
     "code": "CARA",
     "category": "Mineral",
     "isRaw": false,
     "isPure": true,
-    "form": "gem",
+    "form": "refined",
     "rarity": "unknown",
-    "materialType": "Gem · Mineral"
+    "materialType": "Refined · Mineral"
   }
 ];

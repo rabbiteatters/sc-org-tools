@@ -12,10 +12,14 @@ async function logHaul({ material, type, quantity, quality }) {
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(material);
-  await page
-    .locator(".material-selector-option", { hasText: material })
-    .first()
-    .click();
+  const option = page
+    .locator(".material-selector-option", { hasText: material.replace(/ \((Ore|Raw)\)$/, "") })
+    .first();
+  if (/\((Ore|Raw)\)$/.test(material)) {
+    await option.locator(".material-state-btn.form-badge-raw").click();
+  } else {
+    await option.click();
+  }
   await page.locator("#add-entry h2").click();
   await form.locator('input[name="quantity"]').fill(String(quantity));
   await form.locator('input[name="quality"]').fill(String(quality));
@@ -39,37 +43,34 @@ try {
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
   // Raw filter
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^Raw \(/ }).click();
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^Unrefined \(/ }).click();
   await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
-  const rawOnly = await page
-    .locator(".material-selector-option .form-badge-raw")
+  const optionCount = await page.locator(".material-selector-option").count();
+  const stateChips = await page
+    .locator(".material-selector-option .material-state-btn.form-badge-raw")
     .count();
-  const refinedInRaw = await page
-    .locator(".material-selector-option .form-badge-refined")
-    .count();
-  const gemInRaw = await page
-    .locator(".material-selector-option .form-badge-gem")
-    .count();
-  if (rawOnly < 1 || refinedInRaw > 0 || gemInRaw > 0) {
+  if (optionCount < 1 || stateChips !== optionCount) {
     throw new Error(
-      `Raw filter failed raw=${rawOnly} refined=${refinedInRaw} gem=${gemInRaw}`,
+      `Unrefined filter failed: ${optionCount} options, ${stateChips} unrefined chips`,
     );
   }
 
-  // Gems filter
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^Gems \(/ }).click();
+  // Refined filter keeps gems (they are just refined materials with a marker)
+  await page.locator("#add-entry .form-filter-btn", { hasText: /^Refined \(/ }).click();
   await page.locator("#add-entry .material-selector-control input >> nth=0").click();
   await page.waitForSelector(".material-selector-menu");
-  const gemOnly = await page
-    .locator(".material-selector-option .form-badge-gem")
+  const refinedChips = await page
+    .locator(".material-selector-option .material-state-btn.form-badge-refined")
     .count();
-  const rawInGem = await page
-    .locator(".material-selector-option .form-badge-raw")
+  const refinedGems = await page
+    .locator(".material-selector-option:has(.stock-gem)")
     .count();
-  if (gemOnly < 1 || rawInGem > 0) {
-    throw new Error(`Gems filter failed gem=${gemOnly} raw=${rawInGem}`);
+  if (refinedChips < 1 || refinedGems < 1) {
+    throw new Error(`Refined filter failed refined=${refinedChips} gems=${refinedGems}`);
   }
+  const rawOnly = optionCount;
+  const gemOnly = refinedGems;
 
   // Legendary rarity (with All category)
   await page.locator("#add-entry .form-filter-btn", { hasText: /^All \(/ }).first().click();
@@ -103,7 +104,7 @@ try {
   });
   await logHaul({
     material: "Hadanite",
-    type: "Gem · Mineral",
+    type: "Refined · Mineral",
     quantity: 3,
     quality: 874,
   });
@@ -113,8 +114,11 @@ try {
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })
     .innerText();
-  if (!inventoryText.includes("Aluminum (Ore)")) {
-    throw new Error("Inventory missing Aluminum (Ore)");
+  if (!/Aluminum/.test(inventoryText) || !/Aluminum\s+UNREFINED\s*REFINED/i.test(inventoryText) || !/\d+ unref · \d+ ref/.test(inventoryText)) {
+    throw new Error(`Inventory should show one Aluminum with both states: ${inventoryText}`);
+  }
+  if (/Aluminum \(Ore\)/.test(inventoryText)) {
+    throw new Error("Aluminum variants must not be listed separately");
   }
   if (!inventoryText.includes("Hadanite")) {
     throw new Error("Inventory missing Hadanite gem");
@@ -126,7 +130,7 @@ try {
   if (summaryGems !== 1) {
     throw new Error("Summary gem list missing Hadanite");
   }
-  for (const form of ["raw", "gem"]) {
+  for (const form of ["raw", "refined"]) {
     if ((await page.locator(`.storage-table .form-badge-${form}`).count()) === 0) {
       throw new Error(`Storage list missing ${form} badge`);
     }

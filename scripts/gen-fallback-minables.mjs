@@ -74,9 +74,9 @@ function baseName(name) {
 function classifyForm(name, isRaw) {
   const trimmed = String(name).trim();
   const base = baseName(trimmed);
-  if (GEM_BASE.has(base)) return "gem";
-  if (isRaw) return "raw";
   if (RAW_NAME_RE.test(trimmed)) return "raw";
+  if (GEM_BASE.has(base)) return "refined";
+  if (isRaw) return "raw";
   if (RAW_ONLY.has(trimmed.toLowerCase())) return "raw";
   return "refined";
 }
@@ -87,7 +87,7 @@ function classifyRarity(name) {
 
 function materialTypeForForm(form, category) {
   const cat = String(category || "").trim();
-  const label = form === "raw" ? "Raw" : form === "gem" ? "Gem" : "Refined";
+  const label = form === "raw" ? "Raw" : "Refined";
   return cat ? `${label} · ${cat}` : label;
 }
 
@@ -125,6 +125,6 @@ fs.writeFileSync(
   `${header}${JSON.stringify(materials, null, 2)};\n`,
 );
 console.log(`wrote ${materials.length} fallback minables`);
-const counts = { raw: 0, refined: 0, gem: 0 };
+const counts = { raw: 0, refined: 0 };
 for (const m of materials) counts[m.form] += 1;
 console.log(`forms:`, counts);

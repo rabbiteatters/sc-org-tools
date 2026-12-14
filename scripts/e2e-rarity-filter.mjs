@@ -51,7 +51,7 @@ try {
         `Unknown filter wrong: button=${unknownCount} options=${shown} unknownBadges=${unknownBadges} otherBadges=${otherBadges}`,
       );
     }
-    for (const form of ["Raw", "Refined", "Gems"]) {
+    for (const form of ["Unrefined", "Refined"]) {
       await formButtons.filter({ hasText: new RegExp(`^${form} \\(`) }).click();
       const n = await (await visibleOptions()).count();
       const wrong = await scope

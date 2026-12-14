@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Panel } from "@/components/panel";
 import type { InventoryRow } from "@/lib/inventory";
-import { baseMaterialName, classifyMaterialForm } from "@/lib/material-form";
+import { baseMaterialName, classifyMaterialForm, isGemName } from "@/lib/material-form";
 import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/material-rarity";
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
@@ -105,7 +105,7 @@ function isUnrefinedName(name: string): boolean {
 type Group = { refined: Set<string>; unrefined: Set<string> };
 
 /**
- * One row per material. Refined, gem and unrefined variants ("Quantainium",
+ * One row per material. Refined and unrefined states ("Quantainium",
  * "Quantainium (Raw)", "Jaclium (Ore)") are grouped together. The cell shows
  * the refined stock when there is any, otherwise the unrefined stock, and is
  * empty only when neither is in storage.
@@ -178,7 +178,7 @@ function buildMaterials(
     rows.push({
       key,
       name,
-      isGem: classifyMaterialForm({ name: base }) === "gem",
+      isGem: isGemName(base),
       rarity: classifyMaterialRarity(name),
       refined: refinedNames.length > 0 ? refined : null,
       unrefined: unrefinedNames.length > 0 ? unrefined : null,
@@ -408,7 +408,7 @@ export function StockLists({
     <div
       className="stock-lists"
       data-testid="stock-lists"
-      title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock and gems, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
+      title="Each cell: material, highest quality in storage, quantity in SCU at that quality. Unrefined shows raw/ore stock, Refined shows refined stock, Mixed shows refined and falls back to unrefined (RAW tag) when there is no refined. Greyed out means none."
     >
       <input
         type="search"
@@ -483,7 +483,7 @@ export function StockLists({
         ref={gridRef}
         id={listId}
         className="stock-grid"
-        aria-label="Materials: refined, gems and unrefined"
+        aria-label="Materials: unrefined and refined"
         onFocus={collapsed ? () => onExpandedChange?.(true) : undefined}
       >
         {sorted.map((row) => (

@@ -1,8 +1,17 @@
 "use client";
 
-import { FormSplitList, MaterialBadges } from "@/components/form-split";
+import {
+  MaterialBadges,
+  MaterialStateList,
+  type StateFilter,
+} from "@/components/form-split";
 import { BandChip } from "@/components/quality-band";
 import type { InventoryRow } from "@/lib/inventory";
+import {
+  formLabel,
+  FORM_ORDER,
+  type MaterialGroup,
+} from "@/lib/material-form";
 import type { MaterialQualityStock } from "@/lib/mining-bands";
 import { bandTone } from "@/lib/ore-quality-types";
 
@@ -11,23 +20,42 @@ function formatQty(value: number): string {
 }
 
 function InventoryRowView({
-  row,
-  stock,
+  group,
+  state,
+  stockByMaterial,
 }: {
-  row: InventoryRow;
-  stock: MaterialQualityStock[];
+  group: MaterialGroup<InventoryRow>;
+  state: StateFilter;
+  stockByMaterial: Record<string, MaterialQualityStock[]>;
 }) {
+  const variants = FORM_ORDER.filter(
+    (form) => group[form] != null && (state === "all" || state === form),
+  ).map((form) => ({ form, row: group[form] as InventoryRow }));
+  const stock = variants.flatMap(
+    ({ row }) => stockByMaterial[row.material_name.toLowerCase()] ?? [],
+  );
   return (
     <>
       <span className="summary-name">
-        {row.material_name}
-        <MaterialBadges name={row.material_name} />
+        {group.name}
+        {group.isGem ? (
+          <span className="stock-gem" role="img" aria-label="Gem">
+            ◆
+          </span>
+        ) : null}
+        <MaterialBadges
+          name={group.name}
+          states={variants.map((variant) => variant.form)}
+        />
       </span>
-      <span className="summary-stat">
-        available {formatQty(row.available_quantity)} · logged{" "}
-        {formatQty(row.mined_quantity)} · used in crafts{" "}
-        {formatQty(row.used_quantity)}
-      </span>
+      {variants.map(({ form, row }) => (
+        <span key={form} className="summary-stat">
+          {variants.length > 1 ? `${formLabel(form)}: ` : ""}available{" "}
+          {formatQty(row.available_quantity)} · logged{" "}
+          {formatQty(row.mined_quantity)} · used in crafts{" "}
+          {formatQty(row.used_quantity)}
+        </span>
+      ))}
       {stock.length > 0 ? (
         <span className="inventory-bands" aria-label="Stock by quality band">
           {stock.map((band) => (
@@ -75,14 +103,15 @@ export function InventoryPanel({
   stockByMaterial: Record<string, MaterialQualityStock[]>;
 }) {
   return (
-    <FormSplitList
+    <MaterialStateList
       items={rows}
       getName={(row) => row.material_name}
       emptyMessage="Inventory is empty. Add a mining run to stock it."
-      renderItem={(row) => (
+      renderGroup={(group, state) => (
         <InventoryRowView
-          row={row}
-          stock={stockByMaterial[row.material_name.toLowerCase()] ?? []}
+          group={group}
+          state={state}
+          stockByMaterial={stockByMaterial}
         />
       )}
     />

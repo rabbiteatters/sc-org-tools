@@ -29,10 +29,12 @@ async function pickMaterial(name) {
   const input = form.locator(".material-selector-control input >> nth=0");
   await input.click();
   await input.fill(name);
-  await page
-    .locator(".material-selector-option", { hasText: name })
-    .first()
-    .click();
+  const unrefined = /\((Ore|Raw)\)$/.test(name);
+  const option = page
+    .locator(".material-selector-option", { hasText: name.replace(/ \((Ore|Raw)\)$/, "") })
+    .first();
+  if (unrefined) await option.locator(".material-state-btn.form-badge-raw").click();
+  else await option.click();
 }
 
 async function logHaul({ material, quantity, quality }) {

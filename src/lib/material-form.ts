@@ -1,10 +1,15 @@
-/** Raw / Refined / Gem classification for minables / inventory / summaries. */
+/**
+ * A material is one thing with two states: unrefined (raw/ore) and refined.
+ * Gems are not a third state; they are flagged separately with isGemName and
+ * are unrefined or refined like everything else.
+ */
 
-export type MaterialForm = "raw" | "refined" | "gem";
+export type MaterialForm = "raw" | "refined";
 
 /**
- * UEX / game gemstones (FPS & ROC mining). Kept as their own category —
- * not lumped into Raw metal/mineral ore even when `is_raw=1`.
+ * UEX / game gemstones (FPS & ROC mining). Flagged for display only; a bare
+ * gem name is refined even when UEX sets `is_raw=1`, and only an "(Ore)" or
+ * "(Raw)" suffix makes a gem unrefined.
  */
 export const GEM_NAMES = [
   "Aphorite",
@@ -56,9 +61,8 @@ const GEM_BASE_KEYS = new Set(
 );
 
 const RAW_NAME_RE = /\(\s*(ore|raw)\s*\)/i;
-const RAW_TYPE_RE = /\b(ore|raw)\b/i;
+const RAW_TYPE_RE = /\b(ore|raw|unrefined)\b/i;
 const REFINED_TYPE_RE = /\b(refined|pure|processed)\b/i;
-const GEM_TYPE_RE = /\b(gem|gems|gemstone)\b/i;
 
 /** Strip UEX form suffixes to get the commodity base name. */
 export function baseMaterialName(name: string): string {
@@ -75,15 +79,17 @@ export function isGemName(name: string): boolean {
 }
 
 export function formLabel(form: MaterialForm): string {
-  if (form === "raw") return "Raw";
-  if (form === "gem") return "Gem";
-  return "Refined";
+  return form === "raw" ? "Unrefined" : "Refined";
 }
 
-/** Plural / filter-tab label (Raw / Refined / Gems). */
+/** Filter-tab label (Unrefined / Refined). */
 export function formFilterLabel(form: MaterialForm): string {
-  if (form === "gem") return "Gems";
   return formLabel(form);
+}
+
+/** Stored in mining_entries.material_type; "Raw" is kept so existing rows still match. */
+function storedTypeLabel(form: MaterialForm): string {
+  return form === "raw" ? "Raw" : "Refined";
 }
 
 export function materialTypeForForm(
@@ -91,21 +97,19 @@ export function materialTypeForForm(
   category?: string | null,
 ): string {
   const cat = category?.trim();
-  if (cat) return `${formLabel(form)} · ${cat}`;
-  return formLabel(form);
+  if (cat) return `${storedTypeLabel(form)} · ${cat}`;
+  return storedTypeLabel(form);
 }
-
 /**
- * Classify a material as raw, refined, or gem.
+ * Classify a material as unrefined ("raw") or refined.
  *
  * Priority:
- * 1. Known gem names (and base-name variants) → gem
- * 2. Stored `materialType` with gem keywords → gem
- * 3. Explicit UEX flags when provided (`isRaw` / `isPure` — raw wins)
- * 4. Name suffixes like "(Ore)" / "(Raw)" (covers UEX flag mismatches)
- * 5. Known raw-only commodity names (non-gem)
- * 6. Stored `materialType` keywords (Raw / Ore / Refined / Pure)
- * 7. Default: refined (matches UEX bare metal/mineral names used in craft recipes)
+ * 1. "(Ore)" / "(Raw)" name suffix → unrefined (covers gems and UEX flag mismatches)
+ * 2. Known gem names without that suffix → refined
+ * 3. Explicit UEX `isRaw` flag → unrefined
+ * 4. Known raw-only commodity names → unrefined
+ * 5. Stored `materialType` keywords (Raw / Ore / Unrefined / Refined / Pure)
+ * 6. Default: refined (matches UEX bare metal/mineral names used in craft recipes)
  */
 export function classifyMaterialForm(input: {
   name: string;
@@ -114,45 +118,67 @@ export function classifyMaterialForm(input: {
   isPure?: boolean | null;
 }): MaterialForm {
   const name = input.name.trim();
-  if (isGemName(name)) return "gem";
-
-  const type = input.materialType?.trim() ?? "";
-  if (type && GEM_TYPE_RE.test(type)) return "gem";
+  if (RAW_NAME_RE.test(name)) return "raw";
+  if (isGemName(name)) return "refined";
 
   if (input.isRaw === true) return "raw";
-
-  if (RAW_NAME_RE.test(name)) return "raw";
   if (RAW_ONLY_KEYS.has(name.toLowerCase())) return "raw";
 
+  const type = input.materialType?.trim() ?? "";
   if (type) {
-    // Legacy "Ore" labels migrate to Raw
-    if (RAW_TYPE_RE.test(type) && !/^refined\b/i.test(type) && !GEM_TYPE_RE.test(type)) {
-      return "raw";
-    }
+    if (RAW_TYPE_RE.test(type) && !/^refined\b/i.test(type)) return "raw";
     if (REFINED_TYPE_RE.test(type)) return "refined";
-    // Legacy UEX-derived types like "Metal" / "Mineral" without raw → refined
-    if (!RAW_TYPE_RE.test(type)) return "refined";
   }
-
-  if (input.isPure === true) return "refined";
-
   return "refined";
 }
-
 export function partitionByForm<T>(
   items: T[],
   getForm: (item: T) => MaterialForm,
-): { raw: T[]; refined: T[]; gem: T[] } {
+): { raw: T[]; refined: T[] } {
   const raw: T[] = [];
   const refined: T[] = [];
-  const gem: T[] = [];
   for (const item of items) {
-    const form = getForm(item);
-    if (form === "raw") raw.push(item);
-    else if (form === "gem") gem.push(item);
-    else refined.push(item);
+    (getForm(item) === "raw" ? raw : refined).push(item);
   }
-  return { raw, refined, gem };
+  return { raw, refined };
 }
 
-export const FORM_ORDER: MaterialForm[] = ["raw", "refined", "gem"];
+export const FORM_ORDER: MaterialForm[] = ["raw", "refined"];
+
+/** One material with its (up to two) states, keyed by base name. */
+export type MaterialGroup<T> = {
+  key: string;
+  name: string;
+  isGem: boolean;
+  raw: T | null;
+  refined: T | null;
+};
+
+/**
+ * Collapse variants ("Quantainium", "Quantainium (Raw)", "Jaclium (Ore)") into
+ * one group per material. When several items share a state, the first wins.
+ */
+export function groupByMaterial<T>(
+  items: T[],
+  getName: (item: T) => string,
+  getForm: (item: T) => MaterialForm = (item) =>
+    classifyMaterialForm({ name: getName(item) }),
+): MaterialGroup<T>[] {
+  const groups = new Map<string, MaterialGroup<T>>();
+  for (const item of items) {
+    const name = getName(item);
+    const base = baseMaterialName(name);
+    const key = base.toLowerCase();
+    const group = groups.get(key) ?? {
+      key,
+      name: base,
+      isGem: isGemName(base),
+      raw: null,
+      refined: null,
+    };
+    const form = getForm(item);
+    if (group[form] == null) group[form] = item;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}

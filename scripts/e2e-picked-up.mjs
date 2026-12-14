@@ -29,8 +29,9 @@ try {
   await materialInput.click();
   await materialInput.fill("Iron (Ore)");
   await page
-    .locator(".material-selector-option", { hasText: "Iron (Ore)" })
+    .locator(".material-selector-option", { hasText: "Iron" })
     .first()
+    .locator(".material-state-btn.form-badge-raw")
     .click();
   await page.locator("#add-entry h2").click();
 
@@ -113,7 +114,7 @@ try {
 
   await openTab("View storage");
   await page
-    .locator("#storage .storage-link", { hasText: "Iron (Ore)" })
+    .locator("#storage .storage-link", { hasText: "Iron" })
     .first()
     .click();
   const stock = await page.getByTestId("storage-detail").innerText();
