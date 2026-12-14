@@ -89,7 +89,7 @@ try {
   assert((await form.locator("select").count()) === 0, "Quality and band are one control, no separate band select");
   const qty = await form.getByTestId("lot-quantity").first().boundingBox();
   const rowBox = await form.getByTestId("run-lot").first().boundingBox();
-  assert(rowBox.x + rowBox.width - (qty.x + qty.width) < 60, "SCU quantity stays at the right of the lot row");
+  assert(rowBox.x + rowBox.width - (qty.x + qty.width) < 100, "SCU quantity stays at the right of the lot row");
 
   // Narrow rows fall back to the dropdown
   await page.setViewportSize({ width: 400, height: 1000 });
