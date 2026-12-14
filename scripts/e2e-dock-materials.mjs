@@ -120,6 +120,16 @@ try {
     if (layout.sameLine !== layout.stockedCells) fail(`Quality and quantity should share a line at ${width}px: ${JSON.stringify(layout)}`);
     if (layout.overflow) fail(`Quantity overflows at ${width}px: ${JSON.stringify(layout)}`);
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const part of [".stock-qty", ".stock-quality", ".stock-name-text"]) {
+    await page.evaluate(() => { location.hash = ""; });
+    const cell = dock.locator("li.stock-cell:not(.stock-cell-empty)").first();
+    const target = await cell.locator(".stock-name").getAttribute("href");
+    const box = await cell.locator(part).first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const hash = await page.evaluate(() => location.hash);
+    if (hash !== target) fail(`Clicking ${part} should open ${target}, got ${hash}`);
+  }
   console.log(JSON.stringify({
     ok: true,
     materials: mixedNames.length,

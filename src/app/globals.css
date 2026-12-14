@@ -1988,6 +1988,21 @@ a {
 .stock-cell:hover {
   background: var(--surface-hover);
 }
+
+.stock-cell {
+  position: relative;
+}
+
+.stock-cell .stock-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.stock-cell:has(.stock-name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .stock-cell-empty,
 .stock-cell-unrefined {
   color: var(--text-muted);
