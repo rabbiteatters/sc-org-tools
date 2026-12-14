@@ -12,7 +12,7 @@ export type CategoryNode = {
   children: CategoryNode[];
 };
 
-export type CategoryTab = "materials" | "loot" | "crafted";
+export type ItemKind = "material" | "loot" | "crafted";
 
 const OTHER_MATERIALS = new Set([
   "inert materials",
@@ -23,12 +23,10 @@ const OTHER_MATERIALS = new Set([
 ]);
 
 const GROUP_ORDER = [
-  "Ore",
-  "Gems",
-  "Other materials",
-  "Weapons",
   "Armor",
+  "Weapons",
   "Ship components",
+  "Materials",
   "Creature & flora",
   "Currency & medals",
   "Consumables",
@@ -59,18 +57,19 @@ const SUB_ORDER: Record<string, string[]> = {
     "Other armor",
   ],
   "Ship components": ["Ship weapons", "Ore pods", "Tractor beams", "Coolers & systems"],
+  Materials: ["Ore", "Gems", "Other"],
 };
 
 function materialCategory(name: string): ItemCategory {
   const lower = name.trim().toLowerCase();
-  if (isGemName(name)) return { group: "Gems", sub: null };
-  if (OTHER_MATERIALS.has(lower)) return { group: "Other materials", sub: null };
-  return { group: "Ore", sub: null };
+  if (isGemName(name)) return { group: "Materials", sub: "Gems" };
+  if (OTHER_MATERIALS.has(lower)) return { group: "Materials", sub: "Other" };
+  return { group: "Materials", sub: "Ore" };
 }
 
 /** Derives an in-game style category from an item name; item types are not in the data. */
-export function categorizeItem(name: string, tab: CategoryTab): ItemCategory {
-  if (tab === "materials") return materialCategory(name);
+export function categorizeItem(name: string, kind: ItemKind): ItemCategory {
+  if (kind === "material") return materialCategory(name);
   const n = name.trim().toLowerCase();
 
   if (/\((\d+) ?cap\)|\bmagazine\b|\bbattery\b|\bammo\b(?! carrier)/.test(n)) {
@@ -107,7 +106,7 @@ export function categorizeItem(name: string, tab: CategoryTab): ItemCategory {
   if (/cannon|repeater|gatling|scattergun|mass driver/.test(n)) {
     return { group: "Ship components", sub: "Ship weapons" };
   }
-  if (tab === "crafted" && (!/\s/.test(n) || /-star( ex| sl| xl)?$/.test(n))) {
+  if (kind === "crafted" && (!/\s/.test(n) || /-star( ex| sl| xl)?$/.test(n))) {
     return { group: "Ship components", sub: "Coolers & systems" };
   }
   return { group: "Other", sub: null };
@@ -119,11 +118,11 @@ export function categoryKey(category: ItemCategory): string {
 
 export function matchesCategory(
   name: string,
-  tab: CategoryTab,
+  kind: ItemKind,
   selected: CategoryKey,
 ): boolean {
   if (!selected) return true;
-  const key = categoryKey(categorizeItem(name, tab));
+  const key = categoryKey(categorizeItem(name, kind));
   return key === selected || key.startsWith(`${selected}/`);
 }
 
@@ -133,10 +132,10 @@ function orderIndex(order: string[] | undefined, label: string): number {
 }
 
 /** Category tree with item counts; empty groups are omitted. */
-export function buildCategoryTree(names: string[], tab: CategoryTab): CategoryNode[] {
+export function buildCategoryTree(items: { name: string; kind: ItemKind }[]): CategoryNode[] {
   const groups = new Map<string, { count: number; subs: Map<string, number> }>();
-  for (const name of names) {
-    const { group, sub } = categorizeItem(name, tab);
+  for (const { name, kind } of items) {
+    const { group, sub } = categorizeItem(name, kind);
     const entry = groups.get(group) ?? { count: 0, subs: new Map() };
     entry.count += 1;
     if (sub) entry.subs.set(sub, (entry.subs.get(sub) ?? 0) + 1);

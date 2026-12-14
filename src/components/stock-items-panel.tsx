@@ -7,11 +7,15 @@ import { useMiningSearch } from "@/components/mining-search";
 import type { Crewmate } from "@/lib/faction-types";
 import type { InventoryRow } from "@/lib/inventory";
 import { matchesCategory, type CategoryKey } from "@/lib/item-category";
+import { baseMaterialName, isGemName } from "@/lib/material-form";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
+import { classifyMaterialRarity } from "@/lib/material-rarity";
 import type { Holding, StockCategory } from "@/lib/stock-types";
 
 type ItemRow = {
+  key: string;
   name: string;
+  kind: StockCategory;
   available: number;
   used: number;
   holdings: Holding[];
@@ -52,40 +56,27 @@ function compareItems(a: ItemRow, b: ItemRow, mode: SortMode): number {
   }
 }
 
-const CATEGORY_COPY: Record<
-  Exclude<StockCategory, "material">,
-  { singular: string; plural: string; help: string }
-> = {
-  loot: {
-    singular: "loot item",
-    plural: "loot items",
-    help: "Armour, weapons, drops and scrip the Wikelo recipes ask for. Add what members hold and share it.",
-  },
-  crafted: {
-    singular: "crafted item",
-    plural: "crafted items",
-    help: "Every blueprint output. Completing a craft adds the item to storage automatically.",
-  },
-};
+export type StorageItem = { name: string; kind: StockCategory };
 
-/** Storage table for lootable and craftable items, with holders and sharing. */
+function itemKey(name: string, kind: StockCategory): string {
+  return (kind === "material" ? baseMaterialName(name) : name.trim()).toLowerCase();
+}
+
+/** One table for every kind of stored item: materials, loot and crafted gear, with holders and sharing. */
 export function StockItemsPanel({
-  category,
-  catalogNames,
+  items,
   inventory,
   holdings,
   crewmates,
   itemCategory = null,
 }: {
-  category: Exclude<StockCategory, "material">;
-  /** Sidebar category (see item-category.ts); null shows everything. */
-  itemCategory?: CategoryKey;
-  catalogNames: string[];
+  items: StorageItem[];
   inventory: InventoryRow[];
   holdings: Holding[];
   crewmates: Crewmate[];
+  /** Sidebar category (see item-category.ts); null shows everything. */
+  itemCategory?: CategoryKey;
 }) {
-  const copy = CATEGORY_COPY[category];
   const query = useMiningSearch()?.query ?? "";
   const [showEmpty, setShowEmpty] = useState(true);
   const [sharedOnly, setSharedOnly] = useState(false);
@@ -93,58 +84,70 @@ export function StockItemsPanel({
   const [sortMode, setSortMode] = useState<SortMode>("stock");
 
   const rows = useMemo(() => {
-    const byName = new Map<string, ItemRow>();
-    const row = (name: string): ItemRow => {
-      const key = name.toLowerCase();
-      const existing = byName.get(key) ?? {
-        name,
+    const byKey = new Map<string, ItemRow>();
+    const row = (name: string, kind: StockCategory): ItemRow => {
+      const key = itemKey(name, kind);
+      const existing = byKey.get(key) ?? {
+        key,
+        name: kind === "material" ? baseMaterialName(name) : name.trim(),
+        kind,
         available: 0,
         used: 0,
         holdings: [],
         sharedQuantity: 0,
       };
-      byName.set(key, existing);
+      byKey.set(key, existing);
       return existing;
     };
-    for (const name of catalogNames) row(name);
+    for (const item of items) row(item.name, item.kind);
     for (const holding of holdings) {
-      const entry = row(holding.itemName);
+      const entry = row(holding.itemName, holding.category);
       entry.holdings.push(holding);
       if (holding.shared) entry.sharedQuantity += holding.quantity;
     }
     for (const item of inventory) {
-      const entry = byName.get(item.material_name.toLowerCase());
+      const entry =
+        byKey.get(baseMaterialName(item.material_name).toLowerCase()) ??
+        byKey.get(item.material_name.trim().toLowerCase());
       if (!entry) continue;
-      entry.available = item.available_quantity;
-      entry.used = item.used_quantity;
+      entry.available += item.available_quantity;
+      entry.used += item.used_quantity;
     }
-    return [...byName.values()];
-  }, [catalogNames, holdings, inventory]);
-
+    return [...byKey.values()];
+  }, [items, holdings, inventory]);
   const emptyCount = rows.filter((r) => r.available <= 0).length;
   const visible = useMemo(() => {
     const search = parseSearch(query);
     return rows
-      .filter((r) => matchesCategory(r.name, category, itemCategory))
+      .filter((r) => matchesCategory(r.name, r.kind, itemCategory))
       .filter((r) => showEmpty || r.available > 0)
       .filter((r) => !sharedOnly || r.sharedQuantity > 0)
       .filter((r) =>
         matchesMaterialSearch(
-          { name: r.name, rarity: "unknown", quality: null, isGem: false },
+          r.kind === "material"
+            ? {
+                name: r.name,
+                rarity: classifyMaterialRarity(r.name),
+                quality: null,
+                isGem: isGemName(r.name),
+              }
+            : { name: r.name, rarity: "unknown", quality: null, isGem: false },
           search,
         ),
       )
       .sort((a, b) => compareItems(a, b, sortMode));
-  }, [rows, query, showEmpty, sharedOnly, itemCategory, category, sortMode]);
+  }, [rows, query, showEmpty, sharedOnly, itemCategory, sortMode]);
 
   const selectedRow = selected
-    ? rows.find((r) => r.name.toLowerCase() === selected.toLowerCase())
+    ? rows.find((r) => r.key === selected)
     : undefined;
 
   return (
     <div className="storage" data-detail={selected ? "open" : "closed"}>
       <div className="storage-list-pane">
-        <p className="help-text">{copy.help}</p>
+        <p className="help-text">
+          Everything the org holds or could hold. Pick an item to see who holds it, add stock and share it with the guild.
+        </p>
         <div className="storage-toolbar">
           <div className="filter-group" role="group" aria-label="Filters">
             <span className="filter-label">Show</span>
@@ -182,10 +185,10 @@ export function StockItemsPanel({
           </label>
         </div>
         <p className="help-text" role="status" data-testid="items-count">
-          {visible.length} {visible.length === 1 ? copy.singular : copy.plural}
+          {visible.length} {visible.length === 1 ? "item" : "items"}
         </p>
         {visible.length === 0 ? (
-          <p className="empty-state">No {copy.plural} match these filters or the search.</p>
+          <p className="empty-state">No items match these filters or the search.</p>
         ) : (
           <div className="data-table-wrap">
             <table className="data-table storage-table" data-testid="items-table">
@@ -204,11 +207,11 @@ export function StockItemsPanel({
                   ];
                   return (
                     <tr
-                      key={item.name}
+                      key={item.key}
                       className="storage-row"
-                      data-selected={selectedRow?.name === item.name || undefined}
+                      data-selected={selectedRow?.key === item.key || undefined}
                       data-empty={item.available <= 0 || undefined}
-                      onClick={() => setSelected(item.name)}
+                      onClick={() => setSelected(item.key)}
                     >
                       <td>
                         <button
@@ -216,7 +219,7 @@ export function StockItemsPanel({
                           className="storage-link link-button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            setSelected(item.name);
+                            setSelected(item.key);
                           }}
                         >
                           {item.name}
@@ -269,7 +272,7 @@ export function StockItemsPanel({
             />
             <h4 className="detail-heading">Add stock</h4>
             <AddStockForm
-              category={category}
+              category={selectedRow?.kind ?? "loot"}
               itemName={selectedRow?.name ?? selected}
               crewmates={crewmates}
             />

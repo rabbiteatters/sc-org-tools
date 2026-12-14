@@ -6,15 +6,14 @@ import { CategorySidebar } from "@/components/category-sidebar";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
-import { SharedStockPanel } from "@/components/shared-stock-panel";
 import { SiteNav } from "@/components/site-nav";
-import { StockItemsPanel } from "@/components/stock-items-panel";
+import { StockItemsPanel, type StorageItem } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
 import type { Crewmate } from "@/lib/faction-types";
 import { buildHoldings, materialInventory } from "@/lib/holdings";
+import type { InventoryRow } from "@/lib/inventory";
 import { buildCategoryTree, type CategoryKey } from "@/lib/item-category";
 import { baseMaterialName } from "@/lib/material-form";
-import type { InventoryRow } from "@/lib/inventory";
 import type { MiningEntry } from "@/lib/mining-types";
 import type { StockItem } from "@/lib/stock-types";
 
@@ -32,26 +31,10 @@ type StorageViewProps = {
   craftedNames: string[];
 };
 
-type StorageTab = "materials" | "loot" | "crafted" | "shared";
-
-const TABS: { key: StorageTab; label: string }[] = [
-  { key: "materials", label: "Materials" },
-  { key: "loot", label: "Loot" },
-  { key: "crafted", label: "Crafted" },
-  { key: "shared", label: "Shared" },
-];
-
 const SEARCH_HINT =
-  "Ranges: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · common + uncommon or common, uncommon = either · or / not: gems not common, epic or >900";
+  "Plain words match the item name. For materials: rare+ epic- (above / below) · rare++ epic-- (inclusive) · >900 <500 700-900 common-rare · b5+ b3-b6 · ore / gems · or / not: gems not common, epic or >900";
 
-const PLACEHOLDERS: Record<StorageTab, string> = {
-  materials: "Search materials: Quantainium, Legendary, rare+, >900…",
-  loot: "Search loot items: Yormandi, scrip, medal…",
-  crafted: "Search crafted items: rifle, helmet, cannon…",
-  shared: "Search shared stock…",
-};
-
-function StorageSearch({ tab }: { tab: StorageTab }) {
+function StorageSearch() {
   const search = useMiningSearch();
   return (
     <div className="stock-searchbar storage-search-bar">
@@ -59,8 +42,8 @@ function StorageSearch({ tab }: { tab: StorageTab }) {
         type="search"
         className="stock-search"
         data-testid="storage-search"
-        placeholder={PLACEHOLDERS[tab]}
-        title={tab === "materials" ? SEARCH_HINT : "Plain words match the item name."}
+        placeholder="Search storage: Quantainium, rifle, helmet, rare+…"
+        title={SEARCH_HINT}
         aria-label="Filter storage"
         autoComplete="off"
         autoCapitalize="off"
@@ -81,36 +64,31 @@ export function StorageView({
   lootNames,
   craftedNames,
 }: StorageViewProps) {
-  const [tab, setTab] = useState<StorageTab>("materials");
-  const [categories, setCategories] = useState<Record<string, CategoryKey>>({});
+  const [category, setCategory] = useState<CategoryKey>(null);
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
   const materials = useMemo(
     () => materialInventory(inventory, stock, entries),
     [inventory, stock, entries],
   );
-  const catalogByTab = useMemo(() => {
-    const materialSet = new Map<string, string>();
-    for (const name of [...materialNames, ...materials.map((row) => row.material_name)]) {
-      const base = baseMaterialName(name);
-      materialSet.set(base.toLowerCase(), base);
-    }
-    return {
-      materials: [...materialSet.values()],
-      loot: lootNames,
-      crafted: craftedNames,
+
+  const items = useMemo<StorageItem[]>(() => {
+    const seen = new Set<string>();
+    const list: StorageItem[] = [];
+    const add = (name: string, kind: StorageItem["kind"]) => {
+      const key = (kind === "material" ? baseMaterialName(name) : name.trim()).toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      list.push({ name: kind === "material" ? baseMaterialName(name) : name.trim(), kind });
     };
+    for (const name of materialNames) add(name, "material");
+    for (const row of materials) add(row.material_name, "material");
+    for (const name of lootNames) add(name, "loot");
+    for (const name of craftedNames) add(name, "crafted");
+    return list;
   }, [materialNames, materials, lootNames, craftedNames]);
-  const trees = useMemo(
-    () => ({
-      materials: buildCategoryTree(catalogByTab.materials, "materials"),
-      loot: buildCategoryTree(catalogByTab.loot, "loot"),
-      crafted: buildCategoryTree(catalogByTab.crafted, "crafted"),
-    }),
-    [catalogByTab],
-  );
-  const itemTab = tab === "shared" ? null : tab;
-  const selectedCategory = itemTab ? (categories[itemTab] ?? null) : null;
-  const sharedCount = holdings.filter((h) => h.shared && h.holderId).length;
+
+  const tree = useMemo(() => buildCategoryTree(items), [items]);
+  const inMaterials = category === "Materials" || (category?.startsWith("Materials/") ?? false);
 
   return (
     <MiningSearchProvider>
@@ -123,65 +101,35 @@ export function StorageView({
         />
 
         <Panel headingId="org-storage-heading" title="All items">
-          <div className="view-switch" role="tablist" aria-label="Storage categories">
-            {TABS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                id={`storage-tab-${item.key}`}
-                aria-selected={tab === item.key}
-                aria-controls="storage-tabpanel"
-                className={tab === item.key ? "btn-primary" : "btn-secondary"}
-                onClick={() => setTab(item.key)}
-              >
-                {item.label}
-                {item.key === "shared" ? ` (${sharedCount})` : ""}
-              </button>
-            ))}
-          </div>
+          <StorageSearch />
 
-          <StorageSearch tab={tab} />
-
-          <div className="storage-browser" data-sidebar={itemTab ? "" : undefined}>
-            {itemTab ? (
-              <CategorySidebar
-                label={`${TABS.find((item) => item.key === itemTab)?.label} categories`}
-                tree={trees[itemTab]}
-                total={catalogByTab[itemTab].length}
-                selected={selectedCategory}
-                onSelect={(key) => setCategories((current) => ({ ...current, [itemTab]: key }))}
-              />
-            ) : null}
-            <div
-              id="storage-tabpanel"
-              role="tabpanel"
-              aria-labelledby={`storage-tab-${tab}`}
-            >
-              {tab === "materials" ? (
+          <div className="storage-browser" data-sidebar="">
+            <CategorySidebar
+              label="Storage categories"
+              tree={tree}
+              total={items.length}
+              selected={category}
+              onSelect={setCategory}
+            />
+            <div id="storage-results">
+              {inMaterials ? (
                 <StoragePanel
                   inventory={materials}
                   entries={entries}
                   catalogNames={materialNames}
                   holdings={holdings}
                   crewmates={crewmates}
-                  category={selectedCategory}
+                  category={category}
                 />
-              ) : null}
-              {tab === "loot" || tab === "crafted" ? (
+              ) : (
                 <StockItemsPanel
-                  key={tab}
-                  category={tab}
-                  catalogNames={tab === "loot" ? lootNames : craftedNames}
+                  items={items}
                   inventory={inventory}
-                  holdings={holdings.filter((h) => h.category === tab)}
+                  holdings={holdings}
                   crewmates={crewmates}
-                  itemCategory={selectedCategory}
+                  itemCategory={category}
                 />
-              ) : null}
-              {tab === "shared" ? (
-                <SharedStockPanel holdings={holdings} crewmates={crewmates} />
-              ) : null}
+              )}
             </div>
           </div>
         </Panel>

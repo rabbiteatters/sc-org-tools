@@ -17,6 +17,8 @@ try {
   await page.goto(`${base}/`, { waitUntil: "networkidle", timeout: 120_000 });
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Storage", exact: true }).click();
   await page.waitForURL(/\/storage\/?$/);
+  await page.getByTestId("items-table").waitFor();
+  await page.getByTestId("category-sidebar").getByRole("button", { name: /^Materials\s*\d+$/ }).click();
   await page.getByTestId("storage-table").waitFor();
 
   assert(/Org storage/.test(await page.locator("h1").innerText()), "Storage page heading missing");

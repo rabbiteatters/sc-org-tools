@@ -1772,11 +1772,6 @@ a {
   text-align: left;
 }
 
-.shared-stock {
-  display: grid;
-  gap: var(--space-3);
-}
-
 .storage-search-bar {
   margin-bottom: var(--space-3);
 }

@@ -580,7 +580,7 @@ export function StoragePanel({
     const search = parseSearch(query);
     return rows
       .filter((row) => showUsedUp || row.available > 0)
-      .filter((row) => matchesCategory(row.material.name, "materials", category))
+      .filter((row) => matchesCategory(row.material.name, "material", category))
       .filter((row) => {
         if (rarityFilter === "all") return true;
         if (rarityFilter === "rare-plus") return RARE_PLUS.includes(row.material.rarity);
