@@ -1977,6 +1977,12 @@ a {
   font-weight: 600;
 }
 
+.stock-band {
+  display: none;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+
 .stock-qty {
   grid-area: qty;
   white-space: nowrap;
@@ -2010,6 +2016,14 @@ a {
 
   .stock-qty {
     text-align: left;
+  }
+
+  .stock-q {
+    display: none;
+  }
+
+  .stock-band {
+    display: inline-flex;
   }
 
   /* Too little room: keep name, quality and quantity, drop the rest. The unit

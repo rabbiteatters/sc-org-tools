@@ -8,6 +8,7 @@ import { RARITY_ORDER, classifyMaterialRarity, rarityLabel } from "@/lib/materia
 import type { MaterialRarity } from "@/lib/material-rarity";
 import type { MinablesPayload } from "@/lib/minable-types";
 import type { MiningEntry } from "@/lib/mining-types";
+import { bandForQuality, bandLabel, bandTone } from "@/lib/ore-quality-types";
 
 type StockMode = "unrefined" | "refined" | "mixed";
 
@@ -523,7 +524,10 @@ export function StockLists({
             </a>
             <span className="stock-quality">
               {row.bestQuality != null ? (
-                <span className="stock-q" title={`Quality ${row.bestQuality}`}>{row.bestQuality}Q</span>
+                <>
+<span className="stock-q" title={`Quality ${row.bestQuality}`}>{row.bestQuality}Q</span>
+<span className={`stock-band band-badge ${bandTone(bandForQuality(row.bestQuality).band)}`} title={`Quality ${row.bestQuality}`}>{bandLabel(bandForQuality(row.bestQuality).band)}</span>
+</>
               ) : (
                 "–"
               )}
