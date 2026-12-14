@@ -61,6 +61,27 @@ try {
   assert(overflow <= 0, `No horizontal overflow at 390px (${overflow})`);
   assert(!(await dock.locator(".stock-grid").isVisible()), "Minimized at 390px");
 
+  // Bands reference fits the dock width instead of scrolling sideways.
+  await toggle.click();
+  await dock.getByTestId("stock-bands-toggle").click();
+  const ref = dock.getByTestId("stock-band-ref");
+  const refBox = await ref.boundingBox();
+  const chipBoxes = await ref.locator("li").evaluateAll((items) =>
+    items.map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { left: rect.left, right: rect.right };
+    }),
+  );
+  assert(chipBoxes.length === 8, "Eight band chips in the reference");
+  assert(
+    chipBoxes.every((box) => box.left >= refBox.x - 1 && box.right <= refBox.x + refBox.width + 1),
+    "Band reference chips stay inside the dock at 390px",
+  );
+  assert(
+    (await ref.evaluate((node) => node.scrollWidth <= node.clientWidth)),
+    "Band reference does not scroll horizontally",
+  );
+
   if (errors.length) throw new Error(`Page errors: ${errors.join(" | ")}`);
   console.log(JSON.stringify({ ok: true }));
 } catch (error) {

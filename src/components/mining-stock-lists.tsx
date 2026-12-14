@@ -312,7 +312,10 @@ export function StockDock(props: StockProps) {
   const [minimized, setMinimized] = useState(false);
   const listId = useId();
   return (
-    <section className="stock-dock" aria-labelledby="dock-heading">
+    <section
+      className={minimized ? "stock-dock stock-dock-minimized" : "stock-dock"}
+      aria-labelledby="dock-heading"
+    >
       <h2 id="dock-heading" className="sr-only">
         Material stock
       </h2>
