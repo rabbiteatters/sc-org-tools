@@ -709,6 +709,13 @@ export function StoragePanel({
   const shared = useMiningSearch();
   const query = shared?.query ?? "";
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (id: string) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [listOrder, setListOrder] = useState<MaterialSort>(DEFAULT_MATERIAL_SORT);
   const dockSort = nameRaritySort ? { sort: listOrder, setSort: setListOrder } : null;
   const dockOrder = dockSort?.sort;
@@ -1069,15 +1076,28 @@ export function StoragePanel({
                   })}
                 </tbody>
               ) : groups.map((group) => (
-                <tbody key={group.key} data-grouped={group.label ? true : undefined} data-group={group.key}>
+                <tbody
+                  key={group.key}
+                  data-grouped={group.label ? true : undefined}
+                  data-group={group.key}
+                  data-collapsed={collapsedGroups.has(`${groupBy}:${group.key}`) || undefined}
+                >
                   {group.label ? (
                     <tr className="storage-group-row">
                       <th scope="rowgroup" colSpan={columnCount} data-testid="storage-group-label">
-                        {group.label} <span className="th-count">{group.rows.length}</span>
+                        <button
+                          type="button"
+                          className="storage-group-toggle"
+                          data-testid="storage-group-toggle"
+                          aria-expanded={!collapsedGroups.has(`${groupBy}:${group.key}`)}
+                          onClick={() => toggleGroup(`${groupBy}:${group.key}`)}
+                        >
+                          {group.label} <span className="th-count">{group.rows.length}</span>
+                        </button>
                       </th>
                     </tr>
                   ) : null}
-                  {group.rows.map((row) => {
+                  {(collapsedGroups.has(`${groupBy}:${group.key}`) ? [] : group.rows).map((row) => {
                     const { material } = row;
                     return (
                       <tr

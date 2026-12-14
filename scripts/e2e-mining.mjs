@@ -503,6 +503,17 @@ try {
   await page.getByTestId("storage-group-state").click();
   const stateGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, "").toLowerCase());
   if (!stateGroups.includes("unrefined") || !stateGroups.includes("refined")) throw new Error(`State groups: ${stateGroups}`);
+  const stateToggle = page.getByTestId("storage-group-toggle").first();
+  const stateBody = page.locator("#storage tbody[data-group]").first();
+  const stateRowsBefore = await stateBody.locator(".storage-row").count();
+  if (stateRowsBefore === 0) throw new Error("Groups should start expanded");
+  await stateToggle.click();
+  if ((await stateBody.locator(".storage-row").count()) !== 0 || (await stateToggle.getAttribute("aria-expanded")) !== "false") {
+    throw new Error("Clicking a group heading should collapse it");
+  }
+  if (!(await stateBody.locator(".storage-group-row").count())) throw new Error("A collapsed group keeps its heading");
+  await stateToggle.click();
+  if ((await stateBody.locator(".storage-row").count()) !== stateRowsBefore) throw new Error("Clicking again should expand the group");
   await page.getByTestId("storage-group-location").click();
   const placeGroups = (await groupLabels()).map((t) => t.replace(/\s*\d+\s*$/, "").toLowerCase());
   if (!placeGroups.includes("daymar") || !placeGroups.includes("no location")) throw new Error(`Location groups: ${placeGroups}`);

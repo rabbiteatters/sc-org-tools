@@ -1936,6 +1936,36 @@ a {
   text-align: left;
 }
 
+.storage-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.storage-group-toggle:hover::before,
+.storage-group-toggle:focus-visible::before {
+  color: var(--text);
+}
+
+.storage-group-toggle::before {
+  content: "▾";
+  width: 1em;
+  color: var(--text-muted);
+}
+
+.storage-group-toggle[aria-expanded="false"]::before {
+  content: "▸";
+}
+
 .data-table-zebra tbody[data-grouped] tr.storage-row:nth-child(even):not(:hover):not([data-selected]) {
   background: transparent;
 }
