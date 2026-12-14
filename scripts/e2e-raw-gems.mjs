@@ -113,7 +113,7 @@ try {
     .locator("section")
     .filter({ has: page.locator("#stock-heading") })
     .innerText();
-  if (!/Aluminum/.test(inventoryText) || !/COMMON\s*Aluminum\s*(RAW\s*)?\d+(\.\d+)?\s*SCU\s*B\d/i.test(inventoryText) || !/Aluminum\s*RAW/i.test(inventoryText)) {
+  if (!/Aluminum/.test(inventoryText) || !/COMMON\s*Aluminum\s*(RAW\s*)?B\d\s*\d+\s*\d+(\.\d+)?\s*SCU/i.test(inventoryText) || !/Aluminum\s*RAW/i.test(inventoryText)) {
     throw new Error(`Inventory should list Aluminum per state and quality, with unrefined tagged Raw: ${inventoryText}`);
   }
   if (/Aluminum \(Ore\)/.test(inventoryText)) {

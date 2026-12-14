@@ -467,8 +467,8 @@ try {
 
   await page.getByTestId("storage-group-none").click();
   const lineHeaders = (await page.getByTestId("storage-table").locator("thead th").allInnerTexts()).map((h) => h.replace(/[\s\d]+$/, "").trim().toLowerCase());
-  if (lineHeaders.join("|") !== "material|quantity|quality") {
-    throw new Error(`Ungroup should list every quality on its own line with one Quantity column: ${lineHeaders}`);
+  if (lineHeaders.join("|") !== "material|quality|quantity") {
+    throw new Error(`Ungroup should list every quality on its own line with Quantity as the last column: ${lineHeaders}`);
   }
   const lineInfo = await page.locator("#storage .storage-row").evaluateAll((items) =>
     items.map((item) => ({

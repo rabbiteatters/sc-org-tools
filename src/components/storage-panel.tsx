@@ -949,8 +949,8 @@ export function StoragePanel({
                     <th scope="col">
                       Material <span className="th-count" data-testid="storage-count" title={`${visible.length} ${visible.length === 1 ? "material" : "materials"}${allItems ? "" : " in storage"}`}>{visible.length}</span>
                     </th>
-                    <th scope="col" className="num">Quantity</th>
                     <th scope="col" className="num">Quality</th>
+                    <th scope="col" className="num">Quantity</th>
                   </tr>
                 ) : (
                 <tr>
@@ -1024,11 +1024,11 @@ export function StoragePanel({
                           ) : null}
                         </td>
                         <td className="num">
-                          {formatQty(line.quantity)}
-                          <span className="storage-unit"> SCU</span>
+                          {line.quality != null ? <BandBadge quality={line.quality} /> : "–"}
                         </td>
                         <td className="num">
-                          {line.quality != null ? <BandBadge quality={line.quality} /> : "–"}
+                          {formatQty(line.quantity)}
+                          <span className="storage-unit"> SCU</span>
                         </td>
                       </tr>
                     );
