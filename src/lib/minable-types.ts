@@ -1,4 +1,5 @@
 import type { MaterialForm } from "./material-form";
+import type { RefineryBonuses } from "./refinery-bonuses";
 import type { MaterialRarity } from "./material-rarity";
 
 export type MinableMaterial = {
@@ -16,6 +17,8 @@ export type MinableMaterial = {
   rarity: MaterialRarity;
   /** Suggested value for mining_entries.material_type */
   materialType: string;
+  /** UEX average sell price in aUEC per SCU (refined materials only); absent when unknown. */
+  priceSell?: number | null;
 };
 
 export type MinablesSource = "live" | "cached" | "fallback";
@@ -27,4 +30,6 @@ export type MinablesPayload = {
   fetchedAt: string | null;
   statusMessage: string;
   count: number;
+  /** UEX refinery yield bonuses (percent) by refinery then material; the bundled snapshot when absent. */
+  refineryBonuses?: RefineryBonuses;
 };

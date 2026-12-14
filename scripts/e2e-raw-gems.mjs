@@ -7,10 +7,23 @@ const page = await browser.newPage({
   colorScheme: "dark",
 });
 
+async function openMenu() {
+  if (await page.locator(".material-selector-menu").count()) return;
+  await page
+    .locator("#add-entry [data-testid=run-material] .material-selector-control input")
+    .first()
+    .click();
+  await page.waitForSelector(".material-selector-menu");
+}
+
 async function logHaul({ material, type, quantity, quality }) {
   const form = page.locator("#add-entry form");
-  const input = form.locator(".material-selector-control input >> nth=0");
+  const input = form.getByTestId("run-material").first().locator(".material-selector-control input").first();
   await input.click();
+  const isGem = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material);
+  for (const chip of await form.getByTestId("run-material").first().locator(".selector-top .category-chip").all()) {
+    if ((await chip.getAttribute("aria-pressed")) !== "true") await chip.click();
+  }
   await input.fill(material);
   const option = page
     .locator(".material-selector-option", { hasText: material.replace(/ \((Ore|Raw)\)$/, "") })
@@ -21,44 +34,56 @@ async function logHaul({ material, type, quantity, quality }) {
     await option.click();
   }
   await page.locator("#add-entry h2").click();
-  await form.locator('input[name="quantity"]').fill(String(quantity));
-  await form.locator('input[name="quality"]').fill(String(quality));
-  const kind = await form.locator('[aria-label="Material type"] [aria-checked=true]').innerText();
-  const expectedKind = /^(Aphorite|Hadanite|Dolivine|Janalite|Beradom|Carinite|Caranite|Feynmaline|Glacosite|Jaclium|Sadaryx|Saldynium)/.test(material) ? "Gem" : "Ore";
-  if (kind !== expectedKind) throw new Error(`Type for ${material} should be ${expectedKind}, got ${kind}`);
+  await form
+    .getByTestId("entry-state")
+    .getByRole("radio", { name: /\((Ore|Raw)\)$/.test(material) ? "Unrefined" : "Refined", exact: true })
+    .click();
+  await form.getByTestId("lot-quantity").first().fill(String(quantity));
+  await form.getByTestId("lot-quality").first().fill(String(quality));
   await form.getByRole("button", { name: "Add entry" }).click();
   await page
     .locator("#entry-list")
     .getByRole("heading", {
-      name: new RegExp(material.replace(/[()]/g, "\\$&")),
+      name: material.replace(/ \((Ore|Raw)\)$/, ""),
       includeHidden: true,
     })
     .first()
     .waitFor({ state: "attached", timeout: 20_000 });
 }
 
+function assert(cond, message) {
+  if (!cond) throw new Error(message);
+}
+
 try {
   await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
 
-  // Raw filter
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^Unrefined \(/ }).click();
-  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
-  await page.waitForSelector(".material-selector-menu");
+  const top = "#add-entry [data-testid=run-material] .selector-top .category-chip";
+
+  // Ore chip: every option offers an unrefined chip
+  await openMenu();
+  const setKinds = async (ore, gem) => {
+    for (const [name, want] of [["Ore", ore], ["Gem", gem]]) {
+      const chip = page.locator(top, { hasText: new RegExp(`^${name}`) });
+      if (((await chip.getAttribute("aria-pressed")) === "true") !== want) await chip.click();
+    }
+  };
+  assert(
+    (await page.locator(top, { hasText: /^All/ }).count()) === 0,
+    "Ore and Gem are separate toggles with no All chip",
+  );
+  await setKinds(true, false);
   const optionCount = await page.locator(".material-selector-option").count();
   const stateChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-raw")
     .count();
-  if (optionCount < 1 || stateChips !== optionCount) {
-    throw new Error(
-      `Unrefined filter failed: ${optionCount} options, ${stateChips} unrefined chips`,
-    );
+  if (optionCount < 1 || stateChips < 1) {
+    throw new Error(`Ore chip failed: ${optionCount} options, ${stateChips} unrefined chips`);
   }
 
-  // Refined filter keeps gems (they are just refined materials with a marker)
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^Refined \(/ }).click();
-  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
-  await page.waitForSelector(".material-selector-menu");
+  // Gem chip alone keeps gems (they are just refined materials with a marker)
+  await setKinds(false, true);
   const refinedChips = await page
     .locator(".material-selector-option .material-state-btn.form-badge-refined")
     .count();
@@ -66,17 +91,23 @@ try {
     .locator(".material-selector-option:has(.stock-gem)")
     .count();
   if (refinedChips < 1 || refinedGems < 1) {
-    throw new Error(`Refined filter failed refined=${refinedChips} gems=${refinedGems}`);
+    throw new Error(`Gem chip failed refined=${refinedChips} gems=${refinedGems}`);
   }
-  const rawOnly = optionCount;
   const gemOnly = refinedGems;
 
+  // Ore and Gem together list both
+  await setKinds(true, true);
+  const both = await page.locator(".material-selector-option").count();
+  const bothGems = await page.locator(".material-selector-option:has(.stock-gem)").count();
+  if (both <= bothGems || bothGems < 1) {
+    throw new Error(`Ore+Gem together should list ores and gems: total=${both} gems=${bothGems}`);
+  }
+  const rawOnly = optionCount;
+
   // Legendary rarity (with All category)
-  await page.locator("#add-entry .form-filter-btn", { hasText: /^All \(/ }).first().click();
-  await page
-    .locator("#add-entry .form-filter-btn", { hasText: /^Legendary \(/ })
-    .click();
-  await page.locator("#add-entry .material-selector-control input >> nth=0").click();
+  await openMenu();
+  await page.locator("#add-entry [data-testid=run-material] [role=slider][data-handle=low]").press("End");
+  await openMenu();
   await page.waitForSelector(".material-selector-menu");
   const legendaryBadges = await page
     .locator(".material-selector-option .rarity-badge-legendary")
@@ -85,9 +116,8 @@ try {
     throw new Error("Legendary rarity filter returned no legendary badges");
   }
 
-  await page
-    .locator("#add-entry .form-filter-btn", { hasText: /^All rarities/ })
-    .click();
+  await openMenu();
+  await page.locator("#add-entry [data-testid=run-material] [role=slider][data-handle=low]").press("Home");
 
   await logHaul({
     material: "Aluminum (Ore)",

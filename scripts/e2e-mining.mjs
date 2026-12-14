@@ -56,12 +56,12 @@ try {
   await page.goto(base, { waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Add entry", exact: true }).click();
   const form = page.locator("#add-entry form");
-  const material = form.getByPlaceholder("Quantanium");
+  const material = form.getByPlaceholder("Search Quantainium");
   await material.click();
   await material.fill("Quantainium");
   await page.locator(".material-selector-option", { hasText: "Quantainium" }).first().click();
-  await form.locator('input[name="quantity"]').fill("12.5");
-  await form.locator('input[name="quality"]').fill("710");
+  await form.getByTestId("lot-quantity").first().fill("12.5");
+  await form.getByTestId("lot-quality").first().fill("710");
   const location = form.getByPlaceholder("Lyria");
   await location.click();
   await location.fill("Lyria");
@@ -343,7 +343,7 @@ try {
   }
   const entryRows = page.locator("#entry-list .entry-row");
   const quantEntries = await entryRows.count();
-  for (const title of await entryRows.locator("h3").allInnerTexts()) {
+  for (const title of await entryRows.locator(".entry-material-name").allInnerTexts()) {
     if (!/quantainium/i.test(title)) throw new Error(`Entry list should follow the dock search: ${title}`);
   }
   await searchInput.fill("zzzz-nothing");
@@ -593,7 +593,8 @@ try {
   await addLinks.click();
   await page.locator("#add-entry").waitFor({ state: "visible" });
   const prefilled = await page
-    .locator('#add-entry input[type="hidden"][name="materialName"]')
+    .locator("#add-entry [data-testid=run-material] .material-selector-control input")
+    .first()
     .inputValue();
   if (!/Quantainium/.test(prefilled)) {
     throw new Error(`Add entry not prefilled: ${prefilled}`);

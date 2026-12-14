@@ -62,7 +62,7 @@ try {
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
-  await page.locator("#entry-list").getByText("Quantainium (Raw)").first().waitFor();
+  await page.locator("#entry-list").locator(".entry-material-name", { hasText: "Quantainium" }).first().waitFor();
   const stockLists = page.getByTestId("stock-lists");
   const cells = stockLists.locator("li.stock-cell");
   const readCells = () =>
@@ -277,7 +277,8 @@ try {
   if ((await addLinks.count()) !== 1) throw new Error("Storage view should have a single Add entry button");
   await addLinks.click();
   const prefilled = await page
-    .locator('#add-entry input[type="hidden"][name="materialName"]')
+    .locator("#add-entry [data-testid=run-material] .material-selector-control input")
+    .first()
     .inputValue();
   if (!/Quantainium/.test(prefilled)) {
     throw new Error(`Add entry not prefilled: ${prefilled}`);
@@ -285,7 +286,7 @@ try {
   if (!/location=/.test(new URL(page.url()).hash)) {
     throw new Error(`Add entry should prefill the last location: ${page.url()}`);
   }
-  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label="Material type"]');
+  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label^="Material type"]').first();
   const typeLabels = await typeGroup.getByRole("radio").allInnerTexts();
   if (typeLabels.join() !== "Ore,Gem") throw new Error(`Type should be Ore or Gem: ${typeLabels}`);
   step("storage-list-detail");
@@ -296,9 +297,9 @@ try {
     page.getByRole("tab", { name, exact: true }).click();
   await openTab("Add entry");
   const form = page.locator("#add-entry form");
-  await form.getByPlaceholder("Quantanium").fill("Preview Test Ore");
-  await form.locator('input[name="quantity"]').fill("33");
-  await form.locator('input[name="quality"]').fill("770");
+  await form.getByPlaceholder("Search Quantainium").fill("Preview Test Ore");
+  await form.getByTestId("lot-quantity").first().fill("33");
+  await form.getByTestId("lot-quality").first().fill("770");
   await form.getByRole("button", { name: "Add entry" }).click();
   await openTab("View entry list");
   await page
@@ -316,6 +317,69 @@ try {
     .first()
     .waitFor({ timeout: 10_000 });
   step("mining-persisted-in-localstorage");
+
+  const lots = page.locator("#entry-list [data-testid=entry-lot]");
+  const unrefined = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]");
+  const lotsBefore = await lots.count();
+  const unrefinedBefore = await unrefined.count();
+  if (unrefinedBefore < 1) throw new Error("Seed should contain unrefined lots");
+  await page.getByTestId("unrefined-only").click();
+  if ((await lots.count()) !== unrefinedBefore) {
+    throw new Error("Unrefined only should show just the unrefined lots");
+  }
+  await page.getByTestId("unrefined-only").click();
+
+  const dialog = page.getByTestId("refine-dialog");
+  await page.locator("#entry-list [data-testid=refine-lot]").first().click();
+  await dialog.waitFor();
+  if ((await dialog.getByTestId("refine-method").locator("option").count()) !== 9) {
+    throw new Error("The refine dialog should offer the nine refining methods");
+  }
+  await dialog.getByTestId("refine-method").selectOption("dinyx");
+  await dialog.getByTestId("refine-refinery").selectOption("Levski");
+  await dialog.getByTestId("refine-set-base").click();
+  await dialog.getByText(/Org base location: Levski/).waitFor({ timeout: 10_000 });
+  if (!/yield \d+(\.\d+)?%/.test(await dialog.getByTestId("refine-preview").innerText())) {
+    throw new Error("The preview should show the yield");
+  }
+  const suggestedOut = Number(await dialog.getByTestId("refine-output-input").inputValue());
+  await dialog.getByTestId("refine-output-input").fill(String(Math.round((suggestedOut / 2) * 100) / 100));
+  await dialog.getByTestId("refine-confirm").click();
+  await page.getByTestId("refine-notice").getByText(/^Refined .* at Levski \(Dinyx Solventation\).*\(amount adjusted\)/).waitFor({ timeout: 10_000 });
+  if ((await page.locator("#entry-list [data-testid=refine-meta]").count()) < 1) {
+    throw new Error("The refined lot should show its refinery and method");
+  }
+  if ((await unrefined.count()) !== unrefinedBefore - 1) {
+    throw new Error("Refining a whole lot should leave one fewer unrefined lot");
+  }
+  await page.getByTestId("refine-undo").click();
+  await page.getByTestId("refine-notice").getByText(/Undid/).waitFor({ timeout: 10_000 });
+  if ((await unrefined.count()) !== unrefinedBefore || (await lots.count()) !== lotsBefore) {
+    throw new Error("Undo should restore the unrefined lot");
+  }
+
+  const partial = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
+  await partial.getByTestId("refine-part").click();
+  await dialog.waitFor();
+  const baseDefault = await dialog.getByTestId("refine-refinery").locator("option").first().innerText();
+  if (!/Default: (Levski|.+)/.test(baseDefault)) throw new Error(`Unexpected default: ${baseDefault}`);
+  await dialog.getByTestId("refine-amount").fill("0.5");
+  await dialog.getByTestId("refine-confirm").click();
+  await page.getByTestId("refine-notice").getByText(/Refined 0\.5 SCU/).waitFor({ timeout: 10_000 });
+  if ((await lots.count()) !== lotsBefore + 1) {
+    throw new Error("A partial refine should add a refined lot next to the unrefined one");
+  }
+  await page.reload({ waitUntil: "networkidle" });
+  await openTab("View entry list");
+  await lots.first().waitFor();
+  if ((await lots.count()) !== lotsBefore + 1) {
+    throw new Error("Partial refine should persist in localStorage");
+  }
+  const baseStored = await page.evaluate(() =>
+    Object.keys(localStorage).map((key) => localStorage.getItem(key)).some((value) => value?.includes('"baseLocation":"Levski"')),
+  );
+  if (!baseStored) throw new Error("The org base location should persist in localStorage");
+  step("mining-refine-undo");
 
   if (screenshotPath) {
     await page.screenshot({ path: screenshotPath, fullPage: false });

@@ -22,6 +22,11 @@ export type PreviewReputation = {
   updated_at: string;
 };
 
+export type PreviewSettings = {
+  /** Org base location, the default refinery for refining. */
+  baseLocation: string | null;
+};
+
 export type PreviewState = {
   version: 1;
   mining: MiningEntry[];
@@ -33,4 +38,5 @@ export type PreviewState = {
   stock: StockItem[];
   crewmates: Crewmate[];
   reputations: PreviewReputation[];
+  settings: PreviewSettings;
 };
