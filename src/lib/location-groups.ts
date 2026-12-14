@@ -1,6 +1,7 @@
 import type {
   LocationOption,
   LocationSystem,
+  LocationType,
   RawLocation,
 } from "./location-types";
 
@@ -17,6 +18,45 @@ export const SYSTEM_LABELS: Record<LocationSystem, string> = {
   nyx: "Nyx",
   other: "Other",
 };
+
+export const TYPE_ORDER: LocationType[] = [
+  "station",
+  "hub",
+  "mining",
+  "outpost",
+  "gateway",
+  "other",
+];
+
+export const TYPE_LABELS: Record<LocationType, string> = {
+  station: "Space station",
+  hub: "Planet hub",
+  mining: "Mining site",
+  outpost: "Outpost",
+  gateway: "Jump gateway",
+  other: "Other",
+};
+
+const STATION_RULES =
+  /^[a-z]{3}-l\d\b|port tressler|everus harbor|baijini point|seraphim station|checkmate|ruin station|orbituary|patch city|endgame|rat's nest|gaslight|stag's rut|starlight service station|grimhex|pyro .*station/i;
+const HUB_RULES = /^(lorville|area18|orison|new babbage|levski)$|spaceport/i;
+const OUTPOST_RULES =
+  /depot|service station|refuel|fuel 'n|distribution cent|windfall|dudley/i;
+const MINING_RULES = /mining|\bmines?\b|mineral reserve|kudre ore|shubin|tram & myers/i;
+
+/** Heuristic: the locations feed has no type field, so classify from the name. */
+export function classifyLocationType(
+  name: string,
+  planet: string,
+): LocationType {
+  if (/gateway/i.test(name)) return "gateway";
+  if (STATION_RULES.test(name)) return "station";
+  if (HUB_RULES.test(name)) return "hub";
+  if (MINING_RULES.test(name)) return "mining";
+  if (OUTPOST_RULES.test(name)) return "outpost";
+  if (planet === "Open space / stations") return "other";
+  return "outpost";
+}
 
 const MOON_TO_PLANET: Record<string, string> = {
   arial: "Hurston",
@@ -113,6 +153,7 @@ export function buildLocationOption(raw: RawLocation): LocationOption | null {
     code: code && code !== name ? code : null,
     system,
     systemLabel,
+    type: classifyLocationType(name, planet),
     planet,
     moon,
     group: `${systemLabel} · ${planet}`,

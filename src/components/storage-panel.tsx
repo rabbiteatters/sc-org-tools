@@ -4,6 +4,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AddStockForm, HoldingsList } from "@/components/holdings";
 import { BandBadge, BandChip } from "@/components/quality-band";
+import {
+  RefineDialog,
+  RefineLotButton,
+  RefineMeta,
+  RefineNoticeBar,
+  useRefine,
+} from "@/components/refine-lot";
 import { useMiningSearch } from "@/components/mining-search";
 import { matchesCategory, NO_CATEGORIES, type CategorySelection } from "@/lib/item-category";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
@@ -347,14 +354,17 @@ function StorageDetail({
   entries,
   holdings,
   crewmates,
+  onAddPickedUp,
 }: {
   material: StorageMaterial | undefined;
   name: string;
   entries: MiningEntry[];
   holdings: Holding[] | undefined;
   crewmates: Crewmate[];
+  onAddPickedUp?: (material: string) => void;
 }) {
   const stock = useMemo(() => stockByMaterialBand(entries), [entries]);
+  const refining = useRefine();
   const sorted = useMemo(
     () =>
       [...entries].sort(
@@ -384,10 +394,8 @@ function StorageDetail({
         (variant) => variant.name.toLowerCase() === latest.material_name.toLowerCase(),
       )
     : undefined;
-  const addEntryHref = miningHref("add", (latestVariant ?? material.variants[0]).name, {
-    location: latest?.location,
-    source: latest?.source,
-  });
+  const addName = (latestVariant ?? material.variants[0]).name;
+  const addEntryHref = miningHref("add", addName, { location: latest?.location });
   const multiple = material.variants.length > 1;
 
   return (
@@ -404,9 +412,20 @@ function StorageDetail({
       </div>
 
       <div className="form-actions">
-        <a className="btn-primary" href={addEntryHref}>
-          Add entry
-        </a>
+        {onAddPickedUp ? (
+          <button
+            type="button"
+            className="btn-primary"
+            data-testid="add-picked-up-material"
+            onClick={() => onAddPickedUp(addName)}
+          >
+            Add picked up
+          </button>
+        ) : (
+          <a className="btn-primary" href={addEntryHref}>
+            Add entry
+          </a>
+        )}
       </div>
 
       <dl className="detail-stats">
@@ -463,6 +482,13 @@ function StorageDetail({
 
       <section aria-label="Entries">
         <h4 className="detail-heading">Entries ({sorted.length})</h4>
+        <RefineDialog refining={refining} />
+        <RefineNoticeBar
+          notice={refining.notice}
+          busy={refining.busy}
+          onUndo={refining.undo}
+          onDismiss={refining.dismiss}
+        />
         {sorted.length === 0 ? (
           <p className="empty-state compact">No entries logged.</p>
         ) : (
@@ -492,6 +518,14 @@ function StorageDetail({
                             classifyMaterialForm({ name: entry.material_name }),
                           ]}
                         />
+                        <div className="detail-refine">
+                          <RefineLotButton
+                            lot={entry}
+                            busy={refining.busy}
+                            onOpen={refining.open}
+                          />
+                          <RefineMeta lot={entry} />
+                        </div>
                       </td>
                     ) : null}
                     <td>
@@ -531,7 +565,10 @@ export function StoragePanel({
   crewmates,
   category = NO_CATEGORIES,
   includeEmpty,
+  onAddPickedUp,
 }: {
+  /** Storage page: adds picked up stock for a material instead of linking to the mining form. */
+  onAddPickedUp?: (material: string) => void;
   inventory: InventoryRow[];
   entries: MiningEntry[];
   /** Selected category keys (see item-category.ts); empty shows everything. */
@@ -833,6 +870,7 @@ export function StoragePanel({
             entries={selectedEntries}
             holdings={selectedHoldings}
             crewmates={crewmates ?? []}
+            onAddPickedUp={onAddPickedUp}
           />
         </div>
       ) : null}

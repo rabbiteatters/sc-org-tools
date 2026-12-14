@@ -12,8 +12,15 @@ export function isPickedUpQuality(value: number): boolean {
   return (PICKED_UP_QUALITIES as readonly number[]).includes(value);
 }
 
+/**
+ * One lot: a quantity of one material at one quality in one state (unrefined
+ * or refined, told apart by the stored name/type). An entry (run/session) is
+ * the set of lots sharing a run_id.
+ */
 export type MiningEntry = {
   id: string;
+  /** Groups the lots of one entry. Null/absent on old rows: the lot is its own entry. */
+  run_id?: string | null;
   material_name: string;
   material_type: string | null;
   quantity: number;
@@ -33,17 +40,85 @@ export type MiningEntry = {
   mined_at: string;
   created_at: string;
   updated_at: string;
+  /** Where the lot was refined. Set only on lots made by the Refine action. */
+  refinery_location?: string | null;
+  refine_method?: string | null;
+  /** Yield fraction applied when refining (method base plus station bonus). */
+  refine_yield?: number | null;
+  /** Unrefined SCU that went into this refined lot. */
+  refined_input_quantity?: number | null;
+  refined_at?: string | null;
 };
 
-export type MiningInput = {
+/** One lot of a run as submitted by the form. */
+export type MiningLotInput = {
+  /** Existing lot to keep (edit); omitted for a new lot. */
+  id?: string;
+  /** Stored name; the unrefined variant carries its "(Ore)" / "(Raw)" suffix. */
   materialName: string;
   materialType?: string;
   quantity: number;
   /** In-game ore quality 0-1000. */
   oreQuality: number;
+};
+
+/** A run/session with one or more lots; the fields besides `lots` are shared by all of them. */
+export type MiningRunInput = {
   source?: MiningSource;
   location?: string;
   sessionName?: string;
   notes?: string;
   minedAt?: string;
+  lots: MiningLotInput[];
 };
+
+/** A saved entry: its lots plus the fields they share. */
+export type MiningRun = {
+  id: string;
+  lots: MiningEntry[];
+  source: MiningSource;
+  location: string | null;
+  session_name: string | null;
+  notes: string | null;
+  mined_at: string;
+};
+
+/** One lot to refine: how much of it (null = all) and where and how. */
+export type RefineItem = {
+  id: string;
+  quantity: number | null;
+  refineryLocation: string;
+  method: string;
+  /** Refined SCU typed in by the user; null/absent uses the suggested yield. */
+  output?: number | null;
+};
+
+/** What it takes to put a refine back: lots keep their ids, so undo is exact. */
+export type RefineUndo =
+  | {
+      kind: "convert";
+      id: string;
+      fromName: string;
+      fromType: string | null;
+      /** Unrefined quantity the lot had before the yield was applied. */
+      fromQuantity: number;
+    }
+  | {
+      kind: "split";
+      sourceId: string;
+      targetId: string;
+      /** Refined quantity that was added to the target. */
+      quantity: number;
+      /** Unrefined quantity taken from the source. */
+      inputQuantity: number;
+    };
+
+export type RefineResult =
+  | {
+      ok: true;
+      undo: RefineUndo[];
+      /** Refined SCU produced (after yield). */
+      refined: number;
+      message: string;
+    }
+  | { ok: false; error: string; undo?: RefineUndo[] };

@@ -5,12 +5,13 @@ import { getMinables } from "@/lib/minables";
 import { getOreQuality } from "@/lib/ore-quality";
 import { listMiningEntries } from "@/lib/mining";
 import { materialInventory, minableInventory } from "@/lib/holdings";
+import { getBaseLocation } from "@/lib/settings";
 import { listStockItems } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [entries, fullInventory, stock, minables, oreQuality, locationsPayload] =
+  const [entries, fullInventory, stock, minables, oreQuality, locationsPayload, baseLocation] =
     await Promise.all([
       listMiningEntries(),
       listInventory(),
@@ -18,6 +19,7 @@ export default async function Home() {
       getMinables(),
       getOreQuality(),
       getLocations(),
+      getBaseLocation(),
     ]);
 
   const inventory = minableInventory(materialInventory(fullInventory, stock, entries), minables);
@@ -29,6 +31,7 @@ export default async function Home() {
       minables={minables}
       oreQuality={oreQuality}
       locations={locationsPayload.locations}
+      baseLocation={baseLocation}
     />
   );
 }
