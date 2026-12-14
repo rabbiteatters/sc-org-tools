@@ -461,7 +461,9 @@ export function StockLists({
               </button>
             ))}
           </div>
-          <div className="stock-seg" role="group" aria-label="Sort dock">
+        </div>
+        <div className="stock-controls stock-tools">
+          <div className="stock-seg stock-seg-sort" role="group" aria-label="Sort dock">
             {SORT_OPTIONS.map((option) => (
               <button
                 key={option.key}
@@ -496,13 +498,6 @@ export function StockLists({
             Bands <span aria-hidden="true">{bandsOpen ? "▴" : "▾"}</span>
           </button>
         </div>
-        <span className="stock-count">
-          {query.trim()
-            ? `${sorted.length} of ${rows.length}`
-            : mode === "mixed"
-              ? `${stockedCount} refined · ${unrefinedCount} unrefined`
-              : `${stockedCount}/${rows.length} in storage`}
-        </span>
       </div>
       {bandsOpen ? (
         <ul
