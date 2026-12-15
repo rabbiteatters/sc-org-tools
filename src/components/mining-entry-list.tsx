@@ -141,22 +141,129 @@ function bandMatches(filter: BandFilter, entry: MiningEntry): boolean {
 /** One run with only the lots that pass the current filters. */
 type VisibleRun = { run: MiningRun; lots: MiningEntry[] };
 
-type DateGroup = { key: string; label: string; rows: VisibleRun[] };
+type DateGroupKind = "day" | "week" | "month";
 
-/** Pick day / week / month from how wide the visible date span is. */
-function autoGroupBy(rows: VisibleRun[]): "day" | "week" | "month" {
-  if (rows.length === 0) return "day";
-  let min = Infinity;
-  let max = -Infinity;
+/** Nested date heading: parents wrap children when the range spans multiple weeks/months. */
+type DateGroupNode = {
+  key: string;
+  label: string;
+  kind: DateGroupKind;
+  rows: VisibleRun[];
+  children: DateGroupNode[];
+};
+
+function monthKeyFromIso(iso: string): { key: string; label: string } {
+  const { y, m } = londonYmd(iso);
+  const key = `${y}-${String(m).padStart(2, "0")}`;
+  return { key, label: monthLabel(key) };
+}
+
+function countRuns(node: DateGroupNode): number {
+  if (node.children.length === 0) return node.rows.length;
+  return node.children.reduce((sum, child) => sum + countRuns(child), 0);
+}
+
+function sortGroupNodes(nodes: DateGroupNode[], sortDir: EntrySortDir): DateGroupNode[] {
+  return [...nodes].sort((a, b) =>
+    sortDir === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key),
+  );
+}
+
+/**
+ * Build date groups with automatic parents:
+ * - more than one calendar week → week parents over days
+ * - more than one calendar month → month parents over weeks
+ * - otherwise flat days
+ */
+function buildDateGroups(
+  rows: VisibleRun[],
+  sortDir: EntrySortDir,
+): { roots: DateGroupNode[]; leafKind: DateGroupKind } {
+  const dayBuckets = new Map<string, DateGroupNode>();
   for (const row of rows) {
-    const t = new Date(row.run.mined_at).getTime();
-    if (t < min) min = t;
-    if (t > max) max = t;
+    const dayKey = londonYmd(row.run.mined_at).key;
+    const day =
+      dayBuckets.get(dayKey) ??
+      ({
+        key: `day:${dayKey}`,
+        label: dayLabel(dayKey),
+        kind: "day" as const,
+        rows: [],
+        children: [],
+      } satisfies DateGroupNode);
+    day.rows.push(row);
+    dayBuckets.set(dayKey, day);
   }
-  const spanDays = Math.max(0, (max - min) / 86_400_000);
-  if (spanDays <= 14) return "day";
-  if (spanDays <= 90) return "week";
-  return "month";
+
+  const days = sortGroupNodes([...dayBuckets.values()], sortDir);
+  if (days.length === 0) return { roots: [], leafKind: "day" };
+
+  const weekKeys = new Set<string>();
+  const monthKeys = new Set<string>();
+  for (const day of days) {
+    const iso = day.rows[0].run.mined_at;
+    weekKeys.add(weekBucket(iso).key);
+    monthKeys.add(monthKeyFromIso(iso).key);
+  }
+
+  if (monthKeys.size > 1) {
+    // Month parents → week leaves (entries sit under the week).
+    const weekBuckets = new Map<string, DateGroupNode>();
+    for (const row of rows) {
+      const week = weekBucket(row.run.mined_at);
+      const node =
+        weekBuckets.get(week.key) ??
+        ({
+          key: `week:${week.key}`,
+          label: week.label,
+          kind: "week" as const,
+          rows: [],
+          children: [],
+        } satisfies DateGroupNode);
+      node.rows.push(row);
+      weekBuckets.set(week.key, node);
+    }
+    const weeks = sortGroupNodes([...weekBuckets.values()], sortDir);
+    const monthBuckets = new Map<string, DateGroupNode>();
+    for (const week of weeks) {
+      const iso = week.rows[0].run.mined_at;
+      const month = monthKeyFromIso(iso);
+      const node =
+        monthBuckets.get(month.key) ??
+        ({
+          key: `month:${month.key}`,
+          label: month.label,
+          kind: "month" as const,
+          rows: [],
+          children: [],
+        } satisfies DateGroupNode);
+      node.children.push(week);
+      monthBuckets.set(month.key, node);
+    }
+    return { roots: sortGroupNodes([...monthBuckets.values()], sortDir), leafKind: "week" };
+  }
+
+  if (weekKeys.size > 1) {
+    const weekBuckets = new Map<string, DateGroupNode>();
+    for (const day of days) {
+      const iso = day.rows[0].run.mined_at;
+      const week = weekBucket(iso);
+      const node =
+        weekBuckets.get(week.key) ??
+        ({
+          key: `week:${week.key}`,
+          label: week.label,
+          kind: "week" as const,
+          rows: [],
+          children: [],
+        } satisfies DateGroupNode);
+      node.children.push(day);
+      weekBuckets.set(week.key, node);
+    }
+    return { roots: sortGroupNodes([...weekBuckets.values()], sortDir), leafKind: "day" };
+  }
+
+  return { roots: days, leafKind: "day" };
 }
 
 type MaterialLots = { key: string; name: string; lots: MiningEntry[] };
@@ -258,32 +365,10 @@ export function MiningEntryList({
     return filtered;
   }, [runs, bandFilter, unrefinedOnly, query, dateFrom, dateTo, sortDir]);
 
-  const groupBy = useMemo(() => autoGroupBy(visible), [visible]);
-  const dateGroups = useMemo(() => {
-    const buckets = new Map();
-    for (const row of visible) {
-      let key;
-      let label;
-      if (groupBy === "day") {
-        key = londonYmd(row.run.mined_at).key;
-        label = dayLabel(key);
-      } else if (groupBy === "week") {
-        const week = weekBucket(row.run.mined_at);
-        key = week.key;
-        label = week.label;
-      } else {
-        const { y, m } = londonYmd(row.run.mined_at);
-        key = y + "-" + String(m).padStart(2, "0");
-        label = monthLabel(key);
-      }
-      const group = buckets.get(key) ?? { key, label, rows: [] };
-      group.rows.push(row);
-      buckets.set(key, group);
-    }
-    const list = [...buckets.values()];
-    list.sort((a, b) => (sortDir === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)));
-    return list;
-  }, [visible, sortDir, groupBy]);
+  const { roots: dateGroups, leafKind: groupBy } = useMemo(
+    () => buildDateGroups(visible, sortDir),
+    [visible, sortDir],
+  );
 
   function confirmDelete(run: MiningRun) {
     setError(null);
@@ -598,6 +683,44 @@ export function MiningEntryList({
     );
   }
 
+  function renderDateGroup(group: DateGroupNode) {
+    const collapsed = collapsedGroups.has(group.key);
+    const total = countRuns(group);
+    const hasChildren = group.children.length > 0;
+    return (
+      <section
+        key={group.key}
+        className={`entry-date-group entry-date-group-${group.kind}`}
+        data-testid="entry-date-group"
+        data-group={group.key}
+        data-group-kind={group.kind}
+        data-collapsed={collapsed || undefined}
+      >
+        <h3 className="entry-date-group-title">
+          <button
+            type="button"
+            className="entry-date-group-toggle"
+            data-testid="entry-date-group-toggle"
+            aria-expanded={!collapsed}
+            onClick={() => toggleGroup(group.key)}
+          >
+            <span data-testid="entry-date-group-label">
+              {group.label}
+              <span className="form-section-count">{total}</span>
+            </span>
+          </button>
+        </h3>
+        {collapsed ? null : hasChildren ? (
+          <div className="entry-date-group-children">
+            {group.children.map((child) => renderDateGroup(child))}
+          </div>
+        ) : (
+          group.rows.map(renderRun)
+        )}
+      </section>
+    );
+  }
+
   return (
     <div className="entry-list" data-testid="entry-list" data-group-by={groupBy}>
       <div className="band-filter-bar">
@@ -723,34 +846,7 @@ export function MiningEntryList({
                 : "No entries in this band range."}
         </p>
       ) : (
-        dateGroups.map((group) => {
-          const collapsed = collapsedGroups.has(group.key);
-          return (
-            <section
-              key={group.key}
-              className="entry-date-group"
-              data-testid="entry-date-group"
-              data-group={group.key}
-              data-collapsed={collapsed || undefined}
-            >
-              <h3 className="entry-date-group-title">
-                <button
-                  type="button"
-                  className="entry-date-group-toggle"
-                  data-testid="entry-date-group-toggle"
-                  aria-expanded={!collapsed}
-                  onClick={() => toggleGroup(group.key)}
-                >
-                  <span data-testid="entry-date-group-label">
-                    {group.label}
-                    <span className="form-section-count">{group.rows.length}</span>
-                  </span>
-                </button>
-              </h3>
-              {collapsed ? null : group.rows.map(renderRun)}
-            </section>
-          );
-        })
+        dateGroups.map((group) => renderDateGroup(group))
       )}
     </div>
   );

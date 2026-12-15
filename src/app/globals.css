@@ -1738,6 +1738,30 @@ a {
   margin-bottom: var(--space-4);
 }
 
+.entry-date-group-children {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
+}
+
+.entry-date-group-month > .entry-date-group-title .entry-date-group-toggle {
+  font-size: var(--text-md);
+}
+
+.entry-date-group-week > .entry-date-group-title .entry-date-group-toggle {
+  font-size: var(--text-sm);
+}
+
+.entry-date-group-day > .entry-date-group-title .entry-date-group-toggle {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.entry-date-group-children > .entry-date-group {
+  margin-bottom: 0;
+}
+
 .entry-date-group-title {
   display: flex;
   margin: 0;
