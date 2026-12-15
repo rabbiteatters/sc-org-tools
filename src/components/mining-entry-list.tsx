@@ -52,6 +52,83 @@ function formatQty(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
+
+const ENTRY_TZ = "Europe/London";
+
+type EntryGroupBy = "none" | "day" | "week" | "month" | "band";
+type EntrySortDir = "desc" | "asc";
+
+function londonYmd(iso: string): { y: number; m: number; d: number; key: string } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ENTRY_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const dig = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const y = dig("year");
+  const m = dig("month");
+  const d = dig("day");
+  return { y, m, d, key: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` };
+}
+
+/** Monday-based week key and label in Europe/London. */
+function weekBucket(iso: string): { key: string; label: string } {
+  const { y, m, d } = londonYmd(iso);
+  const noon = new Date(Date.UTC(y, m - 1, d, 12));
+  const weekday = noon.getUTCDay();
+  const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+  const monday = new Date(noon);
+  monday.setUTCDate(noon.getUTCDate() + mondayOffset);
+  const sunday = new Date(monday);
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+  const fmt = (date: Date) =>
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  const key = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, "0")}-${String(monday.getUTCDate()).padStart(2, "0")}`;
+  return { key, label: `${fmt(monday)} – ${fmt(sunday)}` };
+}
+
+function dayLabel(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}
+
+function monthLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
+}
+
+function dateInRange(iso: string, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  const key = londonYmd(iso).key;
+  if (from && key < from) return false;
+  if (to && key > to) return false;
+  return true;
+}
+
+const GROUP_OPTIONS: { key: EntryGroupBy; label: string }[] = [
+  { key: "none", label: "None" },
+  { key: "day", label: "Day" },
+  { key: "week", label: "Week" },
+  { key: "month", label: "Month" },
+  { key: "band", label: "Band" },
+];
+
 const LAST_BAND_INDEX = QUALITY_BANDS.length - 1;
 
 /** Band range as zero-based indexes (0 = B1); legacy lots are filtered on their own. */
@@ -72,6 +149,8 @@ function bandMatches(filter: BandFilter, entry: MiningEntry): boolean {
 
 /** One run with only the lots that pass the current filters. */
 type VisibleRun = { run: MiningRun; lots: MiningEntry[] };
+
+type DateGroup = { key: string; label: string; rows: VisibleRun[] };
 
 type MaterialLots = { key: string; name: string; lots: MiningEntry[] };
 
@@ -112,7 +191,10 @@ export function MiningEntryList({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
-  const [groupByBand, setGroupByBand] = useState(false);
+  const [groupBy, setGroupBy] = useState<EntryGroupBy>("none");
+  const [sortDir, setSortDir] = useState<EntrySortDir>("desc");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [unrefinedOnly, setUnrefinedOnly] = useState(false);
   const [, startTransition] = useTransition();
   const refining = useRefine();
@@ -152,13 +234,19 @@ export function MiningEntryList({
           },
           search,
         ));
-    return runs
+    const filtered = runs
+      .filter((run) => dateInRange(run.mined_at, dateFrom, dateTo))
       .map((run) => ({ run, lots: run.lots.filter(matches) }))
       .filter((item) => item.lots.length > 0);
-  }, [runs, bandFilter, unrefinedOnly, query]);
+    filtered.sort((a, b) => {
+      const diff = new Date(a.run.mined_at).getTime() - new Date(b.run.mined_at).getTime();
+      return sortDir === "asc" ? diff : -diff;
+    });
+    return filtered;
+  }, [runs, bandFilter, unrefinedOnly, query, dateFrom, dateTo, sortDir]);
 
-  const groups = useMemo(() => {
-    if (!groupByBand || editingId) return null;
+  const bandGroups = useMemo(() => {
+    if (groupBy !== "band") return null;
     const order = [...QUALITY_BANDS.map((b) => b.band).reverse(), LEGACY_BAND];
     return order
       .map((band) => ({
@@ -171,7 +259,34 @@ export function MiningEntryList({
           .filter((item) => item.lots.length > 0),
       }))
       .filter((group) => group.rows.length > 0);
-  }, [groupByBand, editingId, visible]);
+  }, [groupBy, visible]);
+
+  const dateGroups = useMemo(() => {
+    if (groupBy !== "day" && groupBy !== "week" && groupBy !== "month") return null;
+    const buckets = new Map();
+    for (const row of visible) {
+      let key;
+      let label;
+      if (groupBy === "day") {
+        key = londonYmd(row.run.mined_at).key;
+        label = dayLabel(key);
+      } else if (groupBy === "week") {
+        const week = weekBucket(row.run.mined_at);
+        key = week.key;
+        label = week.label;
+      } else {
+        const { y, m } = londonYmd(row.run.mined_at);
+        key = y + "-" + String(m).padStart(2, "0");
+        label = monthLabel(key);
+      }
+      const group = buckets.get(key) ?? { key, label, rows: [] };
+      group.rows.push(row);
+      buckets.set(key, group);
+    }
+    const list = [...buckets.values()];
+    list.sort((a, b) => (sortDir === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)));
+    return list;
+  }, [groupBy, visible, sortDir]);
 
   function confirmDelete(run: MiningRun) {
     setError(null);
@@ -509,14 +624,83 @@ export function MiningEntryList({
           >
             Unrefined only ({unrefinedCount})
           </button>
-          <label className="band-group-toggle">
-            <input
-              type="checkbox"
-              checked={groupByBand}
-              onChange={(event) => setGroupByBand(event.target.checked)}
-            />
-            Group by band
-          </label>
+          <div className="entry-date-filter" data-testid="entry-date-filter">
+            <label>
+              <span className="filter-label">From</span>
+              <input
+                type="date"
+                data-testid="entry-date-from"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </label>
+            <label>
+              <span className="filter-label">To</span>
+              <input
+                type="date"
+                data-testid="entry-date-to"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </label>
+            {dateFrom || dateTo ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                data-testid="entry-date-clear"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <div className="entry-meta-controls">
+            <div className="storage-sort" data-testid="entry-group">
+              <span className="filter-label">Group by</span>
+              <div className="stock-seg" role="group" aria-label="Group entry list">
+                {GROUP_OPTIONS.map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={groupBy === option.key}
+                    data-testid={`entry-group-${option.key}`}
+                    className={groupBy === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
+                    onClick={() => setGroupBy(option.key)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="storage-sort" data-testid="entry-sort">
+              <span className="filter-label">Sort</span>
+              <div className="stock-seg" role="group" aria-label="Sort entry list by date">
+                <button
+                  type="button"
+                  aria-pressed={sortDir === "desc"}
+                  data-testid="entry-sort-newest"
+                  className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                  onClick={() => setSortDir("desc")}
+                >
+                  Newest
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sortDir === "asc"}
+                  data-testid="entry-sort-oldest"
+                  className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                  onClick={() => setSortDir("asc")}
+                >
+                  Oldest
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -533,12 +717,14 @@ export function MiningEntryList({
         <p className="empty-state">
           {query.trim()
             ? "No entries match the search."
-            : unrefinedOnly
-              ? "Nothing unrefined to show."
-              : "No entries in this band range."}
+            : dateFrom || dateTo
+              ? "No entries in this date range."
+              : unrefinedOnly
+                ? "Nothing unrefined to show."
+                : "No entries in this band range."}
         </p>
-      ) : groups ? (
-        groups.map((group) => (
+      ) : bandGroups ? (
+        bandGroups.map((group) => (
           <section
             key={group.band}
             className={`band-group ${bandTone(group.band)}`}
@@ -553,6 +739,21 @@ export function MiningEntryList({
               <span className="form-section-count">
                 {group.rows.reduce((sum, row) => sum + row.lots.length, 0)}
               </span>
+            </h3>
+            {group.rows.map(renderRun)}
+          </section>
+        ))
+      ) : dateGroups ? (
+        dateGroups.map((group) => (
+          <section
+            key={group.key}
+            className="entry-date-group"
+            data-testid="entry-date-group"
+            data-group={group.key}
+          >
+            <h3 className="entry-date-group-title" data-testid="entry-date-group-label">
+              {group.label}
+              <span className="form-section-count">{group.rows.length}</span>
             </h3>
             {group.rows.map(renderRun)}
           </section>
