@@ -296,6 +296,56 @@ a {
   font-weight: 600;
 }
 
+.landing-auth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: landing-rise 0.7s ease-out 0.22s both;
+}
+
+.landing-auth-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.landing-form .field input {
+  width: 100%;
+}
+
+.landing-note {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-code {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.landing-code p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-signout-inline {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
 .site-header {
   display: flex;
   flex-wrap: wrap;

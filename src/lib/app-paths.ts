@@ -10,7 +10,7 @@ export const paths = {
   catalog: `${PREVIEW_ROOT}/catalog`,
   rep: `${PREVIEW_ROOT}/rep`,
   account: "/account",
-  discordLogin: (next = PREVIEW_ROOT) =>
+  discordLogin: (next = "/") =>
     `/api/auth/discord/login?next=${encodeURIComponent(next)}`,
 } as const;
 

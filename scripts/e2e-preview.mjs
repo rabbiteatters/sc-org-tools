@@ -63,6 +63,10 @@ try {
   await page.goto(`${site}/`, { waitUntil: "networkidle" });
   await page.getByTestId("landing-page").waitFor();
   await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
+  await page.getByTestId("landing-preview-note").waitFor();
+  if (await page.getByTestId("landing-discord-login").count()) {
+    throw new Error("Static preview landing should not offer Discord login");
+  }
   await page.getByTestId("landing-enter-preview").click();
   await page.waitForURL(/\/preview\/?$/);
   step("landing-to-preview");

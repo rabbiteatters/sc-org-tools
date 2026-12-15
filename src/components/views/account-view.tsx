@@ -76,7 +76,7 @@ function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string 
 
 function HandleSection({
   account,
-  orgSid,
+  orgSid: orgSidProp,
   demo,
 }: {
   account: Account;
@@ -85,6 +85,7 @@ function HandleSection({
 }) {
   const { pending, message, run } = useAccountAction(demo);
   const [copied, setCopied] = useState(false);
+  const [orgSid, setOrgSid] = useState(orgSidProp ?? "");
 
   if (account.handleVerified && account.rsiHandle) {
     return (
@@ -100,7 +101,7 @@ function HandleSection({
           <div>
             <dt>{orgSid ? `Org ${orgSid}` : "Organisation"}</dt>
             <dd>
-              <OrgStatusBadge account={account} orgSid={orgSid} />
+              <OrgStatusBadge account={account} orgSid={orgSid || null} />
               {account.orgStale && account.orgStatus ? (
                 <span className="badge badge-warning">Re-check needed</span>
               ) : null}
@@ -117,7 +118,11 @@ function HandleSection({
             className="btn-secondary"
             data-testid="recheck-org"
             disabled={pending || !orgSid}
-            onClick={() => run(() => recheckOrgAction())}
+            onClick={() => {
+              const data = new FormData();
+              data.set("orgSid", orgSid);
+              run(() => recheckOrgAction(data));
+            }}
           >
             {pending ? "Working…" : "Re-check org"}
           </button>
@@ -154,6 +159,20 @@ function HandleSection({
         action={(formData) => run(() => startHandleClaimAction(formData))}
       >
         <label className="field">
+          <span>Organisation SID</span>
+          <input
+            name="orgSid"
+            value={orgSid}
+            onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
+            placeholder="e.g. CORP"
+            autoComplete="organization"
+            maxLength={20}
+            pattern="[A-Za-z0-9_-]{2,20}"
+            data-testid="org-input"
+            disabled={demo}
+          />
+        </label>
+        <label className="field">
           <span>RSI handle</span>
           <input
             name="handle"
@@ -177,7 +196,7 @@ function HandleSection({
       {code ? (
         <div className="account-code" data-testid="code-box">
           <p>
-            Paste this code anywhere in the <strong>Bio</strong> of your{" "}
+            Paste this one-time code anywhere in the <strong>Bio</strong> of your{" "}
             <a
               href={`https://robertsspaceindustries.com/account/profile`}
               target="_blank"
@@ -205,7 +224,11 @@ function HandleSection({
               className="btn-primary"
               data-testid="verify-handle"
               disabled={pending}
-              onClick={() => run(() => verifyHandleAction())}
+              onClick={() => {
+                const data = new FormData();
+                data.set("orgSid", orgSid);
+                run(() => verifyHandleAction(data));
+              }}
             >
               {pending ? "Checking RSI…" : `Verify ${account.rsiHandle}`}
             </button>
@@ -283,7 +306,7 @@ export function AccountView({
           </p>
           <div className="form-actions">
             <a
-              href={`/api/auth/discord/login?next=${encodeURIComponent("/preview")}`}
+              href={`/api/auth/discord/login?next=${encodeURIComponent("/")}`}
               className="btn-primary"
               data-testid="discord-login-page"
             >
