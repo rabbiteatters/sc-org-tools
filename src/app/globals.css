@@ -878,11 +878,8 @@ a {
   background: var(--surface-raised);
 }
 
-@container (min-width: 560px) {
-  .entry-row:has(> .entry-main) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
+.entry-row:has(> .entry-main) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .entry-row > .entry-form {
@@ -895,6 +892,15 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+}
+
+.entry-title-row .entry-actions {
+  margin-left: auto;
+}
+
+.entry-main > .entry-run-total {
+  display: block;
+  margin-top: var(--space-1);
 }
 
 .entry-title-row h3 {

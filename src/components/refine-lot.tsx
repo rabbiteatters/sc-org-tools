@@ -651,24 +651,29 @@ export function RefineLotButton({
   lot,
   busy,
   onOpen,
+  partOnly = false,
 }: {
   lot: MiningEntry;
   busy: boolean;
   onOpen: (lots: MiningEntry[], options?: { partial?: boolean }) => void;
+  /** Entry list keeps only Part… here; Refine lives with Edit and Delete. */
+  partOnly?: boolean;
 }) {
   if (!canRefine(lot)) return null;
   return (
     <span className="refine-actions">
-      <button
-        type="button"
-        className="btn-secondary"
-        disabled={busy}
-        data-testid="refine-lot"
-        title={`Refine ${formatQty(lot.quantity)} SCU of ${lot.material_name}: choose refinery and method`}
-        onClick={() => onOpen([lot])}
-      >
-        Refine
-      </button>
+      {partOnly ? null : (
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={busy}
+          data-testid="refine-lot"
+          title={`Refine ${formatQty(lot.quantity)} SCU of ${lot.material_name}: choose refinery and method`}
+          onClick={() => onOpen([lot])}
+        >
+          Refine
+        </button>
+      )}
       {lot.quantity > 0.001 ? (
         <button
           type="button"

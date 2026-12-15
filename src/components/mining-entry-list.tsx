@@ -108,6 +108,7 @@ export function MiningEntryList({
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
@@ -172,15 +173,7 @@ export function MiningEntryList({
       .filter((group) => group.rows.length > 0);
   }, [groupByBand, editingId, visible]);
 
-  function handleDelete(run: MiningRun) {
-    const lots = run.lots.length;
-    if (
-      !window.confirm(
-        lots > 1 ? `Delete this entry and its ${lots} lots?` : "Delete this entry?",
-      )
-    ) {
-      return;
-    }
+  function confirmDelete(run: MiningRun) {
     setError(null);
     setPendingId(run.id);
     startTransition(async () => {
@@ -190,6 +183,7 @@ export function MiningEntryList({
         setError(result.error);
         return;
       }
+      setDeletingId(null);
       if (editingId === run.id) setEditingId(null);
       router.refresh();
     });
@@ -234,7 +228,7 @@ export function MiningEntryList({
           <strong>{formatQty(lot.quantity)}</strong> SCU
         </span>
         {form === "raw" ? (
-          <RefineLotButton lot={lot} busy={refining.busy} onOpen={refining.open} />
+          <RefineLotButton lot={lot} busy={refining.busy} onOpen={refining.open} partOnly />
         ) : (
           <RefineMeta lot={lot} />
         )}
@@ -248,6 +242,7 @@ export function MiningEntryList({
     const refinable = lots.filter((lot) => canRefine(lot));
     const total = lots.reduce((sum, lot) => sum + lot.quantity, 0);
     const title = run.session_name ?? run.location ?? "Mining entry";
+    const deleting = deletingId === run.id;
     return (
       <article
         key={run.id}
@@ -255,83 +250,40 @@ export function MiningEntryList({
         data-testid="entry-run"
         data-run-id={run.id}
       >
-        {editingId === run.id ? (
-          <MiningForm
-            run={run}
-            minables={minables}
-            oreQuality={oreQuality}
-            locations={locations}
-            onDone={() => setEditingId(null)}
-          />
-        ) : (
-          <>
-            <div className="entry-main">
-              <div className="entry-title-row">
-                <h3>
-                  {title}
-                  {run.source === "picked_up" ? (
-                    <span
-                      className="source-tag"
-                      title="Picked up rather than mined; picked up items have a quality of 0 or 500"
-                    >
-                      Picked up
-                    </span>
-                  ) : null}
-                </h3>
-                <span className="entry-run-total">
-                  {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
-                  {lots.length} {lots.length === 1 ? "lot" : "lots"} ·{" "}
-                  <strong>{formatQty(total)}</strong> SCU
+        <div className="entry-main">
+          <div className="entry-title-row">
+            <h3>
+              {title}
+              {run.source === "picked_up" ? (
+                <span
+                  className="source-tag"
+                  title="Picked up rather than mined; picked up items have a quality of 0 or 500"
+                >
+                  Picked up
                 </span>
-              </div>
-              <p className="entry-meta">
-                {formatWhen(run.mined_at)}
-                {run.location && run.session_name ? <> · {run.location}</> : null}
-                {hidden > 0 ? (
-                  <span className="entry-hidden"> · {hidden} more hidden by filters</span>
-                ) : null}
-              </p>
-              {run.notes ? <p className="entry-notes">{run.notes}</p> : null}
-              <ul className="entry-materials">
-                {materials.map((material) => {
-                  const rarity = classifyMaterialRarity(material.name);
-                  return (
-                    <li key={material.key} className="entry-material">
-                      <h4 className="entry-material-name">
-                        {material.name}
-                        {isGemName(material.name) ? (
-                          <span className="stock-gem" role="img" aria-label="Gem">
-                            ◆
-                          </span>
-                        ) : null}
-                        <span className={`rarity-badge rarity-badge-${rarity}`}>
-                          {rarityLabel(rarity)}
-                        </span>
-                      </h4>
-                      <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
-                        {material.lots.map(renderLot)}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+              ) : null}
+            </h3>
             <div className="entry-actions">
-              {refinable.length > 1 ? (
+              {refinable.length > 0 ? (
                 <button
                   type="button"
                   className="btn-secondary"
                   disabled={refining.busy}
-                  data-testid="refine-all"
-                  title="Mark every unrefined lot shown here as refined"
+                  data-testid={refinable.length > 1 ? "refine-all" : "refine-lot"}
+                  title={
+                    refinable.length > 1
+                      ? "Mark every unrefined lot shown here as refined"
+                      : `Refine ${formatQty(refinable[0].quantity)} SCU of ${refinable[0].material_name}`
+                  }
                   onClick={() => refining.open(refinable)}
                 >
-                  Refine all ({refinable.length})
+                  {refinable.length > 1 ? `Refine (${refinable.length})` : "Refine"}
                 </button>
               ) : null}
               <button
                 type="button"
                 className="btn-secondary"
+                data-testid="entry-edit"
                 onClick={() => setEditingId(run.id)}
               >
                 Edit
@@ -339,14 +291,179 @@ export function MiningEntryList({
               <button
                 type="button"
                 className="btn-danger"
+                data-testid="entry-delete"
                 disabled={pendingId === run.id}
-                onClick={() => handleDelete(run)}
+                onClick={() => setDeletingId(run.id)}
               >
-                {pendingId === run.id ? "Deleting…" : "Delete"}
+                Delete
               </button>
             </div>
-          </>
-        )}
+          </div>
+          <span className="entry-run-total">
+            {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
+            {lots.length} {lots.length === 1 ? "lot" : "lots"} ·{" "}
+            <strong>{formatQty(total)}</strong> SCU
+          </span>
+          <p className="entry-meta">
+            {formatWhen(run.mined_at)}
+            {run.location && run.session_name ? <> · {run.location}</> : null}
+            {hidden > 0 ? (
+              <span className="entry-hidden"> · {hidden} more hidden by filters</span>
+            ) : null}
+          </p>
+          {run.notes ? <p className="entry-notes">{run.notes}</p> : null}
+          <ul className="entry-materials">
+            {materials.map((material) => {
+              const rarity = classifyMaterialRarity(material.name);
+              return (
+                <li key={material.key} className="entry-material">
+                  <h4 className="entry-material-name">
+                    {material.name}
+                    {isGemName(material.name) ? (
+                      <span className="stock-gem" role="img" aria-label="Gem">
+                        ◆
+                      </span>
+                    ) : null}
+                    <span className={`rarity-badge rarity-badge-${rarity}`}>
+                      {rarityLabel(rarity)}
+                    </span>
+                  </h4>
+                  <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
+                    {material.lots.map(renderLot)}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {editingId === run.id ? (
+          <div
+            className="entry-dialog-backdrop"
+            data-testid="entry-edit-dialog"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setEditingId(null);
+            }}
+          >
+            <div
+              className="entry-dialog entry-edit-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Edit ${title}`}
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <div className="entry-dialog-head">
+                <h3>Edit entry</h3>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Close"
+                  onClick={() => setEditingId(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <MiningForm
+                run={run}
+                minables={minables}
+                oreQuality={oreQuality}
+                locations={locations}
+                onDone={() => setEditingId(null)}
+              />
+            </div>
+          </div>
+        ) : null}
+        {deleting ? (
+          <div
+            className="entry-dialog-backdrop"
+            data-testid="entry-delete-dialog"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setDeletingId(null);
+            }}
+          >
+            <div
+              className="entry-dialog entry-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-label={`Delete ${title}`}
+              onMouseDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setDeletingId(null);
+              }}
+            >
+              <div className="entry-dialog-head">
+                <h3>Delete this entry?</h3>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Close"
+                  onClick={() => setDeletingId(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <dl className="entry-delete-summary">
+                <div>
+                  <dt>Name</dt>
+                  <dd>{title}</dd>
+                </div>
+                <div>
+                  <dt>When</dt>
+                  <dd>{formatWhen(run.mined_at)}</dd>
+                </div>
+                {run.location ? (
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{run.location}</dd>
+                  </div>
+                ) : null}
+                {run.source === "picked_up" ? (
+                  <div>
+                    <dt>Source</dt>
+                    <dd>Picked up</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>Contents</dt>
+                  <dd>
+                    {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
+                    {run.lots.length} {run.lots.length === 1 ? "lot" : "lots"} ·{" "}
+                    {formatQty(run.lots.reduce((sum, lot) => sum + lot.quantity, 0))} SCU
+                  </dd>
+                </div>
+              </dl>
+              <ul className="entry-delete-lots">
+                {run.lots.map((lot) => (
+                  <li key={lot.id}>
+                    <span>{lot.material_name}</span>
+                    <span className="entry-lot-qty">
+                      {formatQty(lot.quantity)} SCU
+                      {lot.ore_quality != null ? ` · Q${lot.ore_quality}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="entry-dialog-actions">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setDeletingId(null)}
+                  disabled={pendingId === run.id}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  data-testid="entry-delete-confirm"
+                  disabled={pendingId === run.id}
+                  onClick={() => confirmDelete(run)}
+                >
+                  {pendingId === run.id ? "Deleting…" : "Delete entry"}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </article>
     );
   }

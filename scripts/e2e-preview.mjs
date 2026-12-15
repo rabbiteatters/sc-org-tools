@@ -174,6 +174,11 @@ try {
     throw new Error("A list that fits in a third of the page should not be capped");
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await viewport.evaluate((el) => new Promise((resolve) => {
+    const start = performance.now();
+    const check = () => (el.getAttribute("data-capped") === "true" || performance.now() - start > 3000 ? resolve() : requestAnimationFrame(check));
+    check();
+  }));
   if ((await viewport.getAttribute("data-capped")) !== "true") {
     throw new Error("A list taller than a third of the page should be capped");
   }
@@ -286,9 +291,11 @@ try {
   if (!/location=/.test(new URL(page.url()).hash)) {
     throw new Error(`Add entry should prefill the last location: ${page.url()}`);
   }
-  const typeGroup = page.locator('#add-entry [role="radiogroup"][aria-label^="Material type"]').first();
-  const typeLabels = await typeGroup.getByRole("radio").allInnerTexts();
+  await page.locator("#add-entry [data-testid=run-material] .material-selector-control input").first().click();
+  const typeGroup = page.locator('#add-entry [role="group"][aria-label^="Material type"]').first();
+  const typeLabels = await typeGroup.locator("button > span:first-child").allInnerTexts();
   if (typeLabels.join() !== "Ore,Gem") throw new Error(`Type should be Ore or Gem: ${typeLabels}`);
+  await page.keyboard.press("Escape");
   step("storage-list-detail");
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   step("mining-seeded");
@@ -330,8 +337,11 @@ try {
   await page.getByTestId("unrefined-only").click();
 
   const dialog = page.getByTestId("refine-dialog");
-  await page.locator("#entry-list [data-testid=refine-lot]").first().click();
+  const firstUnrefined = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
+  const qtyText = await firstUnrefined.locator(".entry-lot-qty strong").innerText();
+  await firstUnrefined.getByTestId("refine-part").click();
   await dialog.waitFor();
+  await dialog.locator("#refine-amount").fill(qtyText.trim());
   if ((await dialog.getByTestId("refine-method").locator("option").count()) !== 9) {
     throw new Error("The refine dialog should offer the nine refining methods");
   }
