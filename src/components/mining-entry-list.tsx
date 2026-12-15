@@ -54,7 +54,6 @@ function formatQty(value: number): string {
 
 const ENTRY_TZ = "Europe/London";
 
-type EntryGroupBy = "day" | "week" | "month";
 type EntrySortDir = "desc" | "asc";
 
 function londonYmd(iso: string): { y: number; m: number; d: number; key: string } {
@@ -120,11 +119,6 @@ function dateInRange(iso: string, from: string, to: string): boolean {
   return true;
 }
 
-const GROUP_OPTIONS: { key: EntryGroupBy; label: string }[] = [
-  { key: "day", label: "Day" },
-  { key: "week", label: "Week" },
-  { key: "month", label: "Month" },
-];
 
 const LAST_BAND_INDEX = QUALITY_BANDS.length - 1;
 
@@ -148,6 +142,22 @@ function bandMatches(filter: BandFilter, entry: MiningEntry): boolean {
 type VisibleRun = { run: MiningRun; lots: MiningEntry[] };
 
 type DateGroup = { key: string; label: string; rows: VisibleRun[] };
+
+/** Pick day / week / month from how wide the visible date span is. */
+function autoGroupBy(rows: VisibleRun[]): "day" | "week" | "month" {
+  if (rows.length === 0) return "day";
+  let min = Infinity;
+  let max = -Infinity;
+  for (const row of rows) {
+    const t = new Date(row.run.mined_at).getTime();
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+  const spanDays = Math.max(0, (max - min) / 86_400_000);
+  if (spanDays <= 14) return "day";
+  if (spanDays <= 90) return "week";
+  return "month";
+}
 
 type MaterialLots = { key: string; name: string; lots: MiningEntry[] };
 
@@ -188,7 +198,6 @@ export function MiningEntryList({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
-  const [groupBy, setGroupBy] = useState<EntryGroupBy>("day");
   const [sortDir, setSortDir] = useState<EntrySortDir>("desc");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -242,6 +251,7 @@ export function MiningEntryList({
     return filtered;
   }, [runs, bandFilter, unrefinedOnly, query, dateFrom, dateTo, sortDir]);
 
+  const groupBy = useMemo(() => autoGroupBy(visible), [visible]);
   const dateGroups = useMemo(() => {
     const buckets = new Map();
     for (const row of visible) {
@@ -266,7 +276,7 @@ export function MiningEntryList({
     const list = [...buckets.values()];
     list.sort((a, b) => (sortDir === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)));
     return list;
-  }, [groupBy, visible, sortDir]);
+  }, [visible, sortDir, groupBy]);
 
   function confirmDelete(run: MiningRun) {
     setError(null);
@@ -564,7 +574,7 @@ export function MiningEntryList({
   }
 
   return (
-    <div className="entry-list">
+    <div className="entry-list" data-testid="entry-list" data-group-by={groupBy}>
       <div className="band-filter-bar">
         <div className="band-filter-main">
           <BandRange
@@ -640,23 +650,6 @@ export function MiningEntryList({
             ) : null}
           </div>
           <div className="entry-meta-controls">
-            <div className="storage-sort" data-testid="entry-group">
-              <span className="filter-label">Group by</span>
-              <div className="stock-seg" role="group" aria-label="Group entry list">
-                {GROUP_OPTIONS.map((option) => (
-                  <button
-                    key={option.key}
-                    type="button"
-                    aria-pressed={groupBy === option.key}
-                    data-testid={`entry-group-${option.key}`}
-                    className={groupBy === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
-                    onClick={() => setGroupBy(option.key)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="storage-sort" data-testid="entry-sort">
               <span className="filter-label">Sort</span>
               <div className="stock-seg" role="group" aria-label="Sort entry list by date">
