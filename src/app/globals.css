@@ -1357,9 +1357,22 @@ a {
   margin-bottom: var(--space-3);
 }
 
+.band-filter-bar .entry-sort {
+  margin-left: auto;
+  align-self: flex-start;
+  flex: none;
+}
+
+.band-filter-bar .entry-sort .stock-seg-btn {
+  min-width: 1.75rem;
+  padding: 0.25rem 0.4rem;
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
 @media (min-width: 641px) {
   .band-filter-bar .entry-toggles {
-    margin-left: auto;
+    margin-left: 0;
   }
 }
 
@@ -1609,17 +1622,6 @@ a {
 .entry-date-filter .entry-date-clear {
   padding: 0.25rem 0.5rem;
   font-size: var(--text-sm);
-}
-
-.entry-date-filter .entry-sort {
-  margin-left: 0;
-}
-
-.entry-date-filter .entry-sort .stock-seg-btn {
-  min-width: 1.75rem;
-  padding: 0.25rem 0.4rem;
-  font-size: var(--text-sm);
-  line-height: 1;
 }
 
 .entry-date-group {

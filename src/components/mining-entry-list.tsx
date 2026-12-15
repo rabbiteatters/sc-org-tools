@@ -648,31 +648,31 @@ export function MiningEntryList({
                 Clear
               </button>
             ) : null}
-            <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
-              <button
-                type="button"
-                aria-pressed={sortDir === "desc"}
-                aria-label="Newest first"
-                data-testid="entry-sort-newest"
-                className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
-                title="Newest first"
-                onClick={() => setSortDir("desc")}
-              >
-                <span aria-hidden="true">↓</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={sortDir === "asc"}
-                aria-label="Oldest first"
-                data-testid="entry-sort-oldest"
-                className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
-                title="Oldest first"
-                onClick={() => setSortDir("asc")}
-              >
-                <span aria-hidden="true">↑</span>
-              </button>
-            </div>
           </div>
+        </div>
+        <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
+          <button
+            type="button"
+            aria-pressed={sortDir === "desc"}
+            aria-label="Newest first"
+            data-testid="entry-sort-newest"
+            className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+            title="Newest first"
+            onClick={() => setSortDir("desc")}
+          >
+            <span aria-hidden="true">↓</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={sortDir === "asc"}
+            aria-label="Oldest first"
+            data-testid="entry-sort-oldest"
+            className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+            title="Oldest first"
+            onClick={() => setSortDir("asc")}
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
         </div>
       </div>
 
