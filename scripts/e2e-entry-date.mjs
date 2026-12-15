@@ -17,6 +17,14 @@ try {
   assert((await page.getByTestId("entry-date-group").count()) >= 1, "Entries should be auto-grouped");
   assert(["day", "week", "month"].includes(await page.getByTestId("entry-list").getAttribute("data-group-by")), "data-group-by should be day, week or month");
   assert((await page.getByTestId("entry-group").count()) === 0, "Group toggles should be gone");
+  const firstGroup = page.getByTestId("entry-date-group").first();
+  const rowsBefore = await firstGroup.locator("[data-testid=entry-run]").count();
+  assert(rowsBefore > 0, "Groups start expanded");
+  await firstGroup.getByTestId("entry-date-group-toggle").click();
+  assert((await firstGroup.locator("[data-testid=entry-run]").count()) === 0, "Clicking a date heading collapses it");
+  assert((await firstGroup.getByTestId("entry-date-group-toggle").getAttribute("aria-expanded")) === "false", "Collapsed heading is aria-expanded false");
+  await firstGroup.getByTestId("entry-date-group-toggle").click();
+  assert((await firstGroup.locator("[data-testid=entry-run]").count()) === rowsBefore, "Clicking again expands the group");
 
   await page.getByTestId("entry-date-from").fill("2099-01-01");
   await page.getByTestId("entry-date-to").fill("2099-12-31");

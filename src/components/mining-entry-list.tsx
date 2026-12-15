@@ -202,6 +202,13 @@ export function MiningEntryList({
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [unrefinedOnly, setUnrefinedOnly] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (id: string) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [, startTransition] = useTransition();
   const refining = useRefine();
 
@@ -649,30 +656,30 @@ export function MiningEntryList({
               </button>
             ) : null}
           </div>
-        </div>
-        <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
-          <button
-            type="button"
-            aria-pressed={sortDir === "desc"}
-            aria-label="Newest first"
-            data-testid="entry-sort-newest"
-            className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
-            title="Newest first"
-            onClick={() => setSortDir("desc")}
-          >
-            <span aria-hidden="true">↓</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={sortDir === "asc"}
-            aria-label="Oldest first"
-            data-testid="entry-sort-oldest"
-            className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
-            title="Oldest first"
-            onClick={() => setSortDir("asc")}
-          >
-            <span aria-hidden="true">↑</span>
-          </button>
+          <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
+            <button
+              type="button"
+              aria-pressed={sortDir === "desc"}
+              aria-label="Newest first"
+              data-testid="entry-sort-newest"
+              className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+              title="Newest first"
+              onClick={() => setSortDir("desc")}
+            >
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortDir === "asc"}
+              aria-label="Oldest first"
+              data-testid="entry-sort-oldest"
+              className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+              title="Oldest first"
+              onClick={() => setSortDir("asc")}
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -696,20 +703,34 @@ export function MiningEntryList({
                 : "No entries in this band range."}
         </p>
       ) : (
-        dateGroups.map((group) => (
-          <section
-            key={group.key}
-            className="entry-date-group"
-            data-testid="entry-date-group"
-            data-group={group.key}
-          >
-            <h3 className="entry-date-group-title" data-testid="entry-date-group-label">
-              {group.label}
-              <span className="form-section-count">{group.rows.length}</span>
-            </h3>
-            {group.rows.map(renderRun)}
-          </section>
-        ))
+        dateGroups.map((group) => {
+          const collapsed = collapsedGroups.has(group.key);
+          return (
+            <section
+              key={group.key}
+              className="entry-date-group"
+              data-testid="entry-date-group"
+              data-group={group.key}
+              data-collapsed={collapsed || undefined}
+            >
+              <h3 className="entry-date-group-title">
+                <button
+                  type="button"
+                  className="entry-date-group-toggle"
+                  data-testid="entry-date-group-toggle"
+                  aria-expanded={!collapsed}
+                  onClick={() => toggleGroup(group.key)}
+                >
+                  <span data-testid="entry-date-group-label">
+                    {group.label}
+                    <span className="form-section-count">{group.rows.length}</span>
+                  </span>
+                </button>
+              </h3>
+              {collapsed ? null : group.rows.map(renderRun)}
+            </section>
+          );
+        })
       )}
     </div>
   );
