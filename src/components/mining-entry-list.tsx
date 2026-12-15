@@ -638,7 +638,7 @@ export function MiningEntryList({
             {dateFrom || dateTo ? (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost entry-date-clear"
                 data-testid="entry-date-clear"
                 onClick={() => {
                   setDateFrom("");
@@ -648,30 +648,27 @@ export function MiningEntryList({
                 Clear
               </button>
             ) : null}
-          </div>
-          <div className="entry-meta-controls">
-            <div className="storage-sort" data-testid="entry-sort">
-              <span className="filter-label">Sort</span>
-              <div className="stock-seg" role="group" aria-label="Sort entry list by date">
-                <button
-                  type="button"
-                  aria-pressed={sortDir === "desc"}
-                  data-testid="entry-sort-newest"
-                  className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
-                  onClick={() => setSortDir("desc")}
-                >
-                  Newest
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={sortDir === "asc"}
-                  data-testid="entry-sort-oldest"
-                  className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
-                  onClick={() => setSortDir("asc")}
-                >
-                  Oldest
-                </button>
-              </div>
+            <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
+              <button
+                type="button"
+                aria-pressed={sortDir === "desc"}
+                data-testid="entry-sort-newest"
+                className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                title="Newest first"
+                onClick={() => setSortDir("desc")}
+              >
+                New
+              </button>
+              <button
+                type="button"
+                aria-pressed={sortDir === "asc"}
+                data-testid="entry-sort-oldest"
+                className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                title="Oldest first"
+                onClick={() => setSortDir("asc")}
+              >
+                Old
+              </button>
             </div>
           </div>
         </div>
