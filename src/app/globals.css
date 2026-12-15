@@ -1616,9 +1616,10 @@ a {
 }
 
 .entry-date-filter .entry-sort .stock-seg-btn {
-  padding: 0.25rem 0.55rem;
-  font-size: var(--text-xs, 0.75rem);
-  line-height: 1.2;
+  min-width: 1.75rem;
+  padding: 0.25rem 0.4rem;
+  font-size: var(--text-sm);
+  line-height: 1;
 }
 
 .entry-date-group {
