@@ -2157,6 +2157,11 @@ a {
   min-width: 10rem;
 }
 
+.storage-toolbar .storage-state-chips {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .storage-toolbar .category-chip {
   width: 100%;
 }
