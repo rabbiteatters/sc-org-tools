@@ -895,13 +895,47 @@ export function StoragePanel({
             selected={rarityFilter}
             onChange={setRarityFilter}
           />
-          <MultiSelectFilter
-            label="State"
-            testId="storage-filter-state"
-            options={STATE_FILTERS}
-            selected={stateFilter}
-            onChange={setStateFilter}
-          />
+          <div
+            className="form-filter-row storage-state-chips"
+            role="group"
+            aria-label="State"
+            data-testid="storage-filter-state"
+          >
+            <button
+              type="button"
+              aria-pressed={stateFilter.length === 0}
+              className={stateFilter.length === 0 ? "form-filter-btn active" : "form-filter-btn"}
+              data-testid="storage-filter-state-all"
+              onClick={() => setStateFilter([])}
+            >
+              All
+            </button>
+            {STATE_FILTERS.map((option) => {
+              const active =
+                stateFilter.length > 0 && stateFilter.includes(option.value);
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  className={active ? "form-filter-btn active" : "form-filter-btn"}
+                  data-testid={`storage-filter-state-${option.value}`}
+                  onClick={() => {
+                    if (stateFilter.length === 0) {
+                      setStateFilter([option.value]);
+                      return;
+                    }
+                    const next = stateFilter.includes(option.value)
+                      ? stateFilter.filter((item) => item !== option.value)
+                      : [...stateFilter, option.value];
+                    setStateFilter(next.length === STATE_FILTERS.length ? [] : next);
+                  }}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
           {locationOptions.length > 0 ? (
             <MultiSelectFilter
               label="Location"

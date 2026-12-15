@@ -167,12 +167,15 @@ try {
   const tagWidths = await page.locator(".rarity-filter-tag").evaluateAll((tags) => [...new Set(tags.map((tag) => Math.round(tag.getBoundingClientRect().width * 10) / 10))]);
   if (tagWidths.length !== 1) throw new Error(`Rarity chips in the dropdown should share one width: ${tagWidths}`);
   await page.keyboard.press("Escape");
-  await page.getByTestId("storage-filter-state").click();
-  const stateTicks = await page.locator(".multi-dd[data-open] .category-option input").evaluateAll((boxes) => boxes.map((box) => box.checked));
-  if (stateTicks.length < 3 || stateTicks.some((ticked) => !ticked)) {
-    throw new Error(`All should show every state option ticked: ${stateTicks}`);
+  const stateAll = page.getByTestId("storage-filter-state-all");
+  const stateRaw = page.getByTestId("storage-filter-state-raw");
+  const stateRefined = page.getByTestId("storage-filter-state-refined");
+  if ((await stateAll.getAttribute("aria-pressed")) !== "true") {
+    throw new Error("State chips should start on All");
   }
-  await page.keyboard.press("Escape");
+  if ((await stateRaw.getAttribute("aria-pressed")) === "true" || (await stateRefined.getAttribute("aria-pressed")) === "true") {
+    throw new Error("Unrefined/Refined chips should be inactive while All is selected");
+  }
   await dragRarity(page, "legendary", "epic");
   if ((await page.getByTestId("storage-filter-rarity-value").innerText()) !== "Common to Epic") {
     throw new Error("Dragging from Legendary while All is selected should move only the bottom end");
@@ -191,13 +194,17 @@ try {
       throw new Error(`Rarity filter let ${text} through`);
     }
   }
-  await pickFilter(page, "storage-filter-state", ["Refined"]);
+  await stateRefined.click();
+  if ((await stateRefined.getAttribute("aria-pressed")) !== "true" || (await stateAll.getAttribute("aria-pressed")) === "true") {
+    throw new Error("Refined chip should become active and clear All");
+  }
   if ((await page.locator("#storage .storage-table thead th").allInnerTexts()).some((t) => /unrefined/i.test(t))) {
     throw new Error("Refined-only state filter should hide the Unrefined column");
   }
-  await page.getByTestId("storage-filter-state").click();
-  await page.locator(".multi-dd[data-open] .category-option-all input").click();
-  await page.keyboard.press("Escape");
+  await stateAll.click();
+  if ((await stateAll.getAttribute("aria-pressed")) !== "true") {
+    throw new Error("All chip should restore the unfiltered state");
+  }
   await page.getByTestId("storage-filter-rarity").click();
   await page.getByTestId("storage-filter-rarity-all").click();
   await dragRarity(page, "legendary", "epic");
@@ -227,8 +234,8 @@ try {
       clipped: [...item.querySelectorAll(".multi-dd-value")].some((value) => value.scrollWidth > value.clientWidth),
     })),
   );
-  if (filterBoxes.length < 3 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
-    throw new Error(`Filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
+  if (filterBoxes.length < 2 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
+    throw new Error(`Dropdown filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
   }
   if (new Set(filterBoxes.map((box) => box.valueX)).size !== 1) {
     throw new Error(`Every filter title should take the same space before its value: ${JSON.stringify(filterBoxes)}`);
@@ -438,7 +445,11 @@ try {
   }
   const sameRow = () => page.evaluate(() => {
     const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-    const filters = [...document.querySelectorAll("#storage .storage-toolbar .category-dd")];
+    const filters = [
+      ...document.querySelectorAll(
+        "#storage .storage-toolbar .category-dd, #storage .storage-toolbar .storage-state-chips",
+      ),
+    ];
     const group = document.querySelector("[data-testid=storage-group]");
     const sort = document.querySelector("[data-testid=storage-sort-dock]");
     return {
