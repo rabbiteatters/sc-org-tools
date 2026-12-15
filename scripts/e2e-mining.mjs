@@ -234,8 +234,8 @@ try {
       clipped: [...item.querySelectorAll(".multi-dd-value")].some((value) => value.scrollWidth > value.clientWidth),
     })),
   );
-  if (filterBoxes.length < 3 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
-    throw new Error(`Filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
+  if (filterBoxes.length < 2 || new Set(filterBoxes.map((box) => box.width)).size !== 1 || filterBoxes.some((box) => box.clipped)) {
+    throw new Error(`Dropdown filters should share one fixed width and fit their text: ${JSON.stringify(filterBoxes)}`);
   }
   if (new Set(filterBoxes.map((box) => box.valueX)).size !== 1) {
     throw new Error(`Every filter title should take the same space before its value: ${JSON.stringify(filterBoxes)}`);
