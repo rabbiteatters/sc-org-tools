@@ -3483,6 +3483,17 @@ a {
     min-width: 0;
   }
 
+  .storage-toolbar .storage-state-chips {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+
+  .storage-toolbar .storage-state-chips .form-filter-btn {
+    padding-inline: 0.45rem;
+    font-size: 0.7rem;
+  }
+
   .storage-toolbar .category-chip {
     gap: 0.25rem;
     padding-inline: 0.5rem;

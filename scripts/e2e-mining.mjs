@@ -445,7 +445,11 @@ try {
   }
   const sameRow = () => page.evaluate(() => {
     const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-    const filters = [...document.querySelectorAll("#storage .storage-toolbar .category-dd")];
+    const filters = [
+      ...document.querySelectorAll(
+        "#storage .storage-toolbar .category-dd, #storage .storage-toolbar .storage-state-chips",
+      ),
+    ];
     const group = document.querySelector("[data-testid=storage-group]");
     const sort = document.querySelector("[data-testid=storage-sort-dock]");
     return {
