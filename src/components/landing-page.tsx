@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   logoutAction,
   startHandleClaimAction,
@@ -12,6 +12,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
 import { paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
+import {
+  claimLandingHandle,
+  getLandingAuth,
+  signInLandingDemo,
+  signOutLandingDemo,
+  verifyLandingHandle,
+  type LandingAuthState,
+} from "@/preview/landing-auth";
 
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
 
@@ -37,29 +45,263 @@ function useLandingAction(demo: boolean) {
   return { pending: pending || demo, message, setMessage, run };
 }
 
-function PreviewOnly() {
+function Message({
+  message,
+}: {
+  message: { kind: "ok" | "error"; text: string } | null;
+}) {
+  if (!message) return null;
   return (
-    <div className="landing-actions">
-      <Link
-        href={paths.preview}
-        className="btn-primary landing-cta"
-        data-testid="landing-enter-preview"
-      >
-        Enter preview
-      </Link>
-      <p className="landing-note" data-testid="landing-preview-note">
-        Discord login and RSI bio verification run on the full org app — this
-        static demo stays in your browser.
+    <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
+      {message.text}
+    </p>
+  );
+}
+
+/** Static preview: local Discord demo + org/handle bio-code flow in localStorage. */
+function StaticLandingVerify() {
+  const [ready, setReady] = useState(false);
+  const [auth, setAuth] = useState<LandingAuthState>(() => ({
+    signedIn: false,
+    username: "Demo Pilot",
+    orgSid: null,
+    rsiHandle: null,
+    verificationCode: null,
+    handleVerified: false,
+  }));
+  const [orgSid, setOrgSid] = useState("");
+  const [handle, setHandle] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const next = getLandingAuth();
+    setAuth(next);
+    setOrgSid(next.orgSid ?? "");
+    setHandle(next.rsiHandle ?? "");
+    setReady(true);
+  }, []);
+
+  function apply(
+    result:
+      | { ok: true; notice: string; state: LandingAuthState }
+      | { ok: false; error: string; state: LandingAuthState },
+  ) {
+    setAuth(result.state);
+    setOrgSid(result.state.orgSid ?? orgSid);
+    setHandle(result.state.rsiHandle ?? handle);
+    setMessage(
+      result.ok
+        ? { kind: "ok", text: result.notice }
+        : { kind: "error", text: result.error },
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="landing-actions" data-testid="landing-static-loading">
+        <p className="landing-note">Loading…</p>
+      </div>
+    );
+  }
+
+  if (!auth.signedIn) {
+    return (
+      <div className="landing-auth" data-testid="landing-sign-in">
+        <div className="landing-actions">
+          <button
+            type="button"
+            className="btn-primary landing-cta"
+            data-testid="landing-discord-login"
+            disabled={pending}
+            onClick={() => {
+              setPending(true);
+              apply(signInLandingDemo());
+              setPending(false);
+            }}
+          >
+            Sign in with Discord
+          </button>
+          <Link
+            href={paths.preview}
+            className="btn-secondary landing-cta"
+            data-testid="landing-enter-preview"
+          >
+            Try preview
+          </Link>
+        </div>
+        <p className="landing-note" data-testid="landing-preview-note">
+          Local static demo: Discord is simulated in this browser. Then enter
+          organisation SID and RSI handle for a one-time bio code you can verify
+          locally.
+        </p>
+        <Message message={message} />
+      </div>
+    );
+  }
+
+  if (auth.handleVerified && auth.rsiHandle) {
+    return (
+      <div className="landing-auth" data-testid="landing-verified">
+        <p className="landing-auth-status">
+          Signed in as <strong>{auth.username}</strong>
+          {" · "}
+          <strong>{auth.rsiHandle}</strong> verified
+          {auth.orgSid ? ` · ${auth.orgSid}` : ""}
+        </p>
+        <div className="landing-actions">
+          <Link
+            href={paths.preview}
+            className="btn-primary landing-cta"
+            data-testid="landing-enter-tools"
+          >
+            Open tools
+          </Link>
+          <button
+            type="button"
+            className="btn-ghost landing-cta"
+            data-testid="landing-sign-out"
+            disabled={pending}
+            onClick={() => {
+              setPending(true);
+              apply(signOutLandingDemo());
+              setPending(false);
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+        <Message message={message} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="landing-auth" data-testid="landing-verify">
+      <p className="landing-auth-status">
+        Signed in as <strong>{auth.username}</strong>
+        {" · "}
+        get a one-time code, then verify locally (full app checks your RSI bio).
       </p>
+      <form
+        className="landing-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPending(true);
+          apply(claimLandingHandle(orgSid, handle));
+          setPending(false);
+        }}
+      >
+        <label className="field">
+          <span>Organisation SID</span>
+          <input
+            name="orgSid"
+            value={orgSid}
+            onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
+            placeholder="e.g. CORP"
+            autoComplete="organization"
+            maxLength={20}
+            pattern="[A-Za-z0-9_-]{2,20}"
+            required
+            data-testid="landing-org-input"
+          />
+        </label>
+        <label className="field">
+          <span>RSI handle</span>
+          <input
+            name="handle"
+            value={handle}
+            onChange={(event) => setHandle(event.target.value)}
+            required
+            minLength={3}
+            maxLength={30}
+            pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,29}"
+            placeholder="Your in-game handle"
+            autoComplete="off"
+            data-testid="landing-handle-input"
+          />
+        </label>
+        <div className="landing-actions">
+          <button
+            type="submit"
+            className="btn-primary landing-cta"
+            disabled={pending}
+            data-testid="landing-get-code"
+          >
+            {pending
+              ? "Working…"
+              : auth.verificationCode
+                ? "Issue a new code"
+                : "Get verification code"}
+          </button>
+          <Link
+            href={paths.preview}
+            className="btn-secondary landing-cta"
+            data-testid="landing-enter-preview"
+          >
+            Try preview
+          </Link>
+        </div>
+      </form>
+      {auth.verificationCode ? (
+        <div className="landing-code" data-testid="landing-code-box">
+          <p>
+            In the full app, paste this into your RSI bio. Here, verify locally
+            to continue.
+          </p>
+          <div className="account-code-row">
+            <code data-testid="landing-verification-code">{auth.verificationCode}</code>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(auth.verificationCode!)
+                  .then(() => setCopied(true));
+              }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <div className="landing-actions">
+            <button
+              type="button"
+              className="btn-primary landing-cta"
+              disabled={pending}
+              data-testid="landing-verify-handle"
+              onClick={() => {
+                setPending(true);
+                apply(verifyLandingHandle());
+                setPending(false);
+              }}
+            >
+              {pending ? "Checking…" : `Verify ${auth.rsiHandle}`}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <Message message={message} />
+      <button
+        type="button"
+        className="btn-ghost landing-signout-inline"
+        data-testid="landing-sign-out"
+        disabled={pending}
+        onClick={() => {
+          setPending(true);
+          apply(signOutLandingDemo());
+          setPending(false);
+        }}
+      >
+        Sign out
+      </button>
     </div>
   );
 }
 
-function SignedInVerify({
-  state,
-}: {
-  state: AccountState;
-}) {
+function SignedInVerify({ state }: { state: AccountState }) {
   const account = state.account!;
   const demo = Boolean(state.demo);
   const { pending, message, run } = useLandingAction(demo);
@@ -94,11 +336,7 @@ function SignedInVerify({
             Sign out
           </button>
         </div>
-        {message ? (
-          <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-            {message.text}
-          </p>
-        ) : null}
+        <Message message={message} />
       </div>
     );
   }
@@ -152,7 +390,11 @@ function SignedInVerify({
           >
             {pending ? "Working…" : code ? "Issue a new code" : "Get verification code"}
           </button>
-          <Link href={paths.preview} className="btn-secondary landing-cta" data-testid="landing-enter-preview">
+          <Link
+            href={paths.preview}
+            className="btn-secondary landing-cta"
+            data-testid="landing-enter-preview"
+          >
             Try preview
           </Link>
         </div>
@@ -201,11 +443,7 @@ function SignedInVerify({
           </form>
         </div>
       ) : null}
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
+      <Message message={message} />
       <button
         type="button"
         className="btn-ghost landing-signout-inline"
@@ -267,8 +505,8 @@ export function LandingPage({ state }: { state: AccountState }) {
           Sign in with Discord, verify your RSI handle with a one-time bio code,
           or try the browser-only preview.
         </p>
-        {PREVIEW || state.demo ? (
-          <PreviewOnly />
+        {PREVIEW ? (
+          <StaticLandingVerify />
         ) : state.account ? (
           <SignedInVerify state={state} />
         ) : (

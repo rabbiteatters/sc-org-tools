@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { authConfig, authEnabled, missingAuthEnv, orgCheckMaxAgeHours } from "./config";
 import { avatarUrl, type DiscordUser, type GuildMember } from "./discord";
@@ -36,13 +36,7 @@ const COLUMNS = `id, discord_id, discord_username, discord_global_name, avatar,
   org_checked_at, org_rank`;
 
 export const CODE_TTL_HOURS = 24;
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-export function newVerificationCode(): string {
-  let code = "";
-  for (let i = 0; i < 8; i += 1) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return `SCORG-${code}`;
-}
+export { newVerificationCode } from "@/lib/verification-code";
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
   const rows = await sql<AccountRow>(

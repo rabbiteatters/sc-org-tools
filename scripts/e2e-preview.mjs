@@ -64,10 +64,17 @@ try {
   await page.getByTestId("landing-page").waitFor();
   await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
   await page.getByTestId("landing-preview-note").waitFor();
-  if (await page.getByTestId("landing-discord-login").count()) {
-    throw new Error("Static preview landing should not offer Discord login");
+  await page.getByTestId("landing-discord-login").click();
+  await page.getByTestId("landing-org-input").fill("CORP");
+  await page.getByTestId("landing-handle-input").fill("Local_Pilot");
+  await page.getByTestId("landing-get-code").click();
+  const code = (await page.getByTestId("landing-verification-code").innerText()).trim();
+  if (!/^SCORG-[A-Z0-9]{8}$/.test(code)) {
+    throw new Error(`Expected local bio code, got ${code}`);
   }
-  await page.getByTestId("landing-enter-preview").click();
+  await page.getByTestId("landing-verify-handle").click();
+  await page.getByTestId("landing-verified").waitFor();
+  await page.getByTestId("landing-enter-tools").click();
   await page.waitForURL(/\/preview\/?$/);
   step("landing-to-preview");
 
