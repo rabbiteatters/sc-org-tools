@@ -264,22 +264,22 @@ export function MiningEntryList({
               ) : null}
             </h3>
             <div className="entry-actions">
-              {refinable.length > 0 ? (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={refining.busy}
-                  data-testid={refinable.length > 1 ? "refine-all" : "refine-lot"}
-                  title={
-                    refinable.length > 1
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={refinable.length === 0 || refining.busy}
+                data-testid={refinable.length > 1 ? "refine-all" : "refine-lot"}
+                title={
+                  refinable.length === 0
+                    ? "Nothing unrefined to refine in this entry"
+                    : refinable.length > 1
                       ? "Mark every unrefined lot shown here as refined"
                       : `Refine ${formatQty(refinable[0].quantity)} SCU of ${refinable[0].material_name}`
-                  }
-                  onClick={() => refining.open(refinable)}
-                >
-                  {refinable.length > 1 ? `Refine (${refinable.length})` : "Refine"}
-                </button>
-              ) : null}
+                }
+                onClick={() => refining.open(refinable)}
+              >
+                {refinable.length > 1 ? `Refine (${refinable.length})` : "Refine"}
+              </button>
               <button
                 type="button"
                 className="btn-secondary"
