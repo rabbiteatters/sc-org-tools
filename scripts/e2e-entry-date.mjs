@@ -18,13 +18,19 @@ try {
   assert(["day", "week", "month"].includes(await page.getByTestId("entry-list").getAttribute("data-group-by")), "data-group-by should be day, week or month");
   assert((await page.getByTestId("entry-group").count()) === 0, "Group toggles should be gone");
   const firstGroup = page.getByTestId("entry-date-group").first();
+  const firstToggle = firstGroup.locator(":scope > .entry-date-group-title [data-testid=entry-date-group-toggle]");
   const rowsBefore = await firstGroup.locator("[data-testid=entry-run]").count();
   assert(rowsBefore > 0, "Groups start expanded");
-  await firstGroup.getByTestId("entry-date-group-toggle").click();
+  await firstToggle.click();
   assert((await firstGroup.locator("[data-testid=entry-run]").count()) === 0, "Clicking a date heading collapses it");
-  assert((await firstGroup.getByTestId("entry-date-group-toggle").getAttribute("aria-expanded")) === "false", "Collapsed heading is aria-expanded false");
-  await firstGroup.getByTestId("entry-date-group-toggle").click();
+  assert((await firstToggle.getAttribute("aria-expanded")) === "false", "Collapsed heading is aria-expanded false");
+  await firstToggle.click();
   assert((await firstGroup.locator("[data-testid=entry-run]").count()) === rowsBefore, "Clicking again expands the group");
+  // Multi-week seeds nest days under week parents; multi-month seeds nest weeks under months.
+  const parentKinds = await page.locator("#entry-list > [data-testid=entry-date-group]").evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("data-group-kind")),
+  );
+  assert(parentKinds.every((kind) => ["day", "week", "month"].includes(kind)), `Unexpected parent kinds: ${parentKinds}`);
 
   await page.getByTestId("entry-date-from").fill("2099-01-01");
   await page.getByTestId("entry-date-to").fill("2099-12-31");
