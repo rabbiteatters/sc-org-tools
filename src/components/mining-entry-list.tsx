@@ -5,7 +5,7 @@ import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import { deleteMiningRunAction } from "@/app/actions";
 import { BandRange } from "@/components/band-range";
-import { BandBadge, BandChip } from "@/components/quality-band";
+import { BandBadge } from "@/components/quality-band";
 import {
   RefineDialog,
   RefineLotButton,
@@ -20,7 +20,6 @@ import { canRefine, groupRuns, isUnrefinedLot } from "@/lib/mining-run";
 import type { MiningEntry, MiningRun } from "@/lib/mining-types";
 import {
   QUALITY_BANDS,
-  formatBandRange,
   type OreQualityPayload,
   bandTone,
 } from "@/lib/ore-quality-types";
@@ -52,6 +51,75 @@ function formatQty(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
+
+const ENTRY_TZ = "Europe/London";
+
+type EntrySortDir = "desc" | "asc";
+
+function londonYmd(iso: string): { y: number; m: number; d: number; key: string } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ENTRY_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const dig = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const y = dig("year");
+  const m = dig("month");
+  const d = dig("day");
+  return { y, m, d, key: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` };
+}
+
+/** Monday-based week key and label in Europe/London. */
+function weekBucket(iso: string): { key: string; label: string } {
+  const { y, m, d } = londonYmd(iso);
+  const noon = new Date(Date.UTC(y, m - 1, d, 12));
+  const weekday = noon.getUTCDay();
+  const mondayOffset = weekday === 0 ? -6 : 1 - weekday;
+  const monday = new Date(noon);
+  monday.setUTCDate(noon.getUTCDate() + mondayOffset);
+  const sunday = new Date(monday);
+  sunday.setUTCDate(monday.getUTCDate() + 6);
+  const fmt = (date: Date) =>
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  const key = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, "0")}-${String(monday.getUTCDate()).padStart(2, "0")}`;
+  return { key, label: `${fmt(monday)} – ${fmt(sunday)}` };
+}
+
+function dayLabel(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}
+
+function monthLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
+}
+
+function dateInRange(iso: string, from: string, to: string): boolean {
+  if (!from && !to) return true;
+  const key = londonYmd(iso).key;
+  if (from && key < from) return false;
+  if (to && key > to) return false;
+  return true;
+}
+
+
 const LAST_BAND_INDEX = QUALITY_BANDS.length - 1;
 
 /** Band range as zero-based indexes (0 = B1); legacy lots are filtered on their own. */
@@ -72,6 +140,24 @@ function bandMatches(filter: BandFilter, entry: MiningEntry): boolean {
 
 /** One run with only the lots that pass the current filters. */
 type VisibleRun = { run: MiningRun; lots: MiningEntry[] };
+
+type DateGroup = { key: string; label: string; rows: VisibleRun[] };
+
+/** Pick day / week / month from how wide the visible date span is. */
+function autoGroupBy(rows: VisibleRun[]): "day" | "week" | "month" {
+  if (rows.length === 0) return "day";
+  let min = Infinity;
+  let max = -Infinity;
+  for (const row of rows) {
+    const t = new Date(row.run.mined_at).getTime();
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+  const spanDays = Math.max(0, (max - min) / 86_400_000);
+  if (spanDays <= 14) return "day";
+  if (spanDays <= 90) return "week";
+  return "month";
+}
 
 type MaterialLots = { key: string; name: string; lots: MiningEntry[] };
 
@@ -108,11 +194,21 @@ export function MiningEntryList({
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
-  const [groupByBand, setGroupByBand] = useState(false);
+  const [sortDir, setSortDir] = useState<EntrySortDir>("desc");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [unrefinedOnly, setUnrefinedOnly] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (id: string) =>
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [, startTransition] = useTransition();
   const refining = useRefine();
 
@@ -151,36 +247,45 @@ export function MiningEntryList({
           },
           search,
         ));
-    return runs
+    const filtered = runs
+      .filter((run) => dateInRange(run.mined_at, dateFrom, dateTo))
       .map((run) => ({ run, lots: run.lots.filter(matches) }))
       .filter((item) => item.lots.length > 0);
-  }, [runs, bandFilter, unrefinedOnly, query]);
+    filtered.sort((a, b) => {
+      const diff = new Date(a.run.mined_at).getTime() - new Date(b.run.mined_at).getTime();
+      return sortDir === "asc" ? diff : -diff;
+    });
+    return filtered;
+  }, [runs, bandFilter, unrefinedOnly, query, dateFrom, dateTo, sortDir]);
 
-  const groups = useMemo(() => {
-    if (!groupByBand || editingId) return null;
-    const order = [...QUALITY_BANDS.map((b) => b.band).reverse(), LEGACY_BAND];
-    return order
-      .map((band) => ({
-        band,
-        rows: visible
-          .map(({ run, lots }) => ({
-            run,
-            lots: lots.filter((lot) => entryBand(lot) === band),
-          }))
-          .filter((item) => item.lots.length > 0),
-      }))
-      .filter((group) => group.rows.length > 0);
-  }, [groupByBand, editingId, visible]);
-
-  function handleDelete(run: MiningRun) {
-    const lots = run.lots.length;
-    if (
-      !window.confirm(
-        lots > 1 ? `Delete this entry and its ${lots} lots?` : "Delete this entry?",
-      )
-    ) {
-      return;
+  const groupBy = useMemo(() => autoGroupBy(visible), [visible]);
+  const dateGroups = useMemo(() => {
+    const buckets = new Map();
+    for (const row of visible) {
+      let key;
+      let label;
+      if (groupBy === "day") {
+        key = londonYmd(row.run.mined_at).key;
+        label = dayLabel(key);
+      } else if (groupBy === "week") {
+        const week = weekBucket(row.run.mined_at);
+        key = week.key;
+        label = week.label;
+      } else {
+        const { y, m } = londonYmd(row.run.mined_at);
+        key = y + "-" + String(m).padStart(2, "0");
+        label = monthLabel(key);
+      }
+      const group = buckets.get(key) ?? { key, label, rows: [] };
+      group.rows.push(row);
+      buckets.set(key, group);
     }
+    const list = [...buckets.values()];
+    list.sort((a, b) => (sortDir === "asc" ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)));
+    return list;
+  }, [visible, sortDir, groupBy]);
+
+  function confirmDelete(run: MiningRun) {
     setError(null);
     setPendingId(run.id);
     startTransition(async () => {
@@ -190,6 +295,7 @@ export function MiningEntryList({
         setError(result.error);
         return;
       }
+      setDeletingId(null);
       if (editingId === run.id) setEditingId(null);
       router.refresh();
     });
@@ -247,7 +353,14 @@ export function MiningEntryList({
     const hidden = run.lots.length - lots.length;
     const refinable = lots.filter((lot) => canRefine(lot));
     const total = lots.reduce((sum, lot) => sum + lot.quantity, 0);
-    const title = run.session_name ?? run.location ?? "Mining entry";
+    const materialTitle =
+      materials.length === 0
+        ? "Mining entry"
+        : materials.length <= 2
+          ? materials.map((material) => material.name).join(", ")
+          : `${materials[0].name} + ${materials.length - 1} more`;
+    const dialogTitle = run.session_name ?? materialTitle;
+    const deleting = deletingId === run.id;
     return (
       <article
         key={run.id}
@@ -255,83 +368,64 @@ export function MiningEntryList({
         data-testid="entry-run"
         data-run-id={run.id}
       >
-        {editingId === run.id ? (
-          <MiningForm
-            run={run}
-            minables={minables}
-            oreQuality={oreQuality}
-            locations={locations}
-            onDone={() => setEditingId(null)}
-          />
-        ) : (
-          <>
-            <div className="entry-main">
-              <div className="entry-title-row">
-                <h3>
-                  {title}
-                  {run.source === "picked_up" ? (
-                    <span
-                      className="source-tag"
-                      title="Picked up rather than mined; picked up items have a quality of 0 or 500"
-                    >
-                      Picked up
-                    </span>
-                  ) : null}
-                </h3>
-                <span className="entry-run-total">
-                  {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
-                  {lots.length} {lots.length === 1 ? "lot" : "lots"} ·{" "}
+        <div className="entry-main">
+          <div className="entry-title-row">
+            <div className="entry-head">
+              <h3 className="entry-head-title">
+                <span className="entry-head-materials">{materialTitle}</span>
+                <span className="entry-head-scu" aria-label={`${formatQty(total)} SCU`}>
                   <strong>{formatQty(total)}</strong> SCU
                 </span>
-              </div>
-              <p className="entry-meta">
-                {formatWhen(run.mined_at)}
-                {run.location && run.session_name ? <> · {run.location}</> : null}
-                {hidden > 0 ? (
-                  <span className="entry-hidden"> · {hidden} more hidden by filters</span>
+                <span className="entry-meta entry-head-date">{formatWhen(run.mined_at)}</span>
+                {run.source === "picked_up" ? (
+                  <span
+                    className="source-tag"
+                    title="Picked up rather than mined; picked up items have a quality of 0 or 500"
+                  >
+                    Picked up
+                  </span>
                 ) : null}
-              </p>
-              {run.notes ? <p className="entry-notes">{run.notes}</p> : null}
-              <ul className="entry-materials">
-                {materials.map((material) => {
-                  const rarity = classifyMaterialRarity(material.name);
-                  return (
-                    <li key={material.key} className="entry-material">
-                      <h4 className="entry-material-name">
-                        {material.name}
-                        {isGemName(material.name) ? (
-                          <span className="stock-gem" role="img" aria-label="Gem">
-                            ◆
-                          </span>
-                        ) : null}
-                        <span className={`rarity-badge rarity-badge-${rarity}`}>
-                          {rarityLabel(rarity)}
-                        </span>
-                      </h4>
-                      <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
-                        {material.lots.map(renderLot)}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ul>
+              </h3>
+              {run.session_name || run.location || hidden > 0 || lots.length > 1 ? (
+                <p className="entry-head-sub">
+                  {run.session_name ? <span>{run.session_name}</span> : null}
+                  {run.location ? (
+                    <span>{run.session_name ? ` · ${run.location}` : run.location}</span>
+                  ) : null}
+                  {lots.length > 1 ? (
+                    <span>
+                      {run.session_name || run.location
+                        ? ` · ${lots.length} lots`
+                        : `${lots.length} lots`}
+                    </span>
+                  ) : null}
+                  {hidden > 0 ? (
+                    <span className="entry-hidden"> · {hidden} more hidden by filters</span>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
             <div className="entry-actions">
-              {refinable.length > 1 ? (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={refining.busy}
-                  data-testid="refine-all"
-                  title="Mark every unrefined lot shown here as refined"
-                  onClick={() => refining.open(refinable)}
-                >
-                  Refine all ({refinable.length})
-                </button>
-              ) : null}
               <button
                 type="button"
                 className="btn-secondary"
+                disabled={refinable.length === 0 || refining.busy}
+                data-testid={refinable.length > 1 ? "refine-all" : "refine-lot"}
+                title={
+                  refinable.length === 0
+                    ? "Nothing unrefined to refine in this entry"
+                    : refinable.length > 1
+                      ? "Mark every unrefined lot shown here as refined"
+                      : `Refine ${formatQty(refinable[0].quantity)} SCU of ${refinable[0].material_name}`
+                }
+                onClick={() => refining.open(refinable)}
+              >
+                {refinable.length > 1 ? `Refine (${refinable.length})` : "Refine"}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                data-testid="entry-edit"
                 onClick={() => setEditingId(run.id)}
               >
                 Edit
@@ -339,20 +433,173 @@ export function MiningEntryList({
               <button
                 type="button"
                 className="btn-danger"
+                data-testid="entry-delete"
                 disabled={pendingId === run.id}
-                onClick={() => handleDelete(run)}
+                onClick={() => setDeletingId(run.id)}
               >
-                {pendingId === run.id ? "Deleting…" : "Delete"}
+                Delete
               </button>
             </div>
-          </>
-        )}
+          </div>
+          {run.notes ? <p className="entry-notes">{run.notes}</p> : null}
+          <ul className="entry-materials">
+            {materials.map((material) => {
+              const rarity = classifyMaterialRarity(material.name);
+              return (
+                <li key={material.key} className="entry-material">
+                  <h4 className="entry-material-name">
+                    {material.name}
+                    {isGemName(material.name) ? (
+                      <span className="stock-gem" role="img" aria-label="Gem">
+                        ◆
+                      </span>
+                    ) : null}
+                    <span className={`rarity-badge rarity-badge-${rarity}`}>
+                      {rarityLabel(rarity)}
+                    </span>
+                  </h4>
+                  <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
+                    {material.lots.map(renderLot)}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {editingId === run.id ? (
+          <div
+            className="entry-dialog-backdrop"
+            data-testid="entry-edit-dialog"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setEditingId(null);
+            }}
+          >
+            <div
+              className="entry-dialog entry-edit-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Edit ${dialogTitle}`}
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <div className="entry-dialog-head">
+                <h3>Edit entry</h3>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Close"
+                  onClick={() => setEditingId(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <MiningForm
+                run={run}
+                minables={minables}
+                oreQuality={oreQuality}
+                locations={locations}
+                onDone={() => setEditingId(null)}
+              />
+            </div>
+          </div>
+        ) : null}
+        {deleting ? (
+          <div
+            className="entry-dialog-backdrop"
+            data-testid="entry-delete-dialog"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setDeletingId(null);
+            }}
+          >
+            <div
+              className="entry-dialog entry-delete-dialog"
+              role="alertdialog"
+              aria-modal="true"
+              aria-label={`Delete ${dialogTitle}`}
+              onMouseDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setDeletingId(null);
+              }}
+            >
+              <div className="entry-dialog-head">
+                <h3>Delete this entry?</h3>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Close"
+                  onClick={() => setDeletingId(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <dl className="entry-delete-summary">
+                <div>
+                  <dt>Name</dt>
+                  <dd>{dialogTitle}</dd>
+                </div>
+                <div>
+                  <dt>When</dt>
+                  <dd>{formatWhen(run.mined_at)}</dd>
+                </div>
+                {run.location ? (
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{run.location}</dd>
+                  </div>
+                ) : null}
+                {run.source === "picked_up" ? (
+                  <div>
+                    <dt>Source</dt>
+                    <dd>Picked up</dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt>Contents</dt>
+                  <dd>
+                    {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
+                    {run.lots.length} {run.lots.length === 1 ? "lot" : "lots"} ·{" "}
+                    {formatQty(run.lots.reduce((sum, lot) => sum + lot.quantity, 0))} SCU
+                  </dd>
+                </div>
+              </dl>
+              <ul className="entry-delete-lots">
+                {run.lots.map((lot) => (
+                  <li key={lot.id}>
+                    <span>{lot.material_name}</span>
+                    <span className="entry-lot-qty">
+                      {formatQty(lot.quantity)} SCU
+                      {lot.ore_quality != null ? ` · Q${lot.ore_quality}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="entry-dialog-actions">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setDeletingId(null)}
+                  disabled={pendingId === run.id}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  data-testid="entry-delete-confirm"
+                  disabled={pendingId === run.id}
+                  onClick={() => confirmDelete(run)}
+                >
+                  {pendingId === run.id ? "Deleting…" : "Delete entry"}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </article>
     );
   }
 
   return (
-    <div className="entry-list">
+    <div className="entry-list" data-testid="entry-list" data-group-by={groupBy}>
       <div className="band-filter-bar">
         <div className="band-filter-main">
           <BandRange
@@ -392,14 +639,67 @@ export function MiningEntryList({
           >
             Unrefined only ({unrefinedCount})
           </button>
-          <label className="band-group-toggle">
-            <input
-              type="checkbox"
-              checked={groupByBand}
-              onChange={(event) => setGroupByBand(event.target.checked)}
-            />
-            Group by band
-          </label>
+          <div className="entry-date-filter" data-testid="entry-date-filter">
+            <label className="md-date-field">
+              <input
+                type="date"
+                data-testid="entry-date-from"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => setDateFrom(event.target.value)}
+                placeholder=" "
+              />
+              <span className="md-date-label">From</span>
+            </label>
+            <label className="md-date-field">
+              <input
+                type="date"
+                data-testid="entry-date-to"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => setDateTo(event.target.value)}
+                placeholder=" "
+              />
+              <span className="md-date-label">To</span>
+            </label>
+            {dateFrom || dateTo ? (
+              <button
+                type="button"
+                className="btn-ghost entry-date-clear"
+                data-testid="entry-date-clear"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
+            <button
+              type="button"
+              aria-pressed={sortDir === "desc"}
+              aria-label="Newest first"
+              data-testid="entry-sort-newest"
+              className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+              title="Newest first"
+              onClick={() => setSortDir("desc")}
+            >
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortDir === "asc"}
+              aria-label="Oldest first"
+              data-testid="entry-sort-oldest"
+              className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+              title="Oldest first"
+              onClick={() => setSortDir("asc")}
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -416,32 +716,41 @@ export function MiningEntryList({
         <p className="empty-state">
           {query.trim()
             ? "No entries match the search."
-            : unrefinedOnly
-              ? "Nothing unrefined to show."
-              : "No entries in this band range."}
+            : dateFrom || dateTo
+              ? "No entries in this date range."
+              : unrefinedOnly
+                ? "Nothing unrefined to show."
+                : "No entries in this band range."}
         </p>
-      ) : groups ? (
-        groups.map((group) => (
-          <section
-            key={group.band}
-            className={`band-group ${bandTone(group.band)}`}
-          >
-            <h3 className="band-group-title">
-              <BandChip band={group.band} />
-              <span className="band-group-range">
-                {group.band === LEGACY_BAND
-                  ? "older entries logged as purity %"
-                  : `quality ${formatBandRange(QUALITY_BANDS[group.band - 1])}`}
-              </span>
-              <span className="form-section-count">
-                {group.rows.reduce((sum, row) => sum + row.lots.length, 0)}
-              </span>
-            </h3>
-            {group.rows.map(renderRun)}
-          </section>
-        ))
       ) : (
-        visible.map(renderRun)
+        dateGroups.map((group) => {
+          const collapsed = collapsedGroups.has(group.key);
+          return (
+            <section
+              key={group.key}
+              className="entry-date-group"
+              data-testid="entry-date-group"
+              data-group={group.key}
+              data-collapsed={collapsed || undefined}
+            >
+              <h3 className="entry-date-group-title">
+                <button
+                  type="button"
+                  className="entry-date-group-toggle"
+                  data-testid="entry-date-group-toggle"
+                  aria-expanded={!collapsed}
+                  onClick={() => toggleGroup(group.key)}
+                >
+                  <span data-testid="entry-date-group-label">
+                    {group.label}
+                    <span className="form-section-count">{group.rows.length}</span>
+                  </span>
+                </button>
+              </h3>
+              {collapsed ? null : group.rows.map(renderRun)}
+            </section>
+          );
+        })
       )}
     </div>
   );

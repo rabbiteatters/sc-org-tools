@@ -126,8 +126,8 @@ try {
   await openTab("View entry list");
   await page.getByTestId("stock-lists").waitFor({ state: "visible" });
 
-  await pickedRows.first().getByRole("button", { name: "Edit" }).click();
-  const edit = page.locator("#entry-list .entry-row form");
+  await pickedRows.first().getByTestId("entry-edit").click();
+  const edit = page.getByTestId("entry-edit-dialog").locator("form");
   assert(
     (await edit.locator(".picked-up-choice").count()) === 2,
     "edit form should show the 0 / 500 choices",

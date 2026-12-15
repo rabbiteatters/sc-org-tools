@@ -118,7 +118,7 @@ try {
   assert((await runs.count()) === 1, "One entry (run) expected");
   assert((await runs.first().getByTestId("entry-lot").count()) === 3, "Three lots expected");
   assert(
-    (await runs.first().locator("h3").innerText()).includes("e2e-runs"),
+    (await runs.first().innerText()).includes("e2e-runs"),
     "Run card should show the session name",
   );
 
@@ -138,7 +138,7 @@ try {
 
   // Partial refine of the 880 lot at ARC-L2 with Cormack, then undo.
   const lot880 = page.locator(`${LOT}[data-quality='880']`);
-  await lot880.getByTestId("refine-part").click();
+  await lot880.getByTestId("refine-lot").click();
   const dialog = page.getByTestId("refine-dialog");
   await dialog.waitFor();
   const refinerySelect = dialog.getByTestId("refine-refinery");
@@ -200,6 +200,7 @@ try {
   const lot710 = page.locator(`${LOT}[data-quality='710']`);
   await lot710.getByTestId("refine-lot").click();
   await dialog.waitFor();
+  await dialog.locator("#refine-amount").fill("12.5");
   const baseDefault = await refinerySelect.locator("option").first().innerText();
   assert(
     /Default: ARC-L2 Lively Pathway Station/.test(baseDefault) && /org base/.test(baseDefault),
@@ -275,12 +276,12 @@ try {
 
   // Edit the run: move it to MIC-L1 (a refinery), add a refined quality and two unrefined Iron lots.
   await page.goto(`${base}/#entry-list`, { waitUntil: "networkidle" });
-  await page.locator(RUN).first().getByRole("button", { name: "Edit" }).click();
-  const edit = page.locator("#entry-list form");
+  await page.locator(RUN).first().getByTestId("entry-edit").click();
+  const edit = page.getByTestId("entry-edit-dialog").locator("form");
   const editLocation = edit.getByPlaceholder("Lyria");
   await editLocation.click();
   await editLocation.fill("MIC-L1");
-  await page.locator(".material-selector-option", { hasText: "MIC-L1 Shallow Frontier" }).first().click();
+  await edit.locator(".material-selector-option", { hasText: "MIC-L1 Shallow Frontier" }).first().click();
   await edit.getByRole("button", { name: "Remove Tungsten" }).click();
   await edit.getByRole("button", { name: "+ Add material" }).click();
   const editBlocks = edit.getByTestId("run-material");
@@ -296,6 +297,7 @@ try {
   const ironLot = page.locator(`${LOT}[data-quality='500'][data-form=raw]`);
   await ironLot.getByTestId("refine-lot").click();
   await dialog.waitFor();
+  await dialog.locator("#refine-amount").fill("10");
   const storageDefault = await refinerySelect.locator("option").first().innerText();
   assert(
     /Default: MIC-L1 Shallow Frontier Station/.test(storageDefault) && /lot's location has a refinery/.test(storageDefault),
@@ -393,6 +395,7 @@ try {
   // The org base can be cleared again.
   await ironLot.getByTestId("refine-lot").click();
   await dialog.waitFor();
+  await dialog.locator("#refine-amount").fill("10");
   await dialog.getByTestId("refine-clear-base").click();
   await until(
     async () => /not set/.test(await dialog.getByTestId("refine-base-hint").innerText()),
@@ -401,8 +404,11 @@ try {
   await dialog.getByTestId("refine-cancel").click();
 
   // Delete the run.
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.locator(RUN).first().getByRole("button", { name: "Delete" }).click();
+  await page.locator(RUN).first().getByTestId("entry-delete").click();
+  const deleteDialog = page.getByTestId("entry-delete-dialog");
+  await deleteDialog.waitFor();
+  assert(/e2e-runs/i.test(await deleteDialog.innerText()), "Delete confirm should show the entry name");
+  await deleteDialog.getByTestId("entry-delete-confirm").click();
   await until(async () => (await page.locator(RUN).count()) === 0, "run deleted");
 
   console.log("e2e-runs passed");

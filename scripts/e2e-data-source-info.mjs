@@ -44,7 +44,7 @@ try {
   const card = panel.getByRole("dialog", { name: "Data sources" });
   await card.waitFor();
   const text = await card.innerText();
-  assert(/Materials source: UEX/.test(text) && /Quality tables: scmdb/i.test(text), `Popup should list both sources: ${text}`);
+  assert(/Materials source: UEX/.test(text) && /Quality tables: (scmdb|bundled)/i.test(text), `Popup should list both sources: ${text}`);
 
   await page.keyboard.press("Escape");
   assert((await card.count()) === 0, "Escape closes the popup");

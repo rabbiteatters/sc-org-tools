@@ -50,7 +50,7 @@ try {
 
   await page.getByRole("tab", { name: "View entry list" }).click();
   await page.locator("#entry-list [data-testid=entry-run]").first().waitFor();
-  await page.locator("#entry-list [data-testid=entry-lot][data-quality='880'] [data-testid=refine-part]").first().click();
+  await page.locator("#entry-list [data-testid=entry-lot][data-quality='880'] [data-testid=refine-lot]").first().click();
   await page.getByTestId("refine-amount").fill("1.5");
   await page.getByTestId("refine-method").selectOption("gaskin");
   await page.getByTestId("refine-refinery").selectOption("Levski");
