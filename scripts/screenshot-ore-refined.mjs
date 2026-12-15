@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
 import { mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:3000");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+
 const outDir = path.resolve("media");
 await mkdir(outDir, { recursive: true });
 

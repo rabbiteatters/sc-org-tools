@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, type ReactNode } from "react";
 import { OPEN_ACCESS, type HoldingAccess } from "@/lib/auth/account-types";
+import { paths } from "@/lib/app-paths";
 
 const HoldingAccessContext = createContext<HoldingAccess>(OPEN_ACCESS);
 
@@ -29,7 +30,7 @@ export function HoldingAccessNotice() {
   return (
     <p className="access-note" role="status" data-testid="holding-access-note">
       <span className="badge badge-warning">Read only</span>
-      {access.reason} <Link href="/account">Account</Link>
+      {access.reason} <Link href={paths.account}>Account</Link>
     </p>
   );
 }

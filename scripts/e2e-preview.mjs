@@ -8,10 +8,11 @@
  * URL to test the deployed site. SCREENSHOT_PATH saves a mining-page capture.
  */
 import { chromium } from "playwright";
+import { appBase, siteBase } from "./app-base.mjs";
+const site = siteBase("http://127.0.0.1:4173/sc-org-tools");
+const base = appBase("http://127.0.0.1:4173/sc-org-tools");
 
-const base = (
-  process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools"
-).replace(/\/$/, "");
+
 const origin = new URL(base).origin;
 const screenshotPath = process.env.SCREENSHOT_PATH;
 
@@ -59,6 +60,13 @@ const pickFilter = async (page, testId, labels) => {
   await menu.waitFor({ state: "detached" });
 };
 try {
+  await page.goto(`${site}/`, { waitUntil: "networkidle" });
+  await page.getByTestId("landing-page").waitFor();
+  await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
+  await page.getByTestId("landing-enter-preview").click();
+  await page.waitForURL(/\/preview\/?$/);
+  step("landing-to-preview");
+
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { resetPreviewState } from "./store";
 
@@ -7,6 +8,8 @@ const REPO_URL = "https://github.com/rabbiteatters/sc-org-tools";
 
 export function PreviewBanner() {
   const [confirming, setConfirming] = useState(false);
+  const pathname = usePathname();
+  if (pathname === "/" || pathname === "") return null;
 
   return (
     <div className="preview-banner" role="note">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { paths } from "@/lib/app-paths";
 
 type SessionSummary = {
   enabled: boolean;
@@ -48,7 +49,7 @@ export function AccountMenu() {
 
   if (PREVIEW) {
     return (
-      <Link href="/account" className="account-chip" data-testid="account-menu" data-state="demo">
+      <Link href={paths.account} className="account-chip" data-testid="account-menu" data-state="demo">
         <Avatar url={null} name="Demo" />
         <span>Demo member</span>
         <span className="badge badge-accent">Demo</span>
@@ -59,7 +60,7 @@ export function AccountMenu() {
   if (!session.user) {
     return (
       <a
-        href="/api/auth/discord/login?next=/account"
+        href={paths.discordLogin(paths.account)}
         className="btn-secondary account-login"
         data-testid="discord-login"
       >
@@ -71,7 +72,7 @@ export function AccountMenu() {
   const verified = user.handleVerified && user.orgMember;
   return (
     <Link
-      href="/account"
+      href={paths.account}
       className="account-chip"
       data-testid="account-menu"
       data-state={verified ? "verified" : "unverified"}

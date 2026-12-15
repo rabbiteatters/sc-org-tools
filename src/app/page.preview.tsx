@@ -1,3 +1,5 @@
-import { PreviewMiningPage } from "@/preview/pages";
+import { LandingPage } from "@/components/landing-page";
 
-export default PreviewMiningPage;
+export default function PreviewHome() {
+  return <LandingPage />;
+}

@@ -8,6 +8,7 @@ import {
   deleteCraftCompletion,
 } from "@/lib/blueprints";
 import type { BlueprintKind } from "@/lib/blueprint-types";
+import { paths } from "@/lib/app-paths";
 
 export type ActionResult =
   | { ok: true }
@@ -21,8 +22,8 @@ export async function completeCraftAction(
     const quantity = Number(formData.get("quantity"));
     const notes = String(formData.get("notes") ?? "");
     await completeCraft({ blueprintId, quantity, notes });
-    revalidatePath("/");
-    revalidatePath("/craft");
+    revalidatePath(paths.mining);
+    revalidatePath(paths.craft);
     return { ok: true };
   } catch (error) {
     return {
@@ -46,7 +47,7 @@ export async function createBlueprintAction(
       quantityPerCraft: materialQtys[index],
     }));
     await createBlueprint({ name, kind, description, materials });
-    revalidatePath("/craft");
+    revalidatePath(paths.craft);
     return { ok: true };
   } catch (error) {
     return {
@@ -63,7 +64,7 @@ export async function deleteBlueprintAction(
   try {
     const deleted = await deleteBlueprint(id);
     if (!deleted) return { ok: false, error: "Blueprint not found." };
-    revalidatePath("/craft");
+    revalidatePath(paths.craft);
     return { ok: true };
   } catch (error) {
     return {
@@ -78,8 +79,8 @@ export async function deleteCraftAction(id: string): Promise<ActionResult> {
   try {
     const deleted = await deleteCraftCompletion(id);
     if (!deleted) return { ok: false, error: "Craft record not found." };
-    revalidatePath("/");
-    revalidatePath("/craft");
+    revalidatePath(paths.mining);
+    revalidatePath(paths.craft);
     return { ok: true };
   } catch (error) {
     return {

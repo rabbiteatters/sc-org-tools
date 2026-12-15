@@ -1,27 +1,16 @@
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
 import { ThemeToggle } from "./theme-toggle";
+import { TOOL_NAV, paths, type ToolNavKey } from "@/lib/app-paths";
 
-const LINKS = [
-  { key: "mining", href: "/", label: "Mining" },
-  { key: "storage", href: "/storage", label: "Storage" },
-  { key: "craft", href: "/craft", label: "Crafting" },
-  { key: "catalog", href: "/catalog", label: "Catalog" },
-  { key: "rep", href: "/rep", label: "Reputation" },
-] as const;
-
-export function SiteNav({
-  active,
-}: {
-  active?: (typeof LINKS)[number]["key"] | "account";
-}) {
+export function SiteNav({ active }: { active?: ToolNavKey }) {
   return (
     <header className="site-header">
-      <Link href="/" className="site-brand">
+      <Link href={paths.landing} className="site-brand">
         SC Org Tools
       </Link>
       <nav className="site-nav" aria-label="Primary">
-        {LINKS.map((link) => (
+        {TOOL_NAV.map((link) => (
           <Link
             key={link.key}
             href={link.href}

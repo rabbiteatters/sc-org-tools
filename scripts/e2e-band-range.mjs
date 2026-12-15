@@ -6,8 +6,10 @@
  * Usage: BASE_URL=http://127.0.0.1:3000 node scripts/e2e-band-range.mjs
  */
 import { chromium } from "playwright";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:3000");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+
 const screenshot = process.env.SCREENSHOT;
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({

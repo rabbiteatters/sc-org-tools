@@ -8,15 +8,16 @@ import {
   setHolding,
 } from "@/lib/stock";
 import type { HoldingKind, StockCategory } from "@/lib/stock-types";
+import { paths } from "@/lib/app-paths";
 
 export type ActionResult =
   | { ok: true }
   | { ok: false; error: string };
 
 function refresh() {
-  revalidatePath("/");
-  revalidatePath("/storage");
-  revalidatePath("/craft");
+  revalidatePath(paths.mining);
+  revalidatePath(paths.storage);
+  revalidatePath(paths.craft);
 }
 
 function fail(error: unknown, fallback: string): ActionResult {

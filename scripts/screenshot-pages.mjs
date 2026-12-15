@@ -6,8 +6,11 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { appBase, siteBase } from "./app-base.mjs";
+const site = siteBase("http://127.0.0.1:3201/sc-org-tools");
+const base = appBase("http://127.0.0.1:3201/sc-org-tools");
 
-const base = (process.env.BASE_URL ?? "http://127.0.0.1:3201/sc-org-tools").replace(/\/$/, "");
+
 const out = path.resolve(process.env.OUT ?? "shots");
 const prefix = process.env.PREFIX ?? "page";
 const themes = (process.env.THEMES ?? "dark").split(",");

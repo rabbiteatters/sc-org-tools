@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:3000");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+
 const screenshotPath =
   process.env.SCREENSHOT_PATH ??
   path.resolve(

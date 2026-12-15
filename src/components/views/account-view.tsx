@@ -283,7 +283,7 @@ export function AccountView({
           </p>
           <div className="form-actions">
             <a
-              href="/api/auth/discord/login?next=/account"
+              href={`/api/auth/discord/login?next=${encodeURIComponent("/preview")}`}
               className="btn-primary"
               data-testid="discord-login-page"
             >

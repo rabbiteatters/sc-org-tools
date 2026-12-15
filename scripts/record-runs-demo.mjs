@@ -1,7 +1,9 @@
 import { chromium } from "playwright";
 import { mkdirSync, copyFileSync } from "node:fs";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:4173/sc-org-tools");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools";
+
 const dir = "/tmp/runs-video";
 mkdirSync(dir, { recursive: true });
 const size = { width: 1280, height: 900 };

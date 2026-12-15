@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/linking";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { configuredOrgSid } from "@/lib/rsi/client";
+import { paths } from "@/lib/app-paths";
 
 export type ActionResult = LinkResult;
 
@@ -23,8 +24,8 @@ async function withAccount(
     const row = await currentAccount();
     if (!row) return { ok: false, error: "Sign in with Discord first." };
     const result = await task(row);
-    revalidatePath("/account");
-    revalidatePath("/storage");
+    revalidatePath(paths.account);
+    revalidatePath(paths.storage);
     return result;
   } catch (error) {
     console.error("account action failed", error);
@@ -50,7 +51,7 @@ export async function unlinkHandleAction(): Promise<ActionResult> {
 
 export async function logoutAction(): Promise<ActionResult> {
   await clearSessionCookie();
-  revalidatePath("/account");
-  revalidatePath("/storage");
+  revalidatePath(paths.account);
+  revalidatePath(paths.storage);
   return { ok: true, notice: "Signed out." };
 }

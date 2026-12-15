@@ -10,13 +10,14 @@ import {
   updateCrewmate,
   upsertReputation,
 } from "@/lib/reputations";
+import { paths } from "@/lib/app-paths";
 
 export type ActionResult =
   | { ok: true }
   | { ok: false; error: string };
 
 function revalidateRep() {
-  revalidatePath("/rep");
+  revalidatePath(paths.rep);
 }
 
 export async function addCrewmateAction(
