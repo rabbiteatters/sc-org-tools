@@ -5,7 +5,7 @@ import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import { deleteMiningRunAction } from "@/app/actions";
 import { BandRange } from "@/components/band-range";
-import { BandBadge, BandChip } from "@/components/quality-band";
+import { BandBadge } from "@/components/quality-band";
 import {
   RefineDialog,
   RefineLotButton,
@@ -20,7 +20,6 @@ import { canRefine, groupRuns, isUnrefinedLot } from "@/lib/mining-run";
 import type { MiningEntry, MiningRun } from "@/lib/mining-types";
 import {
   QUALITY_BANDS,
-  formatBandRange,
   type OreQualityPayload,
   bandTone,
 } from "@/lib/ore-quality-types";
@@ -55,7 +54,7 @@ function formatQty(value: number): string {
 
 const ENTRY_TZ = "Europe/London";
 
-type EntryGroupBy = "none" | "day" | "week" | "month" | "band";
+type EntryGroupBy = "day" | "week" | "month";
 type EntrySortDir = "desc" | "asc";
 
 function londonYmd(iso: string): { y: number; m: number; d: number; key: string } {
@@ -122,11 +121,9 @@ function dateInRange(iso: string, from: string, to: string): boolean {
 }
 
 const GROUP_OPTIONS: { key: EntryGroupBy; label: string }[] = [
-  { key: "none", label: "None" },
   { key: "day", label: "Day" },
   { key: "week", label: "Week" },
   { key: "month", label: "Month" },
-  { key: "band", label: "Band" },
 ];
 
 const LAST_BAND_INDEX = QUALITY_BANDS.length - 1;
@@ -191,7 +188,7 @@ export function MiningEntryList({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
-  const [groupBy, setGroupBy] = useState<EntryGroupBy>("none");
+  const [groupBy, setGroupBy] = useState<EntryGroupBy>("day");
   const [sortDir, setSortDir] = useState<EntrySortDir>("desc");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -245,24 +242,7 @@ export function MiningEntryList({
     return filtered;
   }, [runs, bandFilter, unrefinedOnly, query, dateFrom, dateTo, sortDir]);
 
-  const bandGroups = useMemo(() => {
-    if (groupBy !== "band") return null;
-    const order = [...QUALITY_BANDS.map((b) => b.band).reverse(), LEGACY_BAND];
-    return order
-      .map((band) => ({
-        band,
-        rows: visible
-          .map(({ run, lots }) => ({
-            run,
-            lots: lots.filter((lot) => entryBand(lot) === band),
-          }))
-          .filter((item) => item.lots.length > 0),
-      }))
-      .filter((group) => group.rows.length > 0);
-  }, [groupBy, visible]);
-
   const dateGroups = useMemo(() => {
-    if (groupBy !== "day" && groupBy !== "week" && groupBy !== "month") return null;
     const buckets = new Map();
     for (const row of visible) {
       let key;
@@ -723,27 +703,7 @@ export function MiningEntryList({
                 ? "Nothing unrefined to show."
                 : "No entries in this band range."}
         </p>
-      ) : bandGroups ? (
-        bandGroups.map((group) => (
-          <section
-            key={group.band}
-            className={`band-group ${bandTone(group.band)}`}
-          >
-            <h3 className="band-group-title">
-              <BandChip band={group.band} />
-              <span className="band-group-range">
-                {group.band === LEGACY_BAND
-                  ? "older entries logged as purity %"
-                  : `quality ${formatBandRange(QUALITY_BANDS[group.band - 1])}`}
-              </span>
-              <span className="form-section-count">
-                {group.rows.reduce((sum, row) => sum + row.lots.length, 0)}
-              </span>
-            </h3>
-            {group.rows.map(renderRun)}
-          </section>
-        ))
-      ) : dateGroups ? (
+      ) : (
         dateGroups.map((group) => (
           <section
             key={group.key}
@@ -758,8 +718,6 @@ export function MiningEntryList({
             {group.rows.map(renderRun)}
           </section>
         ))
-      ) : (
-        visible.map(renderRun)
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-﻿import { chromium } from "playwright";
+import { chromium } from "playwright";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:4174/sc-org-tools";
 const browser = await chromium.launch({ headless: true });
@@ -14,10 +14,9 @@ try {
   const all = await page.locator("#entry-list [data-testid=entry-run]").count();
   assert(all >= 2, `Need at least 2 entries, got ${all}`);
 
-  await page.getByTestId("entry-group-day").click();
+  assert((await page.getByTestId("entry-date-group").count()) >= 1, "Entries should start grouped by day");
   const dayGroups = await page.getByTestId("entry-date-group-label").allInnerTexts();
   assert(dayGroups.length >= 1, `Day groups: ${dayGroups}`);
-  assert(!(await page.locator("#entry-list .band-group").count()), "Day grouping should not show band groups");
 
   await page.getByTestId("entry-group-week").click();
   assert((await page.getByTestId("entry-date-group").count()) >= 1, "Week groups should appear");
@@ -25,8 +24,8 @@ try {
   await page.getByTestId("entry-group-month").click();
   assert((await page.getByTestId("entry-date-group").count()) >= 1, "Month groups should appear");
 
-  await page.getByTestId("entry-group-none").click();
-  assert((await page.getByTestId("entry-date-group").count()) === 0, "None clears date groups");
+  await page.getByTestId("entry-group-day").click();
+  assert((await page.getByTestId("entry-date-group").count()) >= 1, "Day groups should return");
 
   const firstWhen = await page.locator("#entry-list [data-testid=entry-run] .entry-meta").first().innerText();
   // Pick a far-future range so the list empties.

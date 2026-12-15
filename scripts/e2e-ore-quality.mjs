@@ -134,13 +134,10 @@ try {
   assert(stillB4 === 0, "band 8 filter still shows band 4 rows");
   await page.getByTestId("band-all").click();
 
-  await page.getByTestId("entry-group-band").click();
-  await page.waitForTimeout(400);
   assert(
-    (await page.locator("#entry-list .band-group").count()) >= 2,
-    "grouping by band should create sections",
+    (await page.getByTestId("entry-date-group").count()) >= 1,
+    "entry list should always show date groups",
   );
-  await page.getByTestId("entry-group-none").click();
 
   await page.getByTestId("stock-lists").waitFor({ state: "visible" });
   await openTab("View storage");
