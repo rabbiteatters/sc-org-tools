@@ -621,64 +621,66 @@ export function MiningEntryList({
           >
             Unrefined only ({unrefinedCount})
           </button>
-          <div className="entry-date-filter" data-testid="entry-date-filter">
-            <label>
-              <span className="filter-label">From</span>
-              <input
-                type="date"
-                data-testid="entry-date-from"
-                value={dateFrom}
-                max={dateTo || undefined}
-                onChange={(event) => setDateFrom(event.target.value)}
-              />
-            </label>
-            <label>
-              <span className="filter-label">To</span>
-              <input
-                type="date"
-                data-testid="entry-date-to"
-                value={dateTo}
-                min={dateFrom || undefined}
-                onChange={(event) => setDateTo(event.target.value)}
-              />
-            </label>
-            {dateFrom || dateTo ? (
+          <div className="entry-date-sort" data-testid="entry-date-sort">
+            <div className="entry-date-filter" data-testid="entry-date-filter">
+              <label>
+                <span className="filter-label">From</span>
+                <input
+                  type="date"
+                  data-testid="entry-date-from"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={(event) => setDateFrom(event.target.value)}
+                />
+              </label>
+              <label>
+                <span className="filter-label">To</span>
+                <input
+                  type="date"
+                  data-testid="entry-date-to"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(event) => setDateTo(event.target.value)}
+                />
+              </label>
+              {dateFrom || dateTo ? (
+                <button
+                  type="button"
+                  className="btn-ghost entry-date-clear"
+                  data-testid="entry-date-clear"
+                  onClick={() => {
+                    setDateFrom("");
+                    setDateTo("");
+                  }}
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+            <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
               <button
                 type="button"
-                className="btn-ghost entry-date-clear"
-                data-testid="entry-date-clear"
-                onClick={() => {
-                  setDateFrom("");
-                  setDateTo("");
-                }}
+                aria-pressed={sortDir === "desc"}
+                aria-label="Newest first"
+                data-testid="entry-sort-newest"
+                className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                title="Newest first"
+                onClick={() => setSortDir("desc")}
               >
-                Clear
+                <span aria-hidden="true">↓</span>
               </button>
-            ) : null}
-          </div>
-          <div className="entry-sort stock-seg" role="group" aria-label="Sort entry list by date" data-testid="entry-sort">
-            <button
-              type="button"
-              aria-pressed={sortDir === "desc"}
-              aria-label="Newest first"
-              data-testid="entry-sort-newest"
-              className={sortDir === "desc" ? "stock-seg-btn active" : "stock-seg-btn"}
-              title="Newest first"
-              onClick={() => setSortDir("desc")}
-            >
-              <span aria-hidden="true">↓</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={sortDir === "asc"}
-              aria-label="Oldest first"
-              data-testid="entry-sort-oldest"
-              className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
-              title="Oldest first"
-              onClick={() => setSortDir("asc")}
-            >
-              <span aria-hidden="true">↑</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={sortDir === "asc"}
+                aria-label="Oldest first"
+                data-testid="entry-sort-oldest"
+                className={sortDir === "asc" ? "stock-seg-btn active" : "stock-seg-btn"}
+                title="Oldest first"
+                onClick={() => setSortDir("asc")}
+              >
+                <span aria-hidden="true">↑</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -1363,12 +1363,18 @@ a {
   }
 }
 
-.entry-toggles .entry-sort {
-  margin-left: auto;
+.entry-date-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.entry-date-sort .entry-sort {
   flex: none;
 }
 
-.entry-toggles .entry-sort .stock-seg-btn {
+.entry-date-sort .entry-sort .stock-seg-btn {
   min-width: 1.75rem;
   padding: 0.25rem 0.4rem;
   font-size: var(--text-sm);
