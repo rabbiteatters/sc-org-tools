@@ -348,12 +348,6 @@
   border-top: 1px solid var(--border);
 }
 
-.entry-material:not([data-named]) {
-  grid-template-columns: minmax(0, 1fr);
-  padding-top: var(--space-1);
-  border-top: none;
-}
-
 @container (max-width: 520px) {
   .entry-material {
     grid-template-columns: minmax(0, 1fr);

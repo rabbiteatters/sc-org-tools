@@ -445,22 +445,19 @@ export function MiningEntryList({
           <ul className="entry-materials">
             {materials.map((material) => {
               const rarity = classifyMaterialRarity(material.name);
-              const showName = materials.length > 1;
               return (
-                <li key={material.key} className="entry-material" data-named={showName || undefined}>
-                  {showName ? (
-                    <h4 className="entry-material-name">
-                      {material.name}
-                      {isGemName(material.name) ? (
-                        <span className="stock-gem" role="img" aria-label="Gem">
-                          ◆
-                        </span>
-                      ) : null}
-                      <span className={`rarity-badge rarity-badge-${rarity}`}>
-                        {rarityLabel(rarity)}
+                <li key={material.key} className="entry-material">
+                  <h4 className="entry-material-name">
+                    {material.name}
+                    {isGemName(material.name) ? (
+                      <span className="stock-gem" role="img" aria-label="Gem">
+                        ◆
                       </span>
-                    </h4>
-                  ) : null}
+                    ) : null}
+                    <span className={`rarity-badge rarity-badge-${rarity}`}>
+                      {rarityLabel(rarity)}
+                    </span>
+                  </h4>
                   <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
                     {material.lots.map(renderLot)}
                   </ul>
