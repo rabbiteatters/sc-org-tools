@@ -353,7 +353,13 @@ export function MiningEntryList({
     const hidden = run.lots.length - lots.length;
     const refinable = lots.filter((lot) => canRefine(lot));
     const total = lots.reduce((sum, lot) => sum + lot.quantity, 0);
-    const title = run.session_name ?? run.location ?? "Mining entry";
+    const materialTitle =
+      materials.length === 0
+        ? "Mining entry"
+        : materials.length <= 2
+          ? materials.map((material) => material.name).join(", ")
+          : `${materials[0].name} + ${materials.length - 1} more`;
+    const dialogTitle = run.session_name ?? materialTitle;
     const deleting = deletingId === run.id;
     return (
       <article
@@ -364,17 +370,41 @@ export function MiningEntryList({
       >
         <div className="entry-main">
           <div className="entry-title-row">
-            <h3>
-              {title}
-              {run.source === "picked_up" ? (
-                <span
-                  className="source-tag"
-                  title="Picked up rather than mined; picked up items have a quality of 0 or 500"
-                >
-                  Picked up
+            <div className="entry-head">
+              <h3 className="entry-head-title">
+                <span className="entry-head-materials">{materialTitle}</span>
+                <span className="entry-head-scu" aria-label={`${formatQty(total)} SCU`}>
+                  <strong>{formatQty(total)}</strong> SCU
                 </span>
+                <span className="entry-meta entry-head-date">{formatWhen(run.mined_at)}</span>
+                {run.source === "picked_up" ? (
+                  <span
+                    className="source-tag"
+                    title="Picked up rather than mined; picked up items have a quality of 0 or 500"
+                  >
+                    Picked up
+                  </span>
+                ) : null}
+              </h3>
+              {run.session_name || run.location || hidden > 0 || lots.length > 1 ? (
+                <p className="entry-head-sub">
+                  {run.session_name ? <span>{run.session_name}</span> : null}
+                  {run.location ? (
+                    <span>{run.session_name ? ` · ${run.location}` : run.location}</span>
+                  ) : null}
+                  {lots.length > 1 ? (
+                    <span>
+                      {run.session_name || run.location
+                        ? ` · ${lots.length} lots`
+                        : `${lots.length} lots`}
+                    </span>
+                  ) : null}
+                  {hidden > 0 ? (
+                    <span className="entry-hidden"> · {hidden} more hidden by filters</span>
+                  ) : null}
+                </p>
               ) : null}
-            </h3>
+            </div>
             <div className="entry-actions">
               <button
                 type="button"
@@ -411,35 +441,26 @@ export function MiningEntryList({
               </button>
             </div>
           </div>
-          <span className="entry-run-total">
-            {materials.length} {materials.length === 1 ? "material" : "materials"} ·{" "}
-            {lots.length} {lots.length === 1 ? "lot" : "lots"} ·{" "}
-            <strong>{formatQty(total)}</strong> SCU
-          </span>
-          <p className="entry-meta">
-            {formatWhen(run.mined_at)}
-            {run.location && run.session_name ? <> · {run.location}</> : null}
-            {hidden > 0 ? (
-              <span className="entry-hidden"> · {hidden} more hidden by filters</span>
-            ) : null}
-          </p>
           {run.notes ? <p className="entry-notes">{run.notes}</p> : null}
           <ul className="entry-materials">
             {materials.map((material) => {
               const rarity = classifyMaterialRarity(material.name);
+              const showName = materials.length > 1;
               return (
-                <li key={material.key} className="entry-material">
-                  <h4 className="entry-material-name">
-                    {material.name}
-                    {isGemName(material.name) ? (
-                      <span className="stock-gem" role="img" aria-label="Gem">
-                        ◆
+                <li key={material.key} className="entry-material" data-named={showName || undefined}>
+                  {showName ? (
+                    <h4 className="entry-material-name">
+                      {material.name}
+                      {isGemName(material.name) ? (
+                        <span className="stock-gem" role="img" aria-label="Gem">
+                          ◆
+                        </span>
+                      ) : null}
+                      <span className={`rarity-badge rarity-badge-${rarity}`}>
+                        {rarityLabel(rarity)}
                       </span>
-                    ) : null}
-                    <span className={`rarity-badge rarity-badge-${rarity}`}>
-                      {rarityLabel(rarity)}
-                    </span>
-                  </h4>
+                    </h4>
+                  ) : null}
                   <ul className="entry-lots" aria-label={`Lots of ${material.name}`}>
                     {material.lots.map(renderLot)}
                   </ul>
@@ -460,7 +481,7 @@ export function MiningEntryList({
               className="entry-dialog entry-edit-dialog"
               role="dialog"
               aria-modal="true"
-              aria-label={`Edit ${title}`}
+              aria-label={`Edit ${dialogTitle}`}
               onMouseDown={(event) => event.stopPropagation()}
             >
               <div className="entry-dialog-head">
@@ -496,7 +517,7 @@ export function MiningEntryList({
               className="entry-dialog entry-delete-dialog"
               role="alertdialog"
               aria-modal="true"
-              aria-label={`Delete ${title}`}
+              aria-label={`Delete ${dialogTitle}`}
               onMouseDown={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
                 if (event.key === "Escape") setDeletingId(null);
@@ -516,7 +537,7 @@ export function MiningEntryList({
               <dl className="entry-delete-summary">
                 <div>
                   <dt>Name</dt>
-                  <dd>{title}</dd>
+                  <dd>{dialogTitle}</dd>
                 </div>
                 <div>
                   <dt>When</dt>
