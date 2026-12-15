@@ -118,7 +118,7 @@ try {
   assert((await runs.count()) === 1, "One entry (run) expected");
   assert((await runs.first().getByTestId("entry-lot").count()) === 3, "Three lots expected");
   assert(
-    (await runs.first().locator("h3").innerText()).includes("e2e-runs"),
+    (await runs.first().innerText()).includes("e2e-runs"),
     "Run card should show the session name",
   );
 
@@ -138,7 +138,7 @@ try {
 
   // Partial refine of the 880 lot at ARC-L2 with Cormack, then undo.
   const lot880 = page.locator(`${LOT}[data-quality='880']`);
-  await lot880.getByTestId("refine-part").click();
+  await lot880.getByTestId("refine-lot").click();
   const dialog = page.getByTestId("refine-dialog");
   await dialog.waitFor();
   const refinerySelect = dialog.getByTestId("refine-refinery");
@@ -198,7 +198,7 @@ try {
 
   // Whole 710 lot: the org base (ARC-L2) is now the default refinery; Gaskin gives 12.5 x 38.25% = 4.78.
   const lot710 = page.locator(`${LOT}[data-quality='710']`);
-  await lot710.getByTestId("refine-part").click();
+  await lot710.getByTestId("refine-lot").click();
   await dialog.waitFor();
   await dialog.locator("#refine-amount").fill("12.5");
   const baseDefault = await refinerySelect.locator("option").first().innerText();
@@ -295,7 +295,7 @@ try {
 
   // Iron at the lot's own refinery (MIC-L1, no Iron bonus) versus Levski (+8%).
   const ironLot = page.locator(`${LOT}[data-quality='500'][data-form=raw]`);
-  await ironLot.getByTestId("refine-part").click();
+  await ironLot.getByTestId("refine-lot").click();
   await dialog.waitFor();
   await dialog.locator("#refine-amount").fill("10");
   const storageDefault = await refinerySelect.locator("option").first().innerText();
@@ -393,7 +393,7 @@ try {
   );
 
   // The org base can be cleared again.
-  await ironLot.getByTestId("refine-part").click();
+  await ironLot.getByTestId("refine-lot").click();
   await dialog.waitFor();
   await dialog.locator("#refine-amount").fill("10");
   await dialog.getByTestId("refine-clear-base").click();

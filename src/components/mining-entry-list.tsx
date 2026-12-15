@@ -340,7 +340,7 @@ export function MiningEntryList({
           <strong>{formatQty(lot.quantity)}</strong> SCU
         </span>
         {form === "raw" ? (
-          <RefineLotButton lot={lot} busy={refining.busy} onOpen={refining.open} partOnly />
+          <RefineLotButton lot={lot} busy={refining.busy} onOpen={refining.open} />
         ) : (
           <RefineMeta lot={lot} />
         )}

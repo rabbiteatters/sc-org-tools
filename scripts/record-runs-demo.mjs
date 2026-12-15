@@ -77,7 +77,7 @@ try {
   await click(page.getByTestId("unrefined-only"));
   await pause(700);
   const lot = page.locator("#entry-list [data-testid=entry-lot][data-quality='880']").first();
-  await click(lot.getByTestId("refine-part"));
+  await click(lot.getByTestId("refine-lot"));
   await page.getByTestId("refine-amount").fill("1.5");
   await pause(700);
   await page.getByTestId("refine-method").selectOption("gaskin");

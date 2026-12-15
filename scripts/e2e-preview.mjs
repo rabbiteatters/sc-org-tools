@@ -339,7 +339,7 @@ try {
   const dialog = page.getByTestId("refine-dialog");
   const firstUnrefined = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
   const qtyText = await firstUnrefined.locator(".entry-lot-qty strong").innerText();
-  await firstUnrefined.getByTestId("refine-part").click();
+  await firstUnrefined.getByTestId("refine-lot").click();
   await dialog.waitFor();
   await dialog.locator("#refine-amount").fill(qtyText.trim());
   if ((await dialog.getByTestId("refine-method").locator("option").count()) !== 9) {
@@ -369,7 +369,7 @@ try {
   }
 
   const partial = page.locator("#entry-list [data-testid=entry-lot][data-form=raw]").first();
-  await partial.getByTestId("refine-part").click();
+  await partial.getByTestId("refine-lot").click();
   await dialog.waitFor();
   const baseDefault = await dialog.getByTestId("refine-refinery").locator("option").first().innerText();
   if (!/Default: (Levski|.+)/.test(baseDefault)) throw new Error(`Unexpected default: ${baseDefault}`);

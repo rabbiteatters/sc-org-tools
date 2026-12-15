@@ -646,46 +646,29 @@ export function RefineDialog({ refining }: { refining: RefineController }) {
   );
 }
 
-/** Opens the refine dialog for an unrefined lot: all of it, or part of it. */
+/** Opens the refine dialog for an unrefined lot. Amount is set in the dialog. */
 export function RefineLotButton({
   lot,
   busy,
   onOpen,
-  partOnly = false,
 }: {
   lot: MiningEntry;
   busy: boolean;
   onOpen: (lots: MiningEntry[], options?: { partial?: boolean }) => void;
-  /** Entry list keeps only Part… here; Refine lives with Edit and Delete. */
-  partOnly?: boolean;
 }) {
   if (!canRefine(lot)) return null;
   return (
     <span className="refine-actions">
-      {partOnly ? null : (
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={busy}
-          data-testid="refine-lot"
-          title={`Refine ${formatQty(lot.quantity)} SCU of ${lot.material_name}: choose refinery and method`}
-          onClick={() => onOpen([lot])}
-        >
-          Refine
-        </button>
-      )}
-      {lot.quantity > 0.001 ? (
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={busy}
-          data-testid="refine-part"
-          title="Refine only part of this lot"
-          onClick={() => onOpen([lot], { partial: true })}
-        >
-          Part…
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="btn-secondary"
+        disabled={busy}
+        data-testid="refine-lot"
+        title={`Refine ${formatQty(lot.quantity)} SCU of ${lot.material_name}: choose refinery and method`}
+        onClick={() => onOpen([lot])}
+      >
+        Refine
+      </button>
     </span>
   );
 }
