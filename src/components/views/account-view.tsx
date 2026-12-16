@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   logoutAction,
   recheckOrgAction,
@@ -88,6 +88,10 @@ function HandleSection({
   const { pending, message, run } = useAccountAction(onRefresh);
   const [copied, setCopied] = useState(false);
   const [orgSid, setOrgSid] = useState(orgSidProp ?? "");
+
+  useEffect(() => {
+    if (orgSidProp) setOrgSid(orgSidProp);
+  }, [orgSidProp]);
 
   if (account.handleVerified && account.rsiHandle) {
     const orgs = account.orgs ?? [];

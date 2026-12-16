@@ -131,15 +131,15 @@ export function verifyLandingHandle(): LandingAuthResult {
   if (!current.signedIn) {
     return { ok: false, error: "Sign in with Discord first.", state: current };
   }
+  if (current.handleVerified && current.rsiHandle && current.orgSid) {
+    return { ok: true, notice: "Handle already verified.", state: current };
+  }
   if (!current.rsiHandle || !current.verificationCode || !current.orgSid) {
     return {
       ok: false,
       error: "Enter your organisation and RSI handle first to get a code.",
       state: current,
     };
-  }
-  if (current.handleVerified) {
-    return { ok: true, notice: "Handle already verified.", state: current };
   }
   const state = write({
     ...current,
@@ -149,6 +149,44 @@ export function verifyLandingHandle(): LandingAuthResult {
   return {
     ok: true,
     notice: `Handle ${state.rsiHandle} verified locally for ${state.orgSid}.`,
+    state,
+  };
+}
+
+/** Refresh org membership without issuing a new bio code. */
+export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
+  const current = read();
+  if (!current.signedIn) {
+    return { ok: false, error: "Sign in with Discord first.", state: current };
+  }
+  if (!current.handleVerified || !current.rsiHandle) {
+    return {
+      ok: false,
+      error: "Verify your RSI handle first.",
+      state: current,
+    };
+  }
+  const nextSid = (orgSidRaw ?? current.orgSid ?? "").trim().toUpperCase();
+  if (nextSid && !SID_PATTERN.test(nextSid)) {
+    return {
+      ok: false,
+      error: "Enter a valid organisation SID to re-check.",
+      state: current,
+    };
+  }
+  const orgSid = nextSid || current.orgSid;
+  if (!orgSid) {
+    return { ok: false, error: "No organisation SID on this account.", state: current };
+  }
+  const state = write({
+    ...current,
+    orgSid,
+    verificationCode: null,
+    handleVerified: true,
+  });
+  return {
+    ok: true,
+    notice: `Confirmed: ${state.rsiHandle} is a member of ${orgSid} (local check).`,
     state,
   };
 }

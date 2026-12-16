@@ -500,6 +500,11 @@ try {
   if (!/CORP/.test(await page.getByTestId("account-org-CORP").innerText())) {
     throw new Error("Org list should include the SID entered on landing");
   }
+  if (await page.getByTestId("get-code").count()) {
+    throw new Error("Verified account must not ask for a new bio code");
+  }
+  await page.getByTestId("recheck-org").click();
+  await page.getByText(/Confirmed: Local_Pilot is a member of CORP/i).waitFor();
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

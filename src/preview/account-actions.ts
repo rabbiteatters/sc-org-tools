@@ -1,5 +1,6 @@
 import {
   claimLandingHandle,
+  recheckLandingOrg,
   signOutLandingDemo,
   unlinkHandle,
   verifyLandingHandle,
@@ -31,15 +32,7 @@ export async function verifyHandleAction(formData?: FormData): Promise<ActionRes
 }
 
 export async function recheckOrgAction(formData?: FormData): Promise<ActionResult> {
-  void formData;
-  const result = verifyLandingHandle();
-  if (result.ok && result.state.handleVerified) {
-    return {
-      ok: true,
-      notice: `Local org check for ${result.state.orgSid ?? "your org"} is up to date.`,
-    };
-  }
-  return fromLanding(result);
+  return fromLanding(recheckLandingOrg(String(formData?.get("orgSid") ?? "")));
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {
