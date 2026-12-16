@@ -17,14 +17,19 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
   return (
     <header className="site-header">
       <div className="site-header-top">
-        <Link href={homeHref} className="site-brand">
-          SC Org Tools
-        </Link>
-        <div className="site-header-tools">
+        <div className="site-header-start">
+          <Link href={homeHref} className="site-brand">
+            SC Org Tools
+          </Link>
           <ViewModeToggle />
-          <ThemeToggle />
-          <OrgSelector />
-          <AccountMenu />
+        </div>
+        <div className="site-header-end">
+          <div className="site-header-end-row site-header-end-org"><OrgSelector /></div>
+          <div className="site-header-end-row site-header-end-account">
+            <ThemeToggle />
+            <AccountMenu />
+          </div>
+
         </div>
       </div>
       <nav className="site-nav" aria-label="Primary">

@@ -34,7 +34,7 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   );
 }
 
-/** Login button or signed-in profile chip in the site header (top-right). */
+/** Login button or signed-in profile chip in the site header (right of theme toggle). */
 export function AccountMenu() {
   const pathname = usePathname();
   const [session, setSession] = useState<SessionSummary | null>(null);

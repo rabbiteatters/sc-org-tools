@@ -21,7 +21,7 @@ type SessionOrgPayload = {
 };
 
 /**
- * Header Personal / Org mode switch (sits where the org dropdown used to).
+ * Header Personal / Org mode switch (immediately right of the brand).
  * URL prefix is the source of truth.
  */
 export function ViewModeToggle() {
