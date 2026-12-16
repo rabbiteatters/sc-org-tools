@@ -19,6 +19,7 @@ import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
+import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { orgPath, paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
@@ -50,6 +51,7 @@ function useAccountAction(onRefresh?: () => void) {
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
       );
+      notifyAuthChanged();
       if (onRefresh) onRefresh();
       else router.refresh();
     });

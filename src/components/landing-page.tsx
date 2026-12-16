@@ -12,6 +12,7 @@ import {
 } from "@/app/account-actions";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
+import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 import {
@@ -244,6 +245,7 @@ function useLandingAction(demo: boolean) {
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
       );
+      notifyAuthChanged();
       router.refresh();
     });
   }

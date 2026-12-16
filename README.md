@@ -42,7 +42,7 @@ npm run verify:apis
 node scripts/smoke-local.mjs
 ```
 
-Without `DATABASE_URL`, the app uses in-process PGlite (migrations applied on first query). With `DATABASE_URL` set (published app), it uses Postgres and `npm run build` applies migrations via `scripts/migrate.mjs`.
+Without `DATABASE_URL`, the app uses embedded PGlite. In production it persists under `PGLITE_DATA_DIR` (default `./data/pglite`) so Discord-linked RSI handles survive restarts; in development it is in-memory unless `PGLITE_DATA_DIR` is set. With `DATABASE_URL` set, it uses Postgres and `npm run build` applies migrations via `scripts/migrate.mjs`.
 
 ## Ore quality model
 
@@ -112,7 +112,7 @@ No hosting needed: the app, the database and Discord login can run locally.
 
 1. Copy `.env.local.example` to `.env.local` (gitignored) and fill in `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `ORG_SID`, plus a `SESSION_SECRET` (the example shows how to generate one). Until the Discord values are set, login stays off and the app is open as before.
 2. `npm run dev:local` serves on `http://127.0.0.1:3100`. Always browse via `127.0.0.1`, not `localhost`, so the redirect URI and cookies match.
-3. `PGLITE_DATA_DIR=./data/pglite` (set in the example) makes the embedded PGlite database persistent: linked handles, stock and everything else survive restarts. Applied migrations are tracked in `schema_migrations`, so new migrations apply on the next start. It is dev-only: it is ignored when `DATABASE_URL` is set and in production builds. To start fresh, stop the server and delete `data/pglite`. Only one dev server can use the directory at a time.
+3. `PGLITE_DATA_DIR=./data/pglite` (set in the example) makes the embedded PGlite database persistent: linked handles, stock and everything else survive restarts. Applied migrations are tracked in `schema_migrations`, so new migrations apply on the next start. It is ignored when `DATABASE_URL` is set. In production without Postgres, the same path is the default so verification is not wiped on restart. To start fresh, stop the server and delete `data/pglite`. Only one process should use the directory at a time.
 
 ### Tests
 
@@ -123,7 +123,7 @@ node scripts/e2e-account.mjs # full login, code, verify, org check, unlink flow 
 
 ## Hosting
 
-The full app is a Next.js app with server actions and a database (PGlite locally, Postgres in production), so it needs a Node host.
+The full app is a Next.js app with server actions and a database (PGlite, or Postgres when `DATABASE_URL` is set), so it needs a Node host.
 
 ## Static preview (GitHub Pages)
 

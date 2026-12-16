@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { selectOrgAction } from "@/app/account-actions";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import { orgSidFromPathname, switchViewPath } from "@/lib/app-paths";
+import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
 import { useRouter } from "@/lib/use-router";
 import { getLandingAuth, setLandingOrgSid } from "@/preview/landing-auth";
 
@@ -49,21 +50,27 @@ export function OrgSelector() {
       return;
     }
     let cancelled = false;
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: SessionOrgPayload | null) => {
-        if (cancelled || !body) return;
-        setVerified(Boolean(body.user?.handleVerified));
-        setOrgs(body.user?.orgs ?? []);
-        setReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) setReady(true);
-      });
+    function load() {
+      fetch("/api/auth/session", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: SessionOrgPayload | null) => {
+          if (cancelled || !body) return;
+          setVerified(Boolean(body.user?.handleVerified));
+          setOrgs(body.user?.orgs ?? []);
+          setReady(true);
+        })
+        .catch(() => {
+          if (!cancelled) setReady(true);
+        });
+    }
+    load();
+    const onAuthChanged = () => load();
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
     return () => {
       cancelled = true;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
     };
-  }, []);
+  }, [pathOrg]);
 
   if (!ready || !verified) return null;
 

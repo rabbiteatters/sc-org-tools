@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { paths } from "@/lib/app-paths";
+import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
 import { displayName } from "@/lib/auth/display-name";
 import { getLandingAuth } from "@/preview/landing-auth";
 
@@ -33,6 +35,7 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
 
 /** Login button or signed-in chip in the site header. */
 export function AccountMenu() {
+  const pathname = usePathname();
   const [session, setSession] = useState<SessionSummary | null>(null);
   const [previewReady, setPreviewReady] = useState(false);
 
@@ -42,16 +45,29 @@ export function AccountMenu() {
       return;
     }
     let cancelled = false;
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: SessionSummary | null) => {
-        if (!cancelled) setSession(body);
-      })
-      .catch(() => undefined);
+    function load() {
+      fetch("/api/auth/session", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: SessionSummary | null) => {
+          if (!cancelled) setSession(body);
+        })
+        .catch(() => undefined);
+    }
+    load();
+    const onAuthChanged = () => load();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    window.addEventListener("focus", onAuthChanged);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+      window.removeEventListener("focus", onAuthChanged);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [pathname]);
 
   if (PREVIEW) {
     if (!previewReady) return null;

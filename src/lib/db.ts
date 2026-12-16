@@ -6,14 +6,17 @@ import pg from "pg";
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 
 /**
- * Dev-only persistence for the embedded database: when set (and DATABASE_URL
- * is not), PGlite keeps its files in this directory so linked handles and
- * stock survive restarts. It is ignored in production builds.
+ * On-disk directory for embedded PGlite when `DATABASE_URL` is unset.
+ * - Explicit `PGLITE_DATA_DIR` always wins.
+ * - In production, default to `./data/pglite` so Discord-linked RSI handles
+ *   and verification survive restarts (e.g. Oracle systemd deploys).
+ * - In development, omit the env var for a fresh in-memory DB each process.
  */
 function localDataDir(): string | null {
   const dir = process.env.PGLITE_DATA_DIR?.trim() ?? "";
-  if (dir === "" || process.env.NODE_ENV === "production") return null;
-  return resolve(dir);
+  if (dir !== "") return resolve(dir);
+  if (process.env.NODE_ENV === "production") return resolve("data/pglite");
+  return null;
 }
 
 /**
