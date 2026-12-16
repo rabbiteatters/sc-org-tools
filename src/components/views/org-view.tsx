@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState } from "@/lib/auth/account-types";
-import { orgPath, paths } from "@/lib/app-paths";
+import { paths } from "@/lib/app-paths";
 
 /** Personal `/org` — search orgs. Per-org config lives on `/{ORG}/manage`. */
 export function OrgView({
@@ -17,8 +17,7 @@ export function OrgView({
   authError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { account, orgSid } = state;
-  const selected = account?.selectedOrgSid ?? orgSid;
+  const { account } = state;
 
   return (
     <div className="app-shell">
