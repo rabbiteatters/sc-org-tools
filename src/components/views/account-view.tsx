@@ -682,27 +682,37 @@ export function AccountView({
       ) : (
         <>
           <Panel headingId="rsi-heading" title="RSI profile" narrow>
-            {verified ? (
-              <div className="account-block" data-testid="account-identity">
-                <div className="profile-rsi-row">
-                  <div className="profile-rsi-main">
+            <div className="account-block" data-testid="account-identity">
+              <div className="profile-rsi-row">
+                <div className="profile-rsi-main">
+                  <div
+                    className="profile-rsi-name-row"
+                    data-testid="verified-rsi-handle"
+                  >
                     <strong
                       className="account-rsi-handle"
                       data-testid="account-display-name"
                     >
-                      {account.rsiHandle}
+                      {displayName({
+                        rsiHandle: account.rsiHandle,
+                        fallback: account.globalName ?? account.username ?? "Pilot",
+                      })}
                     </strong>
                     <span
-                      className="badge badge-verified"
-                      data-testid="verified-rsi-handle"
+                      className={
+                        verified ? "badge badge-verified" : "badge badge-unverified"
+                      }
+                      data-testid="account-verify-tag"
                     >
-                      {account.rsiHandle} · verified
-                    </span>
-                    <span className="account-sub" data-testid="discord-identity">
-                      Signed in via Discord as {account.globalName ?? account.username}
+                      {verified ? "verified" : "unverified"}
                     </span>
                   </div>
-                  <div className="profile-rsi-actions">
+                  <span className="account-sub" data-testid="discord-identity">
+                    Signed in via Discord as {account.globalName ?? account.username}
+                  </span>
+                </div>
+                <div className="profile-rsi-actions">
+                  {verified ? (
                     <button
                       type="button"
                       className="btn-secondary"
@@ -712,21 +722,14 @@ export function AccountView({
                     >
                       Unlink
                     </button>
-                    <SignOut onRefresh={onRefresh} />
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <p className="account-sub" data-testid="discord-identity">
-                  Signed in via Discord as {account.globalName ?? account.username}
-                </p>
-                <RsiHandleForm account={account} onRefresh={onRefresh} />
-                <div className="form-actions">
+                  ) : null}
                   <SignOut onRefresh={onRefresh} />
                 </div>
-              </>
-            )}
+              </div>
+              {!verified ? (
+                <RsiHandleForm account={account} onRefresh={onRefresh} />
+              ) : null}
+            </div>
           </Panel>
 
           {verified ? (

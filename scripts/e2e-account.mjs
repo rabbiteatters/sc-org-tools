@@ -236,9 +236,25 @@ try {
       "Org status shows rank after verify",
     );
     assert(
-      /Pilot_One/.test(await page.getByTestId("verified-rsi-handle").innerText()),
+      /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
       "Verified RSI handle is shown",
     );
+    {
+      const profileTag = page.getByTestId("account-identity").getByTestId("account-verify-tag");
+      assert(/verified/i.test(await profileTag.innerText()), "Profile shows verified tag");
+      assert(
+        (await profileTag.getAttribute("class"))?.includes("badge-verified"),
+        "Profile verified tag uses green badge",
+      );
+    }
+    {
+      const navTag = page.getByTestId("account-menu").getByTestId("account-verify-tag");
+      assert(/verified/i.test(await navTag.innerText()), "Header chip shows verified tag");
+      assert(
+        (await navTag.getAttribute("class"))?.includes("badge-verified"),
+        "Header verified tag uses green badge",
+      );
+    }
     await page.getByTestId("account-org-list").waitFor();
     assert(
       (await page.getByTestId("account-org-TESTORG").getAttribute("data-configured")) === "true",

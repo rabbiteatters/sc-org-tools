@@ -541,9 +541,16 @@ try {
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account identity should be the RSI handle");
   }
-  const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
-  if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
-    throw new Error(`Account should show the landing login handle: ${demoHandle}`);
+  if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
+    throw new Error("Account should show the landing login handle");
+  }
+  const profileTag = page.getByTestId("account-identity").getByTestId("account-verify-tag");
+  const verifyTag = await profileTag.innerText();
+  if (!/verified/i.test(verifyTag) || /unverified/i.test(verifyTag)) {
+    throw new Error(`Account should show verified tag: ${verifyTag}`);
+  }
+  if (!(await profileTag.getAttribute("class"))?.includes("badge-verified")) {
+    throw new Error("Profile verified tag should use badge-verified");
   }
   if (!/handle verified|org member|orgs loaded/i.test(await page.getByTestId("org-status").innerText())) {
     throw new Error("Account should show verified status from landing verify");
