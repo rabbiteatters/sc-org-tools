@@ -56,9 +56,9 @@ function VerifiedLanding({
   return (
     <div className="landing-auth" data-testid="landing-verified">
       <p className="landing-auth-status">
-        Signed in as <strong>{auth.username}</strong>
+        Signed in as <strong data-testid="landing-display-name">{auth.rsiHandle}</strong>
         {" · "}
-        <strong>{auth.rsiHandle}</strong> verified
+        <span className="badge badge-accent">Verified</span>
         {auth.orgs.length > 0 ? (
           <>
             {" · "}
@@ -324,8 +324,16 @@ function StaticLandingVerify() {
   return (
     <div className="landing-auth" data-testid="landing-verify">
       <p className="landing-auth-status">
-        Signed in as <strong>{auth.username}</strong>
-        {" · "}
+        Discord linked
+        {auth.rsiHandle ? (
+          <>
+            {" · "}
+            verify <strong data-testid="landing-display-name">{auth.rsiHandle}</strong>
+          </>
+        ) : (
+          <> · enter your RSI handle</>
+        )}
+        {" — "}
         get a one-time code, then verify locally (full app checks your RSI bio).
       </p>
       <form
@@ -446,9 +454,10 @@ function SignedInVerify({ state }: { state: AccountState }) {
     return (
       <div className="landing-auth" data-testid="landing-verified">
         <p className="landing-auth-status">
-          Signed in as <strong>{account.globalName ?? account.username}</strong>
+          Signed in as{" "}
+          <strong data-testid="landing-display-name">{account.rsiHandle}</strong>
           {" · "}
-          <strong>{account.rsiHandle}</strong> verified
+          <span className="badge badge-accent">Verified</span>
         </p>
         <div className="landing-actions">
           <Link
@@ -476,8 +485,17 @@ function SignedInVerify({ state }: { state: AccountState }) {
   return (
     <div className="landing-auth" data-testid="landing-verify">
       <p className="landing-auth-status">
-        Signed in as <strong>{account.globalName ?? account.username}</strong>
-        {" · "}
+        Discord linked
+        {account.rsiHandle ? (
+          <>
+            {" · "}
+            verify{" "}
+            <strong data-testid="landing-display-name">{account.rsiHandle}</strong>
+          </>
+        ) : (
+          <> · enter your RSI handle</>
+        )}
+        {" — "}
         paste a one-time code into your RSI bio to prove the handle.
       </p>
       <form
@@ -623,8 +641,9 @@ export function LandingPage({ state }: { state: AccountState }) {
       <section className="landing-hero">
         <h1 className="landing-brand">SC Org Tools</h1>
         <p className="landing-lead">
-          Sign in with Discord and verify your RSI handle, or open the
-          browser-only tools with just your organisation name.
+          Sign in with Discord, then verify your RSI handle — that handle is your
+          name in the tools — or open the browser-only preview with an
+          organisation name.
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />

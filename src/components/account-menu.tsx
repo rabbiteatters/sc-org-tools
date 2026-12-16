@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { paths } from "@/lib/app-paths";
+import { displayName } from "@/lib/auth/display-name";
 import { getLandingAuth } from "@/preview/landing-auth";
 
 type SessionSummary = {
@@ -67,9 +68,11 @@ export function AccountMenu() {
         </Link>
       );
     }
-    const label =
-      auth.handleVerified && auth.rsiHandle ? auth.rsiHandle : auth.username;
-    const verified = auth.handleVerified;
+    const label = displayName({
+      rsiHandle: auth.rsiHandle,
+      fallback: "Account",
+    });
+    const verified = auth.handleVerified && Boolean(auth.rsiHandle);
     return (
       <Link
         href={paths.account}
@@ -78,9 +81,9 @@ export function AccountMenu() {
         data-state={verified ? "verified" : "unverified"}
       >
         <Avatar url={null} name={label} />
-        <span>{label}</span>
+        <span data-testid="account-menu-name">{label}</span>
         <span className={verified ? "badge badge-accent" : "badge badge-warning"}>
-          {verified ? "Org member" : "Unverified"}
+          {verified ? "Verified" : "Unverified"}
         </span>
       </Link>
     );
@@ -98,7 +101,12 @@ export function AccountMenu() {
     );
   }
   const { user } = session;
-  const verified = user.handleVerified && user.orgMember;
+  const label = displayName({
+    rsiHandle: user.rsiHandle,
+    fallback: "Account",
+  });
+  const verified = user.handleVerified && Boolean(user.rsiHandle);
+  const badge = !verified ? "Unverified" : user.orgMember ? "Org member" : "Verified";
   return (
     <Link
       href={paths.account}
@@ -106,10 +114,10 @@ export function AccountMenu() {
       data-testid="account-menu"
       data-state={verified ? "verified" : "unverified"}
     >
-      <Avatar url={user.avatarUrl} name={user.username} />
-      <span>{user.rsiHandle && user.handleVerified ? user.rsiHandle : user.username}</span>
+      <Avatar url={user.avatarUrl} name={label} />
+      <span data-testid="account-menu-name">{label}</span>
       <span className={verified ? "badge badge-accent" : "badge badge-warning"}>
-        {verified ? "Org member" : "Unverified"}
+        {badge}
       </span>
     </Link>
   );

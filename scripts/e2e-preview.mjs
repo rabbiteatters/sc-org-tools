@@ -116,6 +116,9 @@ try {
   }
   await page.getByTestId("landing-verify-handle").click();
   await page.getByTestId("landing-verified").waitFor();
+  if (!/Local_Pilot/.test(await page.getByTestId("landing-display-name").innerText())) {
+    throw new Error("Landing should display the RSI handle, not the Discord name");
+  }
   // Static page should read orgs from the verified handle (not only guest SID).
   await page.getByTestId("landing-org-count").waitFor();
   if (!/2 orgs from RSI/i.test(await page.getByTestId("landing-org-count").innerText())) {
@@ -533,9 +536,15 @@ try {
   await page.getByRole("heading", { name: /Crew who can run this/i }).waitFor();
   step("catalog-browse");
 
+  if (!/Local_Pilot/.test(await page.getByTestId("account-menu-name").innerText())) {
+    throw new Error("Nav should show the RSI handle as the account name");
+  }
   await page.getByTestId("account-menu").click();
   await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
+  if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
+    throw new Error("Account identity should be the RSI handle");
+  }
   const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
   if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
     throw new Error(`Account should show the landing login handle: ${demoHandle}`);

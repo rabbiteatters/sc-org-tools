@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
+import { displayName } from "@/lib/auth/display-name";
 import { paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
@@ -53,13 +54,17 @@ function useAccountAction(onRefresh?: () => void) {
 }
 
 function Avatar({ account }: { account: Account }) {
+  const name = displayName({
+    rsiHandle: account.rsiHandle,
+    fallback: account.globalName ?? account.username,
+  });
   if (account.avatarUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="account-avatar large" src={account.avatarUrl} alt="" width={40} height={40} />;
   }
   return (
     <span className="account-avatar large account-avatar-fallback" aria-hidden="true">
-      {(account.globalName ?? account.username).slice(0, 1).toUpperCase()}
+      {name.slice(0, 1).toUpperCase()}
     </span>
   );
 }
@@ -329,15 +334,14 @@ export function AccountView({
       <SiteNav active="account" />
       <PageHeader
         title="Account"
-        description="Sign in with Discord and prove your RSI handle to hold and share org storage."
+        description="Your RSI handle is your identity here. Discord is only used to sign in."
       />
 
       {demo ? (
         <p className="access-note" role="note" data-testid="demo-account-note">
           <span className="badge badge-accent">Demo</span>
-          Local preview uses the Discord session and RSI handle from the landing
-          page. Organisations are read from that verified handle’s public RSI
-          organisations page.
+          Local preview shows your verified RSI handle as the account name.
+          Organisations are read from that handle’s public RSI organisations page.
         </p>
       ) : null}
 
@@ -380,17 +384,48 @@ export function AccountView({
         </Panel>
       ) : (
         <>
-          <Panel headingId="account-heading" title="Discord" narrow>
-            <div className="account-identity" data-testid="discord-identity">
+          <Panel
+            headingId="account-heading"
+            title="Identity"
+            description="Your public name in this app is your RSI handle."
+            narrow
+          >
+            <div className="account-identity" data-testid="account-identity">
               <Avatar account={account} />
               <div>
+                <strong data-testid="account-display-name">
+                  {displayName({
+                    rsiHandle: account.rsiHandle,
+                    fallback: "Add your RSI handle",
+                  })}
+                </strong>
+                {account.handleVerified && account.rsiHandle ? (
+                  <span className="account-sub">Verified RSI handle</span>
+                ) : account.rsiHandle ? (
+                  <span className="account-sub">Pending RSI verification</span>
+                ) : (
+                  <span className="account-sub">No RSI handle yet</span>
+                )}
+              </div>
+              <SignOut onRefresh={onRefresh} />
+            </div>
+          </Panel>
+          <Panel
+            headingId="login-heading"
+            title="Login method"
+            description="Discord identifies your account; it is not shown as your name."
+            narrow
+          >
+            <div className="account-identity" data-testid="discord-identity">
+              <div>
                 <strong>{account.globalName ?? account.username}</strong>
-                <span className="account-sub">@{account.username}</span>
+                <span className="account-sub">@{account.username} · Discord</span>
               </div>
               {state.guildRequired ? (
                 <span className="badge badge-accent">Server member</span>
-              ) : null}
-              <SignOut onRefresh={onRefresh} />
+              ) : (
+                <span className="badge">Discord</span>
+              )}
             </div>
           </Panel>
           <Panel
