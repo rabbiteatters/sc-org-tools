@@ -110,7 +110,7 @@ export function OrgSelector() {
             });
           }}
         >
-          <option value=""></option>
+          <option value="">- none -</option>
           {orgs.map((org) => (
             <option key={org.sid} value={org.sid}>
               {org.name ?? org.sid}
