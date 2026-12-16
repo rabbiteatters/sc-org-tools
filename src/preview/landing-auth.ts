@@ -1,6 +1,7 @@
 /**
  * Browser-only landing verification for the static preview.
- * Mirrors Discord → org + RSI handle → bio code → verify without a server.
+ * Mirrors Discord → RSI handle → bio code → verify without a server.
+ * Organisation membership is separate (server ORG_SID / RSI org list).
  */
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
@@ -73,20 +74,13 @@ export function signInLandingDemo(): LandingAuthResult {
   return { ok: true, notice: "Signed in locally (demo Discord session).", state };
 }
 
-export function claimLandingHandle(orgSidRaw: string, handleRaw: string): LandingAuthResult {
+/** Issue a one-time bio code — RSI handle only. */
+export function claimLandingHandle(handleRaw: string): LandingAuthResult {
   const current = read();
   if (!current.signedIn) {
     return { ok: false, error: "Sign in with Discord first.", state: current };
   }
-  const orgSid = orgSidRaw.trim().toUpperCase();
   const handle = handleRaw.trim();
-  if (!SID_PATTERN.test(orgSid)) {
-    return {
-      ok: false,
-      error: "Enter an organisation SID: 2 to 20 letters, digits, dashes or underscores.",
-      state: current,
-    };
-  }
   if (!HANDLE_PATTERN.test(handle)) {
     return {
       ok: false,
@@ -102,9 +96,7 @@ export function claimLandingHandle(orgSidRaw: string, handleRaw: string): Landin
     };
   }
   const same =
-    current.rsiHandle?.toLowerCase() === handle.toLowerCase() &&
-    current.orgSid === orgSid &&
-    current.verificationCode;
+    current.rsiHandle?.toLowerCase() === handle.toLowerCase() && current.verificationCode;
   if (same) {
     return {
       ok: true,
@@ -114,7 +106,6 @@ export function claimLandingHandle(orgSidRaw: string, handleRaw: string): Landin
   }
   const state = write({
     ...current,
-    orgSid,
     rsiHandle: handle,
     verificationCode: newVerificationCode(),
     handleVerified: false,
@@ -131,13 +122,13 @@ export function verifyLandingHandle(): LandingAuthResult {
   if (!current.signedIn) {
     return { ok: false, error: "Sign in with Discord first.", state: current };
   }
-  if (current.handleVerified && current.rsiHandle && current.orgSid) {
+  if (current.handleVerified && current.rsiHandle) {
     return { ok: true, notice: "Handle already verified.", state: current };
   }
-  if (!current.rsiHandle || !current.verificationCode || !current.orgSid) {
+  if (!current.rsiHandle || !current.verificationCode) {
     return {
       ok: false,
-      error: "Enter your organisation and RSI handle first to get a code.",
+      error: "Enter your RSI handle first to get a code.",
       state: current,
     };
   }
@@ -148,7 +139,7 @@ export function verifyLandingHandle(): LandingAuthResult {
   });
   return {
     ok: true,
-    notice: `Handle ${state.rsiHandle} verified locally for ${state.orgSid}.`,
+    notice: `Handle ${state.rsiHandle} verified.`,
     state,
   };
 }
@@ -175,9 +166,6 @@ export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
     };
   }
   const orgSid = nextSid || current.orgSid;
-  if (!orgSid) {
-    return { ok: false, error: "No organisation SID on this account.", state: current };
-  }
   const state = write({
     ...current,
     orgSid,
@@ -186,7 +174,9 @@ export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
   });
   return {
     ok: true,
-    notice: `Confirmed: ${state.rsiHandle} is a member of ${orgSid} (local check).`,
+    notice: orgSid
+      ? `Confirmed: ${state.rsiHandle} checked for ${orgSid} (local).`
+      : `Confirmed: ${state.rsiHandle} is still verified (local).`,
     state,
   };
 }
@@ -244,7 +234,7 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     rsiHandle: auth.rsiHandle,
     handleVerified: auth.handleVerified,
     verificationCode: auth.verificationCode,
-    orgMember: auth.handleVerified && Boolean(auth.orgSid),
+    orgMember: auth.handleVerified,
     orgStatus: auth.handleVerified ? "member" : null,
     orgRank: auth.handleVerified ? "Member" : null,
     orgCheckedAt: auth.handleVerified ? new Date().toISOString() : null,

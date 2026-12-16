@@ -18,12 +18,7 @@ function fromLanding(result: LandingAuthResult): ActionResult {
 }
 
 export async function startHandleClaimAction(formData?: FormData): Promise<ActionResult> {
-  return fromLanding(
-    claimLandingHandle(
-      String(formData?.get("orgSid") ?? ""),
-      String(formData?.get("handle") ?? ""),
-    ),
-  );
+  return fromLanding(claimLandingHandle(String(formData?.get("handle") ?? "")));
 }
 
 export async function verifyHandleAction(formData?: FormData): Promise<ActionResult> {

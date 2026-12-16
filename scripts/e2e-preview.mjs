@@ -65,7 +65,9 @@ try {
   await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
   await page.getByTestId("landing-preview-note").waitFor();
   await page.getByTestId("landing-discord-login").click();
-  await page.getByTestId("landing-org-input").fill("CORP");
+  if (await page.getByTestId("landing-org-input").count()) {
+    throw new Error("Landing verify should only ask for RSI handle, not org SID");
+  }
   await page.getByTestId("landing-handle-input").fill("Local_Pilot");
   await page.getByTestId("landing-get-code").click();
   const code = (await page.getByTestId("landing-verification-code").innerText()).trim();
@@ -490,21 +492,18 @@ try {
   if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
     throw new Error(`Account should show the landing login handle: ${demoHandle}`);
   }
-  if (!/org member/i.test(await page.getByTestId("org-status").innerText())) {
-    throw new Error("Account should show org member status from landing verify");
+  if (!/handle verified|org member/i.test(await page.getByTestId("org-status").innerText())) {
+    throw new Error("Account should show verified status from landing verify");
   }
   await page.getByTestId("account-org-list").waitFor();
-  if ((await page.getByTestId("account-org-CORP").getAttribute("data-configured")) !== "true") {
-    throw new Error("Organisation SID from landing login should be the app org");
-  }
-  if (!/CORP/.test(await page.getByTestId("account-org-CORP").innerText())) {
-    throw new Error("Org list should include the SID entered on landing");
-  }
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }
+  if (await page.getByTestId("org-input").count()) {
+    throw new Error("Handle verify must not require an organisation SID field");
+  }
   await page.getByTestId("recheck-org").click();
-  await page.getByText(/Confirmed: Local_Pilot is a member of CORP/i).waitFor();
+  await page.getByText(/Confirmed: Local_Pilot is still verified/i).waitFor();
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

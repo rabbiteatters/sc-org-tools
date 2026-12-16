@@ -65,8 +65,23 @@ function Avatar({ account }: { account: Account }) {
 }
 
 function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
-  if (!orgSid) return <span className="badge">No org configured</span>;
-  if (!account.orgStatus) return <span className="badge badge-warning">Not checked</span>;
+  if (!orgSid) {
+    return (
+      <span
+        className={account.handleVerified ? "badge badge-accent" : "badge"}
+        data-testid="org-status"
+      >
+        {account.handleVerified ? "Handle verified" : "No org configured"}
+      </span>
+    );
+  }
+  if (!account.orgStatus) {
+    return (
+      <span className="badge badge-warning" data-testid="org-status">
+        Not checked
+      </span>
+    );
+  }
   const member = account.orgStatus === "member";
   return (
     <span className={member ? "badge badge-accent" : "badge badge-warning"} data-testid="org-status">
@@ -167,10 +182,10 @@ function HandleSection({
             type="button"
             className="btn-secondary"
             data-testid="recheck-org"
-            disabled={pending || !orgSid}
+            disabled={pending}
             onClick={() => {
               const data = new FormData();
-              data.set("orgSid", orgSid);
+              if (orgSid) data.set("orgSid", orgSid);
               run(() => recheckOrgAction(data));
             }}
           >
@@ -208,19 +223,6 @@ function HandleSection({
         className="entry-form account-handle-form"
         action={(formData) => run(() => startHandleClaimAction(formData))}
       >
-        <label className="field">
-          <span>Organisation SID</span>
-          <input
-            name="orgSid"
-            value={orgSid}
-            onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
-            placeholder="e.g. CORP"
-            autoComplete="organization"
-            maxLength={20}
-            pattern="[A-Za-z0-9_-]{2,20}"
-            data-testid="org-input"
-          />
-        </label>
         <label className="field">
           <span>RSI handle</span>
           <input
@@ -272,11 +274,7 @@ function HandleSection({
               className="btn-primary"
               data-testid="verify-handle"
               disabled={pending}
-              onClick={() => {
-                const data = new FormData();
-                data.set("orgSid", orgSid);
-                run(() => verifyHandleAction(data));
-              }}
+              onClick={() => run(() => verifyHandleAction())}
             >
               {pending ? "Checking RSI…" : `Verify ${account.rsiHandle}`}
             </button>
@@ -389,11 +387,11 @@ export function AccountView({
             headingId="rsi-heading"
             title="RSI handle and org"
             description={
-              orgSid
-                ? demo
-                  ? `Using organisation ${orgSid} from your landing login.`
-                  : `Membership of ${orgSid} is read from the public RSI profile and member list.`
-                : undefined
+              demo
+                ? "Verify with your RSI handle only. Org membership uses the app’s configured org when available."
+                : orgSid
+                  ? `After your handle is verified, membership of ${orgSid} is read from the public RSI profile and member list.`
+                  : "Verify ownership with your RSI handle. Org membership is checked when ORG_SID is configured."
             }
             narrow
           >

@@ -69,7 +69,7 @@ export function AccountMenu() {
     }
     const label =
       auth.handleVerified && auth.rsiHandle ? auth.rsiHandle : auth.username;
-    const verified = auth.handleVerified && Boolean(auth.orgSid);
+    const verified = auth.handleVerified;
     return (
       <Link
         href={paths.account}

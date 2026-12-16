@@ -69,7 +69,6 @@ function StaticLandingVerify() {
     verificationCode: null,
     handleVerified: false,
   }));
-  const [orgSid, setOrgSid] = useState("");
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
@@ -80,7 +79,6 @@ function StaticLandingVerify() {
   useEffect(() => {
     const next = getLandingAuth();
     setAuth(next);
-    setOrgSid(next.orgSid ?? "");
     setHandle(next.rsiHandle ?? "");
     setReady(true);
   }, []);
@@ -91,7 +89,6 @@ function StaticLandingVerify() {
       | { ok: false; error: string; state: LandingAuthState },
   ) {
     setAuth(result.state);
-    setOrgSid(result.state.orgSid ?? orgSid);
     setHandle(result.state.rsiHandle ?? handle);
     setMessage(
       result.ok
@@ -135,8 +132,7 @@ function StaticLandingVerify() {
         </div>
         <p className="landing-note" data-testid="landing-preview-note">
           Local static demo: Discord is simulated in this browser. Then enter
-          organisation SID and RSI handle for a one-time bio code you can verify
-          locally.
+          your RSI handle for a one-time bio code you can verify locally.
         </p>
         <Message message={message} />
       </div>
@@ -150,7 +146,6 @@ function StaticLandingVerify() {
           Signed in as <strong>{auth.username}</strong>
           {" · "}
           <strong>{auth.rsiHandle}</strong> verified
-          {auth.orgSid ? ` · ${auth.orgSid}` : ""}
         </p>
         <div className="landing-actions">
           <Link
@@ -191,24 +186,10 @@ function StaticLandingVerify() {
         onSubmit={(event) => {
           event.preventDefault();
           setPending(true);
-          apply(claimLandingHandle(orgSid, handle));
+          apply(claimLandingHandle(handle));
           setPending(false);
         }}
       >
-        <label className="field">
-          <span>Organisation SID</span>
-          <input
-            name="orgSid"
-            value={orgSid}
-            onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
-            placeholder="e.g. CORP"
-            autoComplete="organization"
-            maxLength={20}
-            pattern="[A-Za-z0-9_-]{2,20}"
-            required
-            data-testid="landing-org-input"
-          />
-        </label>
         <label className="field">
           <span>RSI handle</span>
           <input
@@ -306,7 +287,6 @@ function SignedInVerify({ state }: { state: AccountState }) {
   const demo = Boolean(state.demo);
   const { pending, message, run } = useLandingAction(demo);
   const [copied, setCopied] = useState(false);
-  const [orgSid, setOrgSid] = useState(state.orgSid ?? "");
   const code = account.verificationCode;
 
   if (account.handleVerified && account.rsiHandle) {
@@ -316,7 +296,6 @@ function SignedInVerify({ state }: { state: AccountState }) {
           Signed in as <strong>{account.globalName ?? account.username}</strong>
           {" · "}
           <strong>{account.rsiHandle}</strong> verified
-          {account.orgMember && orgSid ? ` · ${orgSid}` : ""}
         </p>
         <div className="landing-actions">
           <Link
@@ -352,20 +331,6 @@ function SignedInVerify({ state }: { state: AccountState }) {
         className="landing-form"
         action={(formData) => run(() => startHandleClaimAction(formData))}
       >
-        <label className="field">
-          <span>Organisation SID</span>
-          <input
-            name="orgSid"
-            value={orgSid}
-            onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
-            placeholder="e.g. CORP"
-            autoComplete="organization"
-            maxLength={20}
-            pattern="[A-Za-z0-9_-]{2,20}"
-            data-testid="landing-org-input"
-            disabled={demo}
-          />
-        </label>
         <label className="field">
           <span>RSI handle</span>
           <input
@@ -424,23 +389,17 @@ function SignedInVerify({ state }: { state: AccountState }) {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <form
-            className="landing-actions"
-            action={(formData) => {
-              formData.set("orgSid", orgSid);
-              run(() => verifyHandleAction(formData));
-            }}
-          >
-            <input type="hidden" name="orgSid" value={orgSid} />
+          <div className="landing-actions">
             <button
-              type="submit"
+              type="button"
               className="btn-primary landing-cta"
               disabled={pending}
               data-testid="landing-verify-handle"
+              onClick={() => run(() => verifyHandleAction())}
             >
               {pending ? "Checking RSI…" : `Verify ${account.rsiHandle ?? "handle"}`}
             </button>
-          </form>
+          </div>
         </div>
       ) : null}
       <Message message={message} />
@@ -484,8 +443,8 @@ function SignInGate({ state }: { state: AccountState }) {
       </div>
       {state.enabled ? (
         <p className="landing-note">
-          After Discord, enter your organisation SID and RSI handle to get a
-          one-time bio verification code.
+          After Discord, enter your RSI handle to get a one-time bio verification
+          code.
         </p>
       ) : null}
     </div>
@@ -502,8 +461,8 @@ export function LandingPage({ state }: { state: AccountState }) {
       <section className="landing-hero">
         <h1 className="landing-brand">SC Org Tools</h1>
         <p className="landing-lead">
-          Sign in with Discord, verify your RSI handle with a one-time bio code,
-          or try the browser-only preview.
+          Sign in with Discord, verify with your RSI handle and a one-time bio
+          code, or try the browser-only preview.
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />
