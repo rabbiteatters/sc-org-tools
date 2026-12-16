@@ -16,6 +16,7 @@ type BriefOrg = {
   member: boolean;
   configured: boolean;
   memberCount: number | null;
+  logoUrl: string | null;
 };
 
 function toBrief(org: AccountOrg): BriefOrg {
@@ -27,6 +28,7 @@ function toBrief(org: AccountOrg): BriefOrg {
     member: true,
     configured: org.configured,
     memberCount: null,
+    logoUrl: org.logoUrl ?? null,
   };
 }
 
@@ -39,7 +41,41 @@ function hitToBrief(hit: OrgSearchHit): BriefOrg {
     member: hit.member,
     configured: hit.configured,
     memberCount: hit.memberCount,
+    logoUrl: hit.logoUrl ?? null,
   };
+}
+
+function OrgLogo({
+  org,
+  className,
+}: {
+  org: BriefOrg;
+  className?: string;
+}) {
+  if (org.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        className={className ? `org-brief-logo ${className}` : "org-brief-logo"}
+        src={org.logoUrl}
+        alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return (
+    <span
+      className={
+        className ? `org-brief-logo org-brief-logo-fallback ${className}` : "org-brief-logo org-brief-logo-fallback"
+      }
+      aria-hidden="true"
+    >
+      {org.sid.slice(0, 2)}
+    </span>
+  );
 }
 
 function OrgBriefCard({
@@ -59,6 +95,7 @@ function OrgBriefCard({
   const compact = variant === "rail";
   const body = compact ? (
     <>
+      <OrgLogo org={org} className="org-rail-logo" />
       <span className="org-rail-sid account-org-sid">{org.sid}</span>
       <span className="org-rail-name">{org.name ?? org.sid}</span>
       <span className="org-rail-badges">
@@ -73,22 +110,25 @@ function OrgBriefCard({
     </>
   ) : (
     <>
-      <span className="account-org-name">
-        {org.name ?? org.sid}
-        {org.main ? <span className="badge">Main</span> : null}
-        {org.configured ? (
-          <span className="badge badge-accent">
-            Set up
-            {org.memberCount != null ? ` · ${org.memberCount}` : ""}
-          </span>
-        ) : (
-          <span className="badge">Not set up</span>
-        )}
-        {org.member ? (
-          <span className="badge badge-accent">Your org</span>
-        ) : (
-          <span className="badge">Not a member</span>
-        )}
+      <span className="org-brief-row-head">
+        <OrgLogo org={org} />
+        <span className="account-org-name">
+          {org.name ?? org.sid}
+          {org.main ? <span className="badge">Main</span> : null}
+          {org.configured ? (
+            <span className="badge badge-accent">
+              Set up
+              {org.memberCount != null ? ` · ${org.memberCount}` : ""}
+            </span>
+          ) : (
+            <span className="badge">Not set up</span>
+          )}
+          {org.member ? (
+            <span className="badge badge-accent">Your org</span>
+          ) : (
+            <span className="badge">Not a member</span>
+          )}
+        </span>
       </span>
       <span className="account-org-meta">
         <span className="account-org-sid">{org.sid}</span>
@@ -147,7 +187,8 @@ function OrgConfirmCard({
       <p className="org-confirm-lead">Open this organisation?</p>
       <div className="org-confirm-summary">
         <p className="org-confirm-name">
-          {org.name ?? org.sid}
+          <OrgLogo org={org} className="org-confirm-logo" />
+          <span>{org.name ?? org.sid}</span>
           <span className="account-org-sid">{org.sid}</span>
         </p>
         <p className="org-confirm-meta">

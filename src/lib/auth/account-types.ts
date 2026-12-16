@@ -17,6 +17,8 @@ export type AccountOrg = {
   configured: boolean;
   /** Present on the last successful RSI org-list refresh. */
   active?: boolean;
+  /** Public RSI org logo when fetched from `/orgs/{SID}`. */
+  logoUrl?: string | null;
 };
 
 export type AccountView = {

@@ -252,6 +252,32 @@ export async function fetchOrgPage(
 }
 
 /**
+ * Best-effort RSI org logos for a set of SIDs (uses the org-page cache).
+ * Missing / failed lookups are omitted — callers should fall back to initials.
+ */
+export async function fetchOrgLogoMap(
+  sids: string[],
+): Promise<Record<string, string>> {
+  const unique = [
+    ...new Set(
+      sids
+        .map((sid) => sid.trim().toUpperCase())
+        .filter((sid) => SID_PATTERN.test(sid)),
+    ),
+  ];
+  if (!unique.length) return {};
+
+  const logos: Record<string, string> = {};
+  await Promise.all(
+    unique.map(async (sid) => {
+      const page = await fetchOrgPage(sid);
+      if (page.ok && page.value.logoUrl) logos[sid] = page.value.logoUrl;
+    }),
+  );
+  return logos;
+}
+
+/**
  * First page of the public member roster (for hub previews — not the full scrape).
  */
 export async function fetchOrgMembersPreview(

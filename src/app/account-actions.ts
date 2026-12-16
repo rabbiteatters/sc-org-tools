@@ -19,6 +19,7 @@ import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { paths } from "@/lib/app-paths";
 import { resolveOrgSid } from "@/lib/org-sid";
+import { fetchOrgLogoMap } from "@/lib/rsi/client";
 
 export type ActionResult = LinkResult;
 
@@ -123,7 +124,14 @@ export async function searchOrgsAction(query: string): Promise<OrgSearchActionRe
       return { ok: false, error: "Verify your RSI handle first." };
     }
     const hits = await searchOrganisations(query, state.account.orgs ?? []);
-    return { ok: true, hits };
+    const logos = await fetchOrgLogoMap(hits.map((hit) => hit.sid));
+    return {
+      ok: true,
+      hits: hits.map((hit) => ({
+        ...hit,
+        logoUrl: logos[hit.sid.toUpperCase()] ?? hit.logoUrl ?? null,
+      })),
+    };
   } catch (error) {
     console.error("org search failed", error);
     return { ok: false, error: "Search failed. Try again." };

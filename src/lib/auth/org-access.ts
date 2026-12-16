@@ -103,6 +103,8 @@ export type OrgSearchHit = {
   /** Initialized in this app (`app_orgs`). */
   configured: boolean;
   memberCount: number | null;
+  /** Public RSI org logo when available. */
+  logoUrl?: string | null;
 };
 
 /** Search the viewer's orgs and app-initialized orgs by SID/name. */
