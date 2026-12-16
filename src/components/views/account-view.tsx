@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
+import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
@@ -359,7 +360,9 @@ function ProfileOrgsSection({
                     </span>
                     <span className="account-org-meta">
                       <span className="account-org-sid">{org.sid}</span>
-                      {org.rank ? <span className="account-org-rank">{org.rank}</span> : null}
+                      {org.rank ? (
+                        <RankDisplay rank={org.rank} className="account-org-rank" />
+                      ) : null}
                     </span>
                   </Link>
                 </li>
@@ -516,7 +519,9 @@ export function HandleSection({
                     </span>
                     <span className="account-org-meta">
                       <span className="account-org-sid">{org.sid}</span>
-                      {org.rank ? <span className="account-org-rank">{org.rank}</span> : null}
+                      {org.rank ? (
+                        <RankDisplay rank={org.rank} className="account-org-rank" />
+                      ) : null}
                     </span>
                   </Link>
                 </li>

@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { fetchAllOrgMembers } from "@/lib/rsi/client";
 import { SID_PATTERN } from "@/lib/rsi/parse";
+import { findRefinery } from "@/lib/refinery";
 import { isAppOwner } from "./app-owner";
 import {
   defaultPermissionsForRank,
@@ -16,6 +17,10 @@ export type AppOrg = {
   initializedAt: string;
   membersSyncedAt: string | null;
   memberCount: number;
+  /** Org home / hangout location (any location name). */
+  homeLocation: string | null;
+  /** Default refinery for refining when a lot is not at a refinery. */
+  defaultRefineryLocation: string | null;
 };
 
 export type AppOrgMember = {
@@ -34,8 +39,11 @@ export async function getAppOrg(sid: string): Promise<AppOrg | null> {
     initialized_at: string;
     members_synced_at: string | null;
     member_count: string;
+    home_location: string | null;
+    default_refinery_location: string | null;
   }>(
     `select o.sid, o.name, o.initialized_at, o.members_synced_at,
+            o.home_location, o.default_refinery_location,
             (select count(*)::text from app_org_members m
              where m.org_sid = o.sid and m.left_at is null) as member_count
      from app_orgs o where o.sid = $1`,
@@ -49,6 +57,8 @@ export async function getAppOrg(sid: string): Promise<AppOrg | null> {
     initializedAt: row.initialized_at,
     membersSyncedAt: row.members_synced_at,
     memberCount: Number(row.member_count) || 0,
+    homeLocation: row.home_location?.trim() || null,
+    defaultRefineryLocation: row.default_refinery_location?.trim() || null,
   };
 }
 
@@ -285,4 +295,41 @@ export async function saveRankPermissions(
   }
   await sql(`update app_orgs set updated_at = now() where sid = $1`, [upper]);
   return { ok: true, notice: `Saved rank permissions for ${upper}.` };
+}
+
+/** Update this org’s home / default refinery only (never other orgs). */
+export async function saveOrgLocations(
+  sid: string,
+  fields: { homeLocation?: string | null; defaultRefineryLocation?: string | null },
+): Promise<{ ok: true; notice: string } | { ok: false; error: string }> {
+  const upper = sid.trim().toUpperCase();
+  const org = await getAppOrg(upper);
+  if (!org) return { ok: false, error: "Initialize the org before editing locations." };
+
+  const home =
+    fields.homeLocation === undefined
+      ? org.homeLocation
+      : fields.homeLocation?.trim() || null;
+  let refinery =
+    fields.defaultRefineryLocation === undefined
+      ? org.defaultRefineryLocation
+      : fields.defaultRefineryLocation?.trim() || null;
+
+  if (refinery) {
+    const hit = findRefinery(refinery);
+    if (!hit) {
+      return { ok: false, error: `${refinery} has no refinery, so it cannot be the default.` };
+    }
+    refinery = hit.name;
+  }
+
+  await sql(
+    `update app_orgs
+     set home_location = $2,
+         default_refinery_location = $3,
+         updated_at = now()
+     where sid = $1`,
+    [upper, home, refinery],
+  );
+  return { ok: true, notice: `Saved locations for ${upper}.` };
 }

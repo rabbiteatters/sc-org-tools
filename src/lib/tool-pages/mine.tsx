@@ -17,7 +17,7 @@ export async function MineToolPage({ viewOrgSid = null }: { viewOrgSid?: string 
       getMinables(),
       getOreQuality(),
       getLocations(),
-      getBaseLocation(),
+      getBaseLocation(viewOrgSid),
     ]);
 
   const inventory = minableInventory(materialInventory(fullInventory, stock, entries), minables);

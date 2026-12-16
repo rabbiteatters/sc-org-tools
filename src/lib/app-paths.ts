@@ -51,13 +51,19 @@ export function personalPath(tool: ToolKey): string {
 
 /**
  * Org-scoped tool path: `/{ORG}/mine`, etc.
- * `org` tool → `/{ORG}` hub (management search stays at `/org` when personal).
+ * `org` tool → `/{ORG}` hub (search stays at `/org` when personal).
  */
 export function orgPath(orgSid: string, tool: ToolKey): string {
   const sid = normalizeOrgSid(orgSid);
   if (!sid) return personalPath(tool);
   if (tool === "org") return `/${sid}`;
   return `/${sid}/${TOOL_SEGMENTS[tool]}`;
+}
+
+/** Per-org management page (rank permissions + locations for that SID only). */
+export function orgManagePath(orgSid: string): string {
+  const sid = normalizeOrgSid(orgSid);
+  return sid ? `/${sid}/manage` : personalPath("org");
 }
 
 /** Paths for the current view mode. */

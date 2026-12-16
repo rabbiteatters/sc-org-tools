@@ -22,6 +22,7 @@ import {
   canEditOrgManageConfig,
   getAppOrg,
   initializeOrg,
+  saveOrgLocations as persistOrgLocations,
   saveRankPermissions as persistRankPermissions,
 } from "./orgs";
 import type { RankPermissionRow } from "./org-permissions";
@@ -429,8 +430,10 @@ export async function initSelectedOrg(
 export async function updateRankPermissions(
   row: AccountRow,
   ranks: RankPermissionRow[],
+  sidRaw?: string | null,
 ): Promise<LinkResult> {
-  const sid = row.selected_org_sid?.trim().toUpperCase();
+  const sid =
+    sidRaw?.trim().toUpperCase() || row.selected_org_sid?.trim().toUpperCase();
   if (!sid) return { ok: false, error: "Select an organisation first." };
   const allowed = await canEditOrgManageConfig(row.discord_id, sid, row.org_rank, {
     orgMember: row.org_member || isAppOwner(row.discord_id),
@@ -442,6 +445,28 @@ export async function updateRankPermissions(
     };
   }
   const result = await persistRankPermissions(sid, ranks);
+  return result.ok
+    ? { ok: true, notice: result.notice }
+    : { ok: false, error: result.error };
+}
+
+export async function updateOrgLocations(
+  row: AccountRow,
+  sidRaw: string,
+  fields: { homeLocation?: string | null; defaultRefineryLocation?: string | null },
+): Promise<LinkResult> {
+  const sid = sidRaw.trim().toUpperCase();
+  if (!sid) return { ok: false, error: "Organisation SID required." };
+  const allowed = await canEditOrgManageConfig(row.discord_id, sid, row.org_rank, {
+    orgMember: row.org_member || isAppOwner(row.discord_id),
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      error: "Only the highest two ranks (or the app owner) can edit org locations.",
+    };
+  }
+  const result = await persistOrgLocations(sid, fields);
   return result.ok
     ? { ok: true, notice: result.notice }
     : { ok: false, error: result.error };

@@ -22,6 +22,7 @@ import {
   defaultPermissionsForRank,
   isLeaderRankName,
   isTopTwoOrgRank,
+  rankStarCount,
   sortRanksByHierarchy,
 } from "../src/lib/auth/org-permissions.ts";
 import {
@@ -170,10 +171,13 @@ assert.deepEqual(sortRanksByHierarchy(["Member", "Captain", "Director"]), [
 assert.equal(isTopTwoOrgRank("Director", ["Member", "Captain", "Director"]), true);
 assert.equal(isTopTwoOrgRank("Captain", ["Member", "Captain", "Director"]), true);
 assert.equal(isTopTwoOrgRank("Member", ["Member", "Captain", "Director"]), false);
+assert.equal(rankStarCount("Director", ["Member", "Captain", "Director"]), 3);
+assert.equal(rankStarCount("Member", ["Member", "Captain", "Director"]), 1);
+assert.equal(rankStarCount("Director"), 5);
 assert.equal(isAppOwner(APP_OWNER_DISCORD_ID), true);
 assert.equal(isAppOwner("0"), false);
 
-// Migrations through 014 on PGlite (idempotent re-apply of auth/visibility).
+// Migrations through 015 on PGlite (idempotent re-apply of auth/visibility).
 {
   const { readdir } = await import("node:fs/promises");
   const db = new PGlite();
@@ -184,6 +188,7 @@ assert.equal(isAppOwner("0"), false);
   await db.exec(await readFile("migrations/010_create_member_accounts.sql", "utf8"));
   await db.exec(await readFile("migrations/013_org_select_and_ranks.sql", "utf8"));
   await db.exec(await readFile("migrations/014_entry_visibility.sql", "utf8"));
+  await db.exec(await readFile("migrations/015_org_locations.sql", "utf8"));
   const insert = (id, discord, handle, verified = false) =>
     db.query(
       `insert into member_accounts (id, discord_id, discord_username, rsi_handle, handle_verified_at)
@@ -208,8 +213,16 @@ assert.equal(isAppOwner("0"), false);
   assert.equal(row.selected_org_sid, null);
   assert.deepEqual(row.discord_roles, []);
   await db.query(
-    `insert into app_orgs (sid, name) values ('TESTORG', 'Test Org')`,
+    `insert into app_orgs (sid, name, home_location, default_refinery_location)
+     values ('TESTORG', 'Test Org', 'Area 18', 'Levski')`,
   );
+  const loc = (
+    await db.query(
+      `select home_location, default_refinery_location from app_orgs where sid = 'TESTORG'`,
+    )
+  ).rows[0];
+  assert.equal(loc.home_location, "Area 18");
+  assert.equal(loc.default_refinery_location, "Levski");
   await db.query(
     `insert into app_org_members (org_sid, rsi_handle, rank, main)
      values ('TESTORG', 'Pilot_One', 'Captain', true)`,

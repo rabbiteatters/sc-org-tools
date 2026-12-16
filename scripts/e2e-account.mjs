@@ -288,12 +288,13 @@ try {
     await page.getByTestId("org-select").selectOption("TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
-    await page.goto(`${site}/org`, { waitUntil: "load" });
-    await page.getByTestId("org-search-back").waitFor();
+    await page.goto(`${site}/TESTORG/manage`, { waitUntil: "load" });
+    await page.getByTestId("org-manage").waitFor();
     await page.getByTestId("init-org").click();
     await flash(page, /Initialized TESTORG/);
     await page.goto(`${site}/TESTORG`, { waitUntil: "load" });
     await page.getByTestId("org-hub").waitFor();
+    await page.getByTestId("org-hub-back").waitFor();
     await page.getByTestId("org-hub-manage").waitFor();
     await page.getByTestId("org-hub-rsi").waitFor();
     assert(

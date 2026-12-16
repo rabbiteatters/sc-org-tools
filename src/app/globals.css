@@ -4501,6 +4501,43 @@ a {
   overflow: auto;
 }
 
+.rank-display {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  min-width: 0;
+}
+
+.rank-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  line-height: 1;
+}
+
+.rank-star {
+  flex: none;
+}
+
+.rank-star-filled {
+  color: var(--accent);
+}
+
+.rank-star-empty {
+  color: var(--border-strong);
+  opacity: 0.55;
+}
+
+.rank-display-name {
+  min-width: 0;
+}
+
+.org-manage-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .org-hub-rank-filters {
   display: grid;
   gap: var(--space-2);
@@ -4651,6 +4688,15 @@ a {
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.org-rank-card .rank-display {
+  gap: 0.2rem 0.35rem;
+}
+
+.org-rank-card .rank-star {
+  width: 10px;
+  height: 10px;
 }
 
 .home-tool-list {

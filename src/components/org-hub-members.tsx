@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { RankDisplay } from "@/components/rank-display";
 import type { OrgHubMemberRow } from "@/components/views/org-hub-view";
 
 /** Rank filter tags + member roster for the org hub. */
@@ -47,7 +48,7 @@ export function OrgHubMembers({
                     aria-pressed={active}
                     onClick={() => toggleRank(rank)}
                   >
-                    {rank}
+                    <RankDisplay rank={rank} allRanks={ranks} />
                   </button>
                 </li>
               );
@@ -96,7 +97,11 @@ export function OrgHubMembers({
                     </span>
                   ) : null}
                 </span>
-                <span className="org-hub-member-rank">{member.rank ?? "—"}</span>
+                <RankDisplay
+                  rank={member.rank}
+                  allRanks={ranks}
+                  className="org-hub-member-rank"
+                />
               </li>
             ))}
           </ul>

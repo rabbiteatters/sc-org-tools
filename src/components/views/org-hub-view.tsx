@@ -3,8 +3,9 @@ import { OrgHubMembers } from "@/components/org-hub-members";
 import { OrgToolLinks } from "@/components/org-tool-links";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
+import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
-import { paths } from "@/lib/app-paths";
+import { orgManagePath, paths } from "@/lib/app-paths";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { RsiOrgMember, RsiOrgPage } from "@/lib/rsi/parse";
 
@@ -104,7 +105,13 @@ export function OrgHubView({
             </div>
             <div>
               <dt>Your rank</dt>
-              <dd>{details.rank ?? membership?.rank ?? "—"}</dd>
+              <dd>
+                <RankDisplay
+                  rank={details.rank ?? membership?.rank}
+                  allRanks={ranks}
+                  testId="org-hub-your-rank"
+                />
+              </dd>
             </div>
             <div>
               <dt>App status</dt>
@@ -140,7 +147,14 @@ export function OrgHubView({
         ) : null}
 
         <div className="form-actions">
-          <Link href={paths.org} className="btn-secondary" data-testid="org-hub-manage">
+          <Link href={paths.org} className="btn-ghost" data-testid="org-hub-back">
+            Go back
+          </Link>
+          <Link
+            href={orgManagePath(details.sid)}
+            className="btn-secondary"
+            data-testid="org-hub-manage"
+          >
             Manage
           </Link>
           <a

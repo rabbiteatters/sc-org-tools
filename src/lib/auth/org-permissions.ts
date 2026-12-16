@@ -63,6 +63,31 @@ export function isTopTwoOrgRank(
     .some((name) => name.trim().toLowerCase() === needle);
 }
 
+/**
+ * Star count (1–5) for a rank icon row.
+ * When `allRanks` is provided, seniority within that org maps to stars;
+ * otherwise leader / officer heuristics apply.
+ */
+export function rankStarCount(
+  rank: string | null | undefined,
+  allRanks: string[] = [],
+): number {
+  if (!rank?.trim()) return 0;
+  if (allRanks.length > 0) {
+    const ordered = sortRanksByHierarchy(allRanks);
+    const idx = ordered.findIndex(
+      (name) => name.trim().toLowerCase() === rank.trim().toLowerCase(),
+    );
+    if (idx >= 0) {
+      const levels = Math.min(5, Math.max(1, ordered.length));
+      return Math.max(1, levels - idx);
+    }
+  }
+  if (isLeaderRankName(rank)) return 5;
+  if (isOfficerRankName(rank)) return 3;
+  return 1;
+}
+
 /** Sensible defaults from the RSI rank title when an org is first initialized. */
 export function defaultPermissionsForRank(rank: string): RankPermissions {
   const name = rank.trim() || "Member";

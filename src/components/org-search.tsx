@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { searchOrgsAction } from "@/app/account-actions";
+import { RankDisplay } from "@/components/rank-display";
 import type { OrgSearchHit } from "@/lib/auth/org-access";
 import { orgPath, paths } from "@/lib/app-paths";
 
@@ -93,7 +94,9 @@ export function OrgSearch({ backHref = paths.home }: { backHref?: string }) {
                 </span>
                 <span className="account-org-meta">
                   <span className="account-org-sid">{hit.sid}</span>
-                  {hit.rank ? <span className="account-org-rank">{hit.rank}</span> : null}
+                  {hit.rank ? (
+                    <RankDisplay rank={hit.rank} className="account-org-rank" />
+                  ) : null}
                   {hit.member ? (
                     <Link
                       href={orgPath(hit.sid, "home")}

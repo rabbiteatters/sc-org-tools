@@ -9,6 +9,7 @@ import {
   recheckOrg,
   selectOrg,
   unlinkHandle,
+  updateOrgLocations,
   updateRankPermissions,
   verifyHandle,
   type LinkResult,
@@ -35,6 +36,10 @@ async function withAccount(
     revalidatePath(paths.org);
     revalidatePath(paths.storage);
     revalidatePath(paths.mine);
+    if (row.selected_org_sid) {
+      revalidatePath(`/${row.selected_org_sid}`);
+      revalidatePath(`/${row.selected_org_sid}/manage`);
+    }
     return result;
   } catch (error) {
     console.error("account action failed", error);
@@ -67,13 +72,26 @@ export async function initOrgAction(formData?: FormData): Promise<ActionResult> 
 
 export async function saveRankPermissionsAction(formData: FormData): Promise<ActionResult> {
   const raw = String(formData.get("ranks") ?? "");
+  const orgSid = String(formData.get("orgSid") ?? "");
   let ranks: RankPermissionRow[] = [];
   try {
     ranks = JSON.parse(raw) as RankPermissionRow[];
   } catch {
     return { ok: false, error: "Invalid rank permissions payload." };
   }
-  return withAccount((row) => updateRankPermissions(row, ranks));
+  return withAccount((row) => updateRankPermissions(row, ranks, orgSid || null));
+}
+
+export async function saveOrgLocationsAction(formData: FormData): Promise<ActionResult> {
+  const orgSid = String(formData.get("orgSid") ?? "");
+  const homeRaw = formData.get("homeLocation");
+  const refineryRaw = formData.get("defaultRefineryLocation");
+  return withAccount((row) =>
+    updateOrgLocations(row, orgSid, {
+      homeLocation: homeRaw == null ? undefined : String(homeRaw),
+      defaultRefineryLocation: refineryRaw == null ? undefined : String(refineryRaw),
+    }),
+  );
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {

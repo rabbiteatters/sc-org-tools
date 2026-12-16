@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { selectOrgAction } from "@/app/account-actions";
+import { RankDisplay } from "@/components/rank-display";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import { orgSidFromPathname, switchViewPath } from "@/lib/app-paths";
 import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
@@ -91,7 +92,11 @@ export function OrgSelector() {
           title={`Your rank in ${value}`}
         >
           <span className="org-rank-card-label">Rank</span>
-          <span className="org-rank-card-value">{rankLabel}</span>
+          <RankDisplay
+            rank={rankLabel}
+            allRanks={orgs.map((org) => org.rank).filter((r): r is string => Boolean(r))}
+            className="org-rank-card-value"
+          />
         </div>
       ) : null}
       <label className="org-selector-label">

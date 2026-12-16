@@ -44,7 +44,7 @@ export async function StorageToolPage({
       listLocalBlueprints(),
     ]).then(([catalog, local]) => [...catalog, ...local]),
     currentAccess(),
-    getBaseLocation(),
+    getBaseLocation(viewOrgSid),
   ]);
 
   const materialNames = [
