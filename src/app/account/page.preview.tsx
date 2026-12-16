@@ -8,6 +8,7 @@ import {
   getLandingAuth,
 } from "@/preview/landing-auth";
 import { loadOrgsForVerifiedHandle } from "@/preview/load-orgs";
+import { orgCacheIsFresh } from "@/preview/org-cache";
 
 function readState(extra: Partial<AccountState> = {}): AccountState {
   return { ...accountStateFromLanding(getLandingAuth()), ...extra };
@@ -36,8 +37,7 @@ export default function PreviewAccountPage() {
   useEffect(() => {
     const auth = getLandingAuth();
     if (!auth.signedIn || !auth.handleVerified || !auth.rsiHandle) return;
-    // Re-check clears orgsFetchedAt; otherwise load once per verify.
-    if (auth.orgsFetchedAt) return;
+    if (orgCacheIsFresh(auth)) return;
 
     let cancelled = false;
     reload({ orgsLoading: true, orgsError: null });
@@ -47,7 +47,7 @@ export default function PreviewAccountPage() {
     return () => {
       cancelled = true;
     };
-  }, [state.account?.rsiHandle, state.account?.handleVerified, state.account?.orgCheckedAt]);
+  }, [state.account?.rsiHandle, state.account?.handleVerified]);
 
   return (
     <AccountView
@@ -59,7 +59,7 @@ export default function PreviewAccountPage() {
           return;
         }
         reload({ orgsLoading: true, orgsError: null });
-        void loadOrgsForVerifiedHandle({ ...auth, orgsFetchedAt: null }).then(() => {
+        void loadOrgsForVerifiedHandle(auth, { force: true }).then(() => {
           reload({ orgsLoading: false });
         });
       }}

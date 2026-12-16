@@ -41,7 +41,7 @@ function VerifiedLanding({
   onOrgs: (state: LandingAuthState) => void;
 }) {
   useEffect(() => {
-    if (!auth.handleVerified || !auth.rsiHandle || auth.orgsFetchedAt) return;
+    if (!auth.handleVerified || !auth.rsiHandle) return;
     let cancelled = false;
     void loadOrgsForVerifiedHandle(auth).then((next) => {
       if (!cancelled) onOrgs(next);
@@ -49,9 +49,9 @@ function VerifiedLanding({
     return () => {
       cancelled = true;
     };
-    // Intentionally key off verify + fetch stamp only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- avoid re-fetch loops
-  }, [auth.handleVerified, auth.rsiHandle, auth.orgsFetchedAt]);
+    // loadOrgsForVerifiedHandle no-ops when the per-handle cache is fresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- verify identity only
+  }, [auth.handleVerified, auth.rsiHandle]);
 
   return (
     <div className="landing-auth" data-testid="landing-verified">
@@ -237,6 +237,7 @@ function StaticLandingVerify() {
     verificationCode: null,
     handleVerified: false,
     orgs: [],
+    orgsHandle: null,
     orgsError: null,
     orgsFetchedAt: null,
   }));

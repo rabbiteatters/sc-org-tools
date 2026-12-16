@@ -7,6 +7,7 @@
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
 import { newVerificationCode } from "@/lib/verification-code";
+import { orgCacheIsFresh, orgCheckFromList } from "@/preview/org-cache";
 
 const STORAGE_KEY = "sc-org-preview-landing-auth-v1";
 
@@ -18,8 +19,10 @@ export type LandingAuthState = {
   rsiHandle: string | null;
   verificationCode: string | null;
   handleVerified: boolean;
-  /** Public orgs from RSI `/citizens/{handle}/organizations` (preview fetch). */
+  /** Public orgs from RSI `/citizens/{handle}/organizations` (cached per handle). */
   orgs: AccountOrg[];
+  /** Handle the cached `orgs` list belongs to (lower-cased compare). */
+  orgsHandle: string | null;
   orgsError: string | null;
   orgsFetchedAt: string | null;
 };
@@ -32,6 +35,7 @@ const EMPTY: LandingAuthState = {
   verificationCode: null,
   handleVerified: false,
   orgs: [],
+  orgsHandle: null,
   orgsError: null,
   orgsFetchedAt: null,
 };
@@ -148,6 +152,7 @@ export function claimLandingHandle(handleRaw: string): LandingAuthResult {
     verificationCode: newVerificationCode(),
     handleVerified: false,
     orgs: [],
+    orgsHandle: null,
     orgsError: null,
     orgsFetchedAt: null,
   });
@@ -173,14 +178,17 @@ export function verifyLandingHandle(): LandingAuthResult {
       state: current,
     };
   }
+  // Keep a prior org cache for this same handle so verify does not flash empty.
+  const sameHandle =
+    current.orgsHandle?.toLowerCase() === current.rsiHandle.toLowerCase();
   const state = write({
     ...current,
     verificationCode: null,
     handleVerified: true,
-    // Orgs are loaded from RSI on the account page after verify.
-    orgs: [],
-    orgsError: null,
-    orgsFetchedAt: null,
+    orgs: sameHandle ? current.orgs : [],
+    orgsHandle: sameHandle ? current.orgsHandle : null,
+    orgsError: sameHandle ? current.orgsError : null,
+    orgsFetchedAt: sameHandle ? current.orgsFetchedAt : null,
   });
   return {
     ok: true,
@@ -193,11 +201,14 @@ export function verifyLandingHandle(): LandingAuthResult {
 export function saveLandingOrgs(
   orgs: AccountOrg[],
   error: string | null = null,
+  handle: string | null = null,
 ): LandingAuthState {
   const current = read();
+  const orgsHandle = (handle ?? current.rsiHandle)?.trim() || null;
   return write({
     ...current,
     orgs,
+    orgsHandle,
     orgsError: error,
     orgsFetchedAt: new Date().toISOString(),
   });
@@ -212,43 +223,12 @@ export function invalidateLandingOrgs(): LandingAuthState {
   });
 }
 
-/** Refresh org membership without issuing a new bio code. */
-export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
+/** Optional app/guest org SID used when interpreting the cached org list. */
+export function setLandingOrgSid(orgSidRaw: string | null): LandingAuthState {
   const current = read();
-  if (!current.signedIn) {
-    return { ok: false, error: "Sign in with Discord first.", state: current };
-  }
-  if (!current.handleVerified || !current.rsiHandle) {
-    return {
-      ok: false,
-      error: "Verify your RSI handle first.",
-      state: current,
-    };
-  }
-  const nextSid = (orgSidRaw ?? current.orgSid ?? "").trim().toUpperCase();
-  if (nextSid && !SID_PATTERN.test(nextSid)) {
-    return {
-      ok: false,
-      error: "Enter a valid organisation SID to re-check.",
-      state: current,
-    };
-  }
-  const orgSid = nextSid || current.orgSid;
-  const state = write({
-    ...current,
-    orgSid,
-    verificationCode: null,
-    handleVerified: true,
-    // Force a fresh RSI organisations read on re-check.
-    orgsFetchedAt: null,
-  });
-  return {
-    ok: true,
-    notice: orgSid
-      ? `Confirmed: ${state.rsiHandle} checked for ${orgSid} (local).`
-      : `Confirmed: ${state.rsiHandle} is still verified (local).`,
-    state,
-  };
+  const orgSid = orgSidRaw?.trim().toUpperCase() || null;
+  if (orgSid && !SID_PATTERN.test(orgSid)) return current;
+  return write({ ...current, orgSid });
 }
 
 export function unlinkHandle(): LandingAuthResult {
@@ -263,6 +243,7 @@ export function unlinkHandle(): LandingAuthResult {
     verificationCode: null,
     handleVerified: false,
     orgs: [],
+    orgsHandle: null,
     orgsError: null,
     orgsFetchedAt: null,
   });
@@ -287,15 +268,21 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     };
   }
 
-  const orgs: AccountOrg[] =
-    auth.handleVerified && auth.orgs.length
-      ? auth.orgs.map((org) => ({
-          ...org,
-          configured: Boolean(
-            auth.orgSid && org.sid.toUpperCase() === auth.orgSid.toUpperCase(),
-          ),
-        }))
-      : [];
+  const cacheForHandle =
+    auth.handleVerified &&
+    auth.rsiHandle &&
+    auth.orgsHandle?.toLowerCase() === auth.rsiHandle.toLowerCase();
+  const orgs: AccountOrg[] = cacheForHandle
+    ? auth.orgs.map((org) => ({
+        ...org,
+        configured: Boolean(
+          auth.orgSid && org.sid.toUpperCase() === auth.orgSid.toUpperCase(),
+        ),
+      }))
+    : [];
+  const check = auth.handleVerified
+    ? orgCheckFromList(orgs, auth.orgSid)
+    : { orgMember: false, orgStatus: null, orgRank: null };
 
   const account: AccountView = {
     discordId: "local-demo",
@@ -306,11 +293,13 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     rsiHandle: auth.rsiHandle,
     handleVerified: auth.handleVerified,
     verificationCode: auth.verificationCode,
-    orgMember: auth.handleVerified,
-    orgStatus: auth.handleVerified ? "member" : null,
-    orgRank: auth.handleVerified ? "Member" : null,
-    orgCheckedAt: auth.orgsFetchedAt ?? (auth.handleVerified ? new Date().toISOString() : null),
-    orgStale: false,
+    orgMember: check.orgMember,
+    orgStatus: check.orgStatus,
+    orgRank: check.orgRank,
+    // Only stamp when we actually fetched/cached orgs — never invent "now"
+    // (that re-triggered the account page fetch effect every render).
+    orgCheckedAt: cacheForHandle ? auth.orgsFetchedAt : null,
+    orgStale: Boolean(cacheForHandle && auth.orgsFetchedAt && !orgCacheIsFresh(auth)),
     orgs,
   };
 
@@ -321,6 +310,6 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     orgSid: auth.orgSid,
     account,
     demo: true,
-    orgsError: auth.orgsError,
+    orgsError: cacheForHandle ? auth.orgsError : null,
   };
 }

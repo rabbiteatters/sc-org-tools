@@ -14,10 +14,10 @@ const RSI_ORIGIN = (
   process.env.NEXT_PUBLIC_RSI_BASE_URL?.trim() || "https://robertsspaceindustries.com"
 ).replace(/\/+$/, "");
 
-/** Optional prefix; `{url}` is replaced with the encoded RSI URL. */
-const CORS_RELAY =
-  process.env.NEXT_PUBLIC_RSI_CORS_RELAY?.trim() ||
-  "https://api.allorigins.win/raw?url={url}";
+/** Optional prefix; `{url}` is replaced with the encoded RSI URL. Empty disables relay. */
+const CORS_RELAY = (process.env.NEXT_PUBLIC_RSI_CORS_RELAY ?? "").trim();
+
+const FETCH_TIMEOUT_MS = 12_000;
 
 export type PreviewOrgsResult =
   | { ok: true; orgs: AccountOrg[] }
@@ -75,6 +75,7 @@ async function readHtml(url: string): Promise<Attempt> {
     const response = await fetch(url, {
       cache: "no-store",
       headers: { Accept: "text/html,application/xhtml+xml" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     const html = await response.text();
     if (response.status === 404) {
@@ -92,7 +93,7 @@ async function readHtml(url: string): Promise<Attempt> {
 
 /**
  * Fetch organisations for a verified RSI handle from the public citizen page.
- * Tries local proxy, then direct RSI, then a CORS relay for static hosts.
+ * Tries local proxy, then direct RSI, then an optional CORS relay.
  */
 export async function fetchPreviewCitizenOrgs(
   handleRaw: string,

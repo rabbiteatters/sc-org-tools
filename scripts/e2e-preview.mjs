@@ -549,7 +549,7 @@ try {
   if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
     throw new Error(`Account should show the landing login handle: ${demoHandle}`);
   }
-  if (!/handle verified|org member/i.test(await page.getByTestId("org-status").innerText())) {
+  if (!/handle verified|org member|orgs loaded/i.test(await page.getByTestId("org-status").innerText())) {
     throw new Error("Account should show verified status from landing verify");
   }
   await page.getByTestId("account-org-list").waitFor();
@@ -568,7 +568,9 @@ try {
     throw new Error("Handle verify must not require an organisation SID field");
   }
   await page.getByTestId("recheck-org").click();
-  await page.getByText(/Confirmed: Local_Pilot is still verified/i).waitFor();
+  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
+  // Cached list should still be present after re-check (same fixture orgs).
+  await page.getByTestId("account-org-TESTORG").waitFor();
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

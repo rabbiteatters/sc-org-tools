@@ -70,27 +70,24 @@ function Avatar({ account }: { account: Account }) {
 }
 
 function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
-  if (!orgSid) {
+  if (!account.orgStatus) {
     return (
       <span
         className={account.handleVerified ? "badge badge-accent" : "badge"}
         data-testid="org-status"
       >
-        {account.handleVerified ? "Handle verified" : "No org configured"}
-      </span>
-    );
-  }
-  if (!account.orgStatus) {
-    return (
-      <span className="badge badge-warning" data-testid="org-status">
-        Not checked
+        {account.handleVerified
+          ? orgSid
+            ? "Not checked"
+            : "Handle verified"
+          : "No org configured"}
       </span>
     );
   }
   const member = account.orgStatus === "member";
   return (
     <span className={member ? "badge badge-accent" : "badge badge-warning"} data-testid="org-status">
-      {ORG_STATUS_LABEL[account.orgStatus]}
+      {orgSid ? ORG_STATUS_LABEL[account.orgStatus] : member ? "Orgs loaded" : ORG_STATUS_LABEL[account.orgStatus]}
       {member && account.orgRank ? ` · ${account.orgRank}` : ""}
     </span>
   );
