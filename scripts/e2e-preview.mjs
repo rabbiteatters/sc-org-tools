@@ -64,6 +64,21 @@ try {
   await page.getByTestId("landing-page").waitFor();
   await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
   await page.getByTestId("landing-preview-note").waitFor();
+
+  // Without Discord, opening tools requires an organisation name.
+  await page.getByTestId("landing-enter-preview").click();
+  await page.getByTestId("landing-guest-org").waitFor();
+  await page.getByTestId("landing-org-input").fill("CORP");
+  await page.getByTestId("landing-guest-open").click();
+  await page.waitForURL(/\/preview\/?$/);
+  await page.getByTestId("preview-guest-org").waitFor();
+  if (!/CORP/.test(await page.getByTestId("preview-guest-org").innerText())) {
+    throw new Error("Guest preview should show the organisation name");
+  }
+  step("guest-org-to-preview");
+
+  // With Discord, verify is handle-only (no org field).
+  await page.goto(`${site}/`, { waitUntil: "networkidle" });
   await page.getByTestId("landing-discord-login").click();
   if (await page.getByTestId("landing-org-input").count()) {
     throw new Error("Landing verify should only ask for RSI handle, not org SID");
@@ -78,6 +93,9 @@ try {
   await page.getByTestId("landing-verified").waitFor();
   await page.getByTestId("landing-enter-tools").click();
   await page.waitForURL(/\/preview\/?$/);
+  if (await page.getByTestId("preview-guest-org").count()) {
+    throw new Error("Discord session should not show the guest org badge");
+  }
   step("landing-to-preview");
 
   await page.goto(`${base}/`, { waitUntil: "networkidle" });

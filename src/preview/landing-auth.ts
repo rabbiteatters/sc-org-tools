@@ -1,7 +1,8 @@
 /**
  * Browser-only landing verification for the static preview.
  * Mirrors Discord → RSI handle → bio code → verify without a server.
- * Organisation membership is separate (server ORG_SID / RSI org list).
+ * Organisation name is only required to open tools without a Discord session;
+ * with Discord, membership stays separate (server ORG_SID / RSI org list).
  */
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
@@ -12,6 +13,7 @@ const STORAGE_KEY = "sc-org-preview-landing-auth-v1";
 export type LandingAuthState = {
   signedIn: boolean;
   username: string;
+  /** Guest org when opening tools without Discord; optional after Discord sign-in. */
   orgSid: string | null;
   rsiHandle: string | null;
   verificationCode: string | null;
@@ -30,6 +32,33 @@ const EMPTY: LandingAuthState = {
 export type LandingAuthResult =
   | { ok: true; notice: string; state: LandingAuthState }
   | { ok: false; error: string; state: LandingAuthState };
+
+/** Discord session, or a guest organisation name, unlocks the org tools. */
+export function canOpenOrgTools(auth: LandingAuthState = getLandingAuth()): boolean {
+  return auth.signedIn || Boolean(auth.orgSid);
+}
+
+/** Store an organisation name so tools can open without Discord. */
+export function setGuestOrg(orgSidRaw: string): LandingAuthResult {
+  const orgSid = orgSidRaw.trim().toUpperCase();
+  if (!SID_PATTERN.test(orgSid)) {
+    return {
+      ok: false,
+      error: "Enter an organisation SID: 2 to 20 letters, digits, dashes or underscores.",
+      state: read(),
+    };
+  }
+  const current = read();
+  const state = write({
+    ...current,
+    orgSid,
+  });
+  return {
+    ok: true,
+    notice: `Opening tools for ${orgSid} without Discord.`,
+    state,
+  };
+}
 
 function read(): LandingAuthState {
   try {
@@ -70,6 +99,8 @@ export function signInLandingDemo(): LandingAuthResult {
     ...read(),
     signedIn: true,
     username: "Demo Pilot",
+    // Org name is only for guest access; Discord path does not need it.
+    orgSid: null,
   });
   return { ok: true, notice: "Signed in locally (demo Discord session).", state };
 }

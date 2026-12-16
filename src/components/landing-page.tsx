@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter as useNextRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   logoutAction,
@@ -15,6 +16,7 @@ import { useRouter } from "@/lib/use-router";
 import {
   claimLandingHandle,
   getLandingAuth,
+  setGuestOrg,
   signInLandingDemo,
   signOutLandingDemo,
   verifyLandingHandle,
@@ -22,6 +24,92 @@ import {
 } from "@/preview/landing-auth";
 
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
+
+/** Collect organisation name before opening tools without Discord. */
+function GuestOrgOpen() {
+  const router = useNextRouter();
+  const [asking, setAsking] = useState(false);
+  const [orgSid, setOrgSid] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!asking) {
+    return (
+      <button
+        type="button"
+        className="btn-secondary landing-cta"
+        data-testid="landing-enter-preview"
+        onClick={() => setAsking(true)}
+      >
+        Try preview
+      </button>
+    );
+  }
+
+  return (
+    <form
+      className="landing-form"
+      data-testid="landing-guest-org"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setPending(true);
+        setError(null);
+        const result = setGuestOrg(orgSid);
+        if (!result.ok) {
+          setError(result.error);
+          setPending(false);
+          return;
+        }
+        router.push(paths.preview);
+      }}
+    >
+      <label className="field">
+        <span>Organisation</span>
+        <input
+          name="orgSid"
+          value={orgSid}
+          onChange={(event) => setOrgSid(event.target.value.toUpperCase())}
+          placeholder="e.g. CORP"
+          autoComplete="organization"
+          maxLength={20}
+          pattern="[A-Za-z0-9_-]{2,20}"
+          required
+          data-testid="landing-org-input"
+        />
+      </label>
+      <div className="landing-actions">
+        <button
+          type="submit"
+          className="btn-primary landing-cta"
+          disabled={pending}
+          data-testid="landing-guest-open"
+        >
+          {pending ? "Opening…" : "Open tools"}
+        </button>
+        <button
+          type="button"
+          className="btn-ghost landing-cta"
+          disabled={pending}
+          onClick={() => {
+            setAsking(false);
+            setError(null);
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+      {error ? (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      ) : (
+        <p className="landing-note">
+          Needed only without Discord. Sign in above to skip this.
+        </p>
+      )}
+    </form>
+  );
+}
 
 function useLandingAction(demo: boolean) {
   const router = useRouter();
@@ -122,17 +210,12 @@ function StaticLandingVerify() {
           >
             Sign in with Discord
           </button>
-          <Link
-            href={paths.preview}
-            className="btn-secondary landing-cta"
-            data-testid="landing-enter-preview"
-          >
-            Try preview
-          </Link>
+          <GuestOrgOpen />
         </div>
         <p className="landing-note" data-testid="landing-preview-note">
           Local static demo: Discord is simulated in this browser. Then enter
-          your RSI handle for a one-time bio code you can verify locally.
+          your RSI handle for a one-time bio code you can verify locally. Without
+          Discord, Try preview asks for your organisation name only.
         </p>
         <Message message={message} />
       </div>
@@ -223,7 +306,7 @@ function StaticLandingVerify() {
             className="btn-secondary landing-cta"
             data-testid="landing-enter-preview"
           >
-            Try preview
+            Open tools
           </Link>
         </div>
       </form>
@@ -433,20 +516,29 @@ function SignInGate({ state }: { state: AccountState }) {
             Discord login is not configured on this server.
           </p>
         )}
-        <Link
-          href={paths.preview}
-          className="btn-secondary landing-cta"
-          data-testid="landing-enter-preview"
-        >
-          Try preview
-        </Link>
+        {PREVIEW ? (
+          <GuestOrgOpen />
+        ) : (
+          <Link
+            href={paths.preview}
+            className="btn-secondary landing-cta"
+            data-testid="landing-enter-preview"
+          >
+            Try preview
+          </Link>
+        )}
       </div>
       {state.enabled ? (
         <p className="landing-note">
           After Discord, enter your RSI handle to get a one-time bio verification
-          code.
+          code. Without Discord, Try preview asks for your organisation name.
         </p>
-      ) : null}
+      ) : (
+        <p className="landing-note">
+          Discord is unavailable here — enter an organisation name to open the
+          browser-only tools.
+        </p>
+      )}
     </div>
   );
 }
@@ -461,8 +553,8 @@ export function LandingPage({ state }: { state: AccountState }) {
       <section className="landing-hero">
         <h1 className="landing-brand">SC Org Tools</h1>
         <p className="landing-lead">
-          Sign in with Discord, verify with your RSI handle and a one-time bio
-          code, or try the browser-only preview.
+          Sign in with Discord and verify your RSI handle, or open the
+          browser-only tools with just your organisation name.
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />
