@@ -236,7 +236,7 @@ async function mapAccountOrgs(
  * Load orgs for a verified handle, stamp last-checked on success, and drop
  * selection when the user is no longer listed.
  */
-async function refreshVerifiedOrgs(
+export async function refreshVerifiedOrgs(
   row: AccountRow,
 ): Promise<{ row: AccountRow; orgs: AccountOrg[] }> {
   const handle = row.rsi_handle;

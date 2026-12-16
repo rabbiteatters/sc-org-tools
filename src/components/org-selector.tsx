@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
 import { selectOrgAction } from "@/app/account-actions";
 import type { AccountOrg } from "@/lib/auth/account-types";
+import { orgSidFromPathname, switchViewPath } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 import { getLandingAuth, setLandingOrgSid } from "@/preview/landing-auth";
 
@@ -18,26 +20,31 @@ type SessionOrgPayload = {
 };
 
 /**
- * Header control: Personal vs selected organisation.
- * Switching updates persisted selection and refreshes the page into that view.
+ * Header control: Personal vs organisation.
+ * Switching persists selection and navigates to `/{ORG}/…` or personal paths.
  */
 export function OrgSelector() {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [ready, setReady] = useState(false);
   const [verified, setVerified] = useState(false);
   const [orgs, setOrgs] = useState<AccountOrg[]>([]);
-  const [value, setValue] = useState("");
+  const pathOrg = orgSidFromPathname(pathname);
+  const [value, setValue] = useState(pathOrg ?? "");
+
+  useEffect(() => {
+    setValue(pathOrg ?? "");
+  }, [pathOrg]);
 
   useEffect(() => {
     if (PREVIEW) {
       const auth = getLandingAuth();
-      // Show for verified Discord sessions, or any guest/personal unlock.
       setVerified(
         (auth.signedIn && auth.handleVerified) || auth.toolsUnlocked || Boolean(auth.orgSid),
       );
       setOrgs(auth.orgs ?? []);
-      setValue(auth.orgSid ?? "");
+      if (!pathOrg) setValue(auth.orgSid ?? "");
       setReady(true);
       return;
     }
@@ -48,7 +55,7 @@ export function OrgSelector() {
         if (cancelled || !body) return;
         setVerified(Boolean(body.user?.handleVerified));
         setOrgs(body.user?.orgs ?? []);
-        setValue(body.user?.selectedOrgSid ?? "");
+        if (!pathOrg) setValue(body.user?.selectedOrgSid ?? "");
         setReady(true);
       })
       .catch(() => {
@@ -57,7 +64,7 @@ export function OrgSelector() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pathOrg]);
 
   if (!ready || !verified) return null;
 
@@ -72,16 +79,17 @@ export function OrgSelector() {
         onChange={(event) => {
           const next = event.target.value;
           setValue(next);
+          const target = switchViewPath(pathname, next || null);
           startTransition(async () => {
             if (PREVIEW) {
               setLandingOrgSid(next || null);
-              router.refresh();
+              router.push(target);
               return;
             }
             const data = new FormData();
             data.set("orgSid", next);
             await selectOrgAction(data);
-            router.refresh();
+            router.push(target);
           });
         }}
       >
@@ -89,6 +97,7 @@ export function OrgSelector() {
         {orgs.map((org) => (
           <option key={org.sid} value={org.sid}>
             {org.name ?? org.sid}
+            {org.configured ? " · set up" : " · not set up"}
             {org.rank ? ` · ${org.rank}` : ""}
           </option>
         ))}

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentAccount } from "@/lib/auth/accounts";
+import { currentAccount, getAccountState } from "@/lib/auth/accounts";
 import { authEnabled } from "@/lib/auth/config";
 import {
   claimHandle,
@@ -13,6 +13,7 @@ import {
   verifyHandle,
   type LinkResult,
 } from "@/lib/auth/linking";
+import { searchOrganisations, type OrgSearchHit } from "@/lib/auth/org-access";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { paths } from "@/lib/app-paths";
@@ -87,4 +88,25 @@ export async function logoutAction(): Promise<ActionResult> {
   revalidatePath(paths.storage);
   revalidatePath(paths.mine);
   return { ok: true, notice: "Signed out." };
+}
+
+export type OrgSearchActionResult =
+  | { ok: true; hits: OrgSearchHit[] }
+  | { ok: false; error: string };
+
+export async function searchOrgsAction(query: string): Promise<OrgSearchActionResult> {
+  try {
+    if (!authEnabled()) {
+      return { ok: false, error: "Discord login is not configured." };
+    }
+    const state = await getAccountState();
+    if (!state.account?.handleVerified) {
+      return { ok: false, error: "Verify your RSI handle first." };
+    }
+    const hits = await searchOrganisations(query, state.account.orgs ?? []);
+    return { ok: true, hits };
+  } catch (error) {
+    console.error("org search failed", error);
+    return { ok: false, error: "Search failed. Try again." };
+  }
 }

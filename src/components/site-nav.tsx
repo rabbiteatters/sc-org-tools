@@ -1,17 +1,25 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
 import { OrgSelector } from "./org-selector";
 import { ThemeToggle } from "./theme-toggle";
-import { TOOL_NAV, paths, type ToolNavKey } from "@/lib/app-paths";
+import { orgSidFromPathname, toolNav, toolPaths, type ToolNavKey } from "@/lib/app-paths";
 
 export function SiteNav({ active }: { active?: ToolNavKey }) {
+  const pathname = usePathname();
+  const orgSid = orgSidFromPathname(pathname);
+  const nav = toolNav(orgSid);
+  const homeHref = toolPaths(orgSid).home;
+
   return (
     <header className="site-header">
-      <Link href={paths.home} className="site-brand">
+      <Link href={homeHref} className="site-brand">
         SC Org Tools
       </Link>
       <nav className="site-nav" aria-label="Primary">
-        {TOOL_NAV.map((link) => (
+        {nav.map((link) => (
           <Link
             key={link.key}
             href={link.href}

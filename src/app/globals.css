@@ -4356,6 +4356,18 @@ a {
   display: inline-flex;
 }
 
+.org-search {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.org-search-results .account-org-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .account-org[data-selected="true"] {
   opacity: 1;
 }

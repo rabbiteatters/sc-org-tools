@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { OrgSearch } from "@/components/org-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import { HandleSection } from "@/components/views/account-view";
 import type { AccountState } from "@/lib/auth/account-types";
-import { paths } from "@/lib/app-paths";
+import { orgPath, paths } from "@/lib/app-paths";
 
 export function OrgView({
   state,
@@ -18,13 +19,14 @@ export function OrgView({
   onRefresh?: () => void;
 }) {
   const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
+  const selected = account?.selectedOrgSid ?? orgSid;
 
   return (
     <div className="app-shell">
       <SiteNav active="org" />
       <PageHeader
         title="Organisation"
-        description="Personal mode needs no org. Select an organisation to switch into org view, initialize members, and set rank permissions."
+        description="Personal tools stay unprefixed. Org view lives under /{ORG}/mine, /{ORG}/storage, and the rest — membership required."
       />
 
       {authError ? (
@@ -64,24 +66,40 @@ export function OrgView({
           </div>
         </Panel>
       ) : (
-        <Panel
-          headingId="org-heading"
-          title="Active organisation"
-          description={
-            demo
-              ? "Pick Personal or an RSI organisation. Initialize an org to load members and ranks in this browser."
-              : "Personal mode keeps tools private to you. Org view uses membership and rank permissions."
-          }
-          narrow
-        >
-          <HandleSection
-            account={account}
-            orgSid={account.selectedOrgSid ?? orgSid}
-            orgsLoading={orgsLoading}
-            orgsError={orgsError}
-            onRefresh={onRefresh}
-          />
-        </Panel>
+        <>
+          <Panel
+            headingId="org-search-heading"
+            title="Search organisations"
+            description="Find by SID or name. Each result shows whether it is already set up in this app."
+            narrow
+          >
+            <OrgSearch />
+          </Panel>
+          <Panel
+            headingId="org-heading"
+            title="Active organisation"
+            description={
+              demo
+                ? "Pick Personal or an RSI organisation. Initialize an org to load members and ranks in this browser."
+                : "Selecting an org opens /{ORG}/home. Personal mode needs no org."
+            }
+            narrow
+          >
+            {selected ? (
+              <p className="form-hint" data-testid="org-view-link">
+                Org tools:{" "}
+                <Link href={orgPath(selected, "home")}>{orgPath(selected, "home")}</Link>
+              </p>
+            ) : null}
+            <HandleSection
+              account={account}
+              orgSid={selected}
+              orgsLoading={orgsLoading}
+              orgsError={orgsError}
+              onRefresh={onRefresh}
+            />
+          </Panel>
+        </>
       )}
     </div>
   );

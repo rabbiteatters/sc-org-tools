@@ -91,6 +91,10 @@ export async function selectOrgAction(formData: FormData): Promise<ActionResult>
   const sid = String(formData.get("orgSid") ?? "")
     .trim()
     .toUpperCase();
+  if (!sid) {
+    setLandingOrgSid(null);
+    return { ok: true, notice: "Switched to personal mode." };
+  }
   if (!SID_PATTERN.test(sid)) {
     return { ok: false, error: "Choose a valid organisation SID." };
   }
@@ -106,8 +110,8 @@ export async function selectOrgAction(formData: FormData): Promise<ActionResult>
   return {
     ok: true,
     notice: appOrg
-      ? `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
-      : `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
+      ? `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
+      : `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
   };
 }
 
@@ -162,4 +166,65 @@ export async function unlinkHandleAction(): Promise<ActionResult> {
 
 export async function logoutAction(): Promise<ActionResult> {
   return fromLanding(signOutLandingDemo());
+}
+
+export type OrgSearchActionResult =
+  | {
+      ok: true;
+      hits: {
+        sid: string;
+        name: string | null;
+        rank: string | null;
+        main: boolean;
+        member: boolean;
+        configured: boolean;
+        memberCount: number | null;
+      }[];
+    }
+  | { ok: false; error: string };
+
+export async function searchOrgsAction(query: string): Promise<OrgSearchActionResult> {
+  const current = getLandingAuth();
+  if (!current.signedIn || !current.handleVerified) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const q = query.trim().toLowerCase();
+  if (!q) return { ok: true, hits: [] };
+  const upper = q.toUpperCase();
+  const hits = current.orgs
+    .filter(
+      (org) =>
+        org.sid.toUpperCase().includes(upper) ||
+        (org.name ?? "").toLowerCase().includes(q),
+    )
+    .map((org) => {
+      const app = current.appOrgs[org.sid.toUpperCase()];
+      return {
+        sid: org.sid,
+        name: org.name,
+        rank: org.rank,
+        main: org.main,
+        member: true,
+        configured: Boolean(app),
+        memberCount: app
+          ? app.members.filter((member) => !member.leftAt).length
+          : null,
+      };
+    });
+  // Exact SID not in memberships: still report set-up status from local app orgs.
+  if (hits.length === 0 && SID_PATTERN.test(upper)) {
+    const app = current.appOrgs[upper];
+    hits.push({
+      sid: upper,
+      name: app?.name ?? null,
+      rank: null,
+      main: false,
+      member: false,
+      configured: Boolean(app),
+      memberCount: app
+        ? app.members.filter((member) => !member.leftAt).length
+        : null,
+    });
+  }
+  return { ok: true, hits };
 }

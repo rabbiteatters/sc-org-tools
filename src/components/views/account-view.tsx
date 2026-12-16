@@ -19,7 +19,7 @@ import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
-import { paths } from "@/lib/app-paths";
+import { orgPath, paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
 const ORG_STATUS_LABEL = {
@@ -200,6 +200,7 @@ export function HandleSection({
   onRefresh?: () => void;
 }) {
   const { pending, message, run } = useAccountAction(onRefresh);
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [orgSid, setOrgSid] = useState(orgSidProp ?? account.selectedOrgSid ?? "");
 
@@ -236,7 +237,13 @@ export function HandleSection({
                     setOrgSid(next);
                     const data = new FormData();
                     data.set("orgSid", next);
-                    run(() => selectOrgAction(data));
+                    run(async () => {
+                      const result = await selectOrgAction(data);
+                      if (result.ok) {
+                        router.push(next ? orgPath(next, "home") : paths.home);
+                      }
+                      return result;
+                    });
                   }}
                 >
                   <option value="">Personal (no org)</option>
@@ -244,6 +251,7 @@ export function HandleSection({
                     <option key={org.sid} value={org.sid}>
                       {org.name ?? org.sid}
                       {org.main ? " (main)" : ""}
+                      {org.configured ? " · set up" : " · not set up"}
                       {org.rank ? ` · ${org.rank}` : ""}
                     </option>
                   ))}
