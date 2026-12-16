@@ -4,8 +4,10 @@ import {
   SID_PATTERN,
   looksBlocked,
   parseOrgMembers,
+  parseOrganizations,
   parseProfile,
   type RsiMainOrg,
+  type RsiOrgMembership,
   type RsiProfile,
 } from "./parse";
 
@@ -52,6 +54,7 @@ function baseUrl(): string {
 type Cached<T> = { value: RsiResult<T>; expires: number };
 const profileCache = new Map<string, Cached<RsiProfile>>();
 const memberCache = new Map<string, Cached<MemberLookup>>();
+const organizationsCache = new Map<string, Cached<RsiOrgMembership[]>>();
 
 function remember<T>(
   cache: Map<string, Cached<T>>,
@@ -181,8 +184,45 @@ export type OrgCheck =
   | { status: "blocked" | "unavailable" | "rate_limited"; message: string };
 
 export function configuredOrgSid(): string | null {
-  const sid = process.env.ORG_SID?.trim().toUpperCase() ?? "";
-  return SID_PATTERN.test(sid) ? sid : null;
+  return configuredOrgSids()[0] ?? null;
+}
+
+/** Orgs this deployment is set up for (`ORG_SIDS` comma-list, or single `ORG_SID`). */
+export function configuredOrgSids(): string[] {
+  const fromList = (process.env.ORG_SIDS ?? "")
+    .split(/[,\s]+/)
+    .map((sid) => sid.trim().toUpperCase())
+    .filter((sid) => SID_PATTERN.test(sid));
+  if (fromList.length) return [...new Set(fromList)];
+  const single = process.env.ORG_SID?.trim().toUpperCase() ?? "";
+  return SID_PATTERN.test(single) ? [single] : [];
+}
+
+/**
+ * Public citizen organizations page (main + affiliations).
+ */
+export async function fetchCitizenOrganizations(
+  handle: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiOrgMembership[]>> {
+  if (!isValidHandle(handle)) return fail("not_found");
+  const key = handle.toLowerCase();
+  const hit = organizationsCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const response = await rsiRequest(
+    `/citizens/${encodeURIComponent(handle)}/organizations`,
+  );
+  if (!response.ok) {
+    const result = fail<RsiOrgMembership[]>(response.failure);
+    remember(organizationsCache, key, result);
+    return result;
+  }
+  const orgs = parseOrganizations(response.text).filter(
+    (org) => org.sid || org.hidden,
+  );
+  const result: RsiResult<RsiOrgMembership[]> = { ok: true, value: orgs };
+  remember(organizationsCache, key, result);
+  return result;
 }
 
 function fromFailure(result: Extract<RsiResult<unknown>, { ok: false }>): OrgCheck {
@@ -238,4 +278,5 @@ export function bioHasCode(bio: string | null, code: string): boolean {
 export function clearRsiCache(): void {
   profileCache.clear();
   memberCache.clear();
+  organizationsCache.clear();
 }

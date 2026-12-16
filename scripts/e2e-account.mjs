@@ -27,6 +27,7 @@ state.profiles.set("pilot_one", {
   handle: "Pilot_One",
   bio: null,
   mainOrg: { sid: "TESTORG", name: "Test Org", rank: "Captain" },
+  affiliations: [{ sid: "OTHERORG", name: "Other Org", rank: "Recruit" }],
 });
 state.profiles.set("wingman", {
   handle: "Wingman",
@@ -195,6 +196,19 @@ try {
     await page.getByTestId("handle-verified").waitFor();
     await page.getByTestId("org-status").waitFor();
     assert(/org member · captain/i.test(await page.getByTestId("org-status").innerText()), "Org status shows rank");
+    assert(
+      /Pilot_One/.test(await page.getByTestId("verified-rsi-handle").innerText()),
+      "Verified RSI handle is shown",
+    );
+    await page.getByTestId("account-org-list").waitFor();
+    assert(
+      (await page.getByTestId("account-org-TESTORG").getAttribute("data-configured")) === "true",
+      "Configured app org should be active",
+    );
+    assert(
+      (await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) === "false",
+      "Orgs not set up for the app should be greyed out",
+    );
     step("handle verified and org member");
 
     const form = await openVentureCoreDetail(page);

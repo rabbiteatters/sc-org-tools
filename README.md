@@ -70,6 +70,7 @@ Optional. When the Discord variables below are set, members sign in with Discord
 | `DISCORD_REDIRECT_URI` | yes | Full callback URL, e.g. `https://your-host/api/auth/discord/callback`. Must match the Discord portal exactly. Its origin is also used for cookie security (`https` gives `Secure` cookies) |
 | `SESSION_SECRET` | yes | Random string of at least 32 characters used to sign the session cookie (`openssl rand -base64 48`) |
 | `ORG_SID` | recommended | Your org's SID on RSI (the part after `/orgs/`). Without it, handle ownership is verified but org membership is not enforced |
+| `ORG_SIDS` | no | Comma-separated SIDs if more than one org is set up for this app. When set, it replaces `ORG_SID` for membership and the Account org list |
 | `DISCORD_GUILD_ID` | no | If set, users must be in this Discord server; their roles are stored and the `guilds.members.read` scope is requested |
 | `ORG_CHECK_MAX_AGE_HOURS` | no | How old an org check may be before access is withheld until a re-check (default 168) |
 | `ORG_RECHECK_COOLDOWN_SECONDS` | no | Minimum gap between RSI re-checks per user (default 30) |

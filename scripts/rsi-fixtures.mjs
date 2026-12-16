@@ -70,3 +70,31 @@ export function membersResponse(sid, members) {
     data: { totalrows: members.length, html: membersHtml(sid, members) },
   });
 }
+
+/**
+ * orgs: [{ sid, name, rank, main? }] — first with main:true (or first) is Main organization.
+ */
+export function organizationsHtml(orgs = []) {
+  return `<!doctype html><html><body><div class="profile-content orgs-content clearfix">
+${orgs
+  .map((org, index) => {
+    const main = org.main === true || (org.main !== false && index === 0 && orgs.every((o) => !o.main));
+    const kind = main ? "main" : "affiliation";
+    const title = main ? "Main organization" : "Affiliation";
+    return `<div class="box-content org ${kind} visibility-V">
+  <div class="inner-bg clearfix">
+    <div class="title">${title} </div>
+    <div class="left-col"><div class="inner clearfix">
+      <div class="thumb"><a href="/orgs/${esc(org.sid)}"><img src="/x.png" /></a></div>
+      <div class="info">
+        <p class="entry${main ? "" : " orgtitle"}"><a href="/orgs/${esc(org.sid)}" class="value">${esc(org.name ?? org.sid)}</a></p>
+        <p class="entry"><span class="label">Spectrum Identification (SID)</span><strong class="value">${esc(org.sid)}</strong></p>
+        <p class="entry"><span class="label">Organization rank</span><strong class="value">${esc(org.rank ?? "Member")}</strong></p>
+      </div>
+    </div></div>
+  </div>
+</div>`;
+  })
+  .join("\n")}
+</div></body></html>`;
+}

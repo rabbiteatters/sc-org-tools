@@ -12,10 +12,11 @@ import {
   HANDLE_PATTERN,
   looksBlocked,
   parseOrgMembers,
+  parseOrganizations,
   parseProfile,
 } from "../src/lib/rsi/parse.ts";
 import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
-import { membersHtml, profileHtml } from "./rsi-fixtures.mjs";
+import { membersHtml, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs";
 
 // Profile: public main org, bio with entities and markup.
 {
@@ -46,6 +47,23 @@ import { membersHtml, profileHtml } from "./rsi-fixtures.mjs";
   assert.equal(bare.bio, null);
 }
 assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
+
+// Citizen organizations page: main + affiliations.
+{
+  const orgs = parseOrganizations(
+    organizationsHtml([
+      { sid: "DEMO", name: "Demo Organization", rank: "Member", main: true },
+      { sid: "TEST", name: "TEST Squadron", rank: "Cadet" },
+      { sid: "CORP", name: "The Corporation", rank: "Junior Associate" },
+    ]),
+  );
+  assert.equal(orgs.length, 3);
+  assert.equal(orgs[0].main, true);
+  assert.equal(orgs[0].sid, "DEMO");
+  assert.equal(orgs[1].main, false);
+  assert.equal(orgs[1].sid, "TEST");
+  assert.equal(orgs[2].name, "The Corporation");
+}
 
 // Org member list: redacted rows are blank and flagged hidden.
 {

@@ -88,18 +88,19 @@ function HandleSection({
   const [orgSid, setOrgSid] = useState(orgSidProp ?? "");
 
   if (account.handleVerified && account.rsiHandle) {
+    const orgs = account.orgs ?? [];
     return (
       <div className="account-block" data-testid="handle-verified">
         <dl className="account-facts">
           <div>
-            <dt>RSI handle</dt>
-            <dd>
-              <strong>{account.rsiHandle}</strong>{" "}
+            <dt>Verified RSI handle</dt>
+            <dd data-testid="verified-rsi-handle">
+              <strong className="account-rsi-handle">{account.rsiHandle}</strong>{" "}
               <span className="badge badge-accent">Verified</span>
             </dd>
           </div>
           <div>
-            <dt>{orgSid ? `Org ${orgSid}` : "Organisation"}</dt>
+            <dt>App org check</dt>
             <dd>
               <OrgStatusBadge account={account} orgSid={orgSid || null} />
               {account.orgStale && account.orgStatus ? (
@@ -112,6 +113,49 @@ function HandleSection({
             <dd>{formatWhen(account.orgCheckedAt)}</dd>
           </div>
         </dl>
+        <div className="account-orgs" data-testid="account-org-list">
+          <h3 className="account-orgs-title">Organisations</h3>
+          {orgs.length === 0 ? (
+            <p className="form-hint" data-testid="account-orgs-empty">
+              No public organisations listed on RSI yet
+              {orgSid ? ` (app is set up for ${orgSid})` : ""}.
+            </p>
+          ) : (
+            <ul className="account-org-list">
+              {orgs.map((org) => (
+                <li
+                  key={org.sid}
+                  className={
+                    org.configured ? "account-org" : "account-org account-org-muted"
+                  }
+                  data-configured={org.configured ? "true" : "false"}
+                  data-testid={`account-org-${org.sid}`}
+                  title={
+                    org.configured
+                      ? "Set up for this app"
+                      : "Not set up for this app"
+                  }
+                >
+                  <span className="account-org-name">
+                    {org.name ?? org.sid}
+                    {org.main ? (
+                      <span className="badge">Main</span>
+                    ) : null}
+                    {org.configured ? (
+                      <span className="badge badge-accent">App org</span>
+                    ) : (
+                      <span className="badge">Not set up</span>
+                    )}
+                  </span>
+                  <span className="account-org-meta">
+                    <span className="account-org-sid">{org.sid}</span>
+                    {org.rank ? <span className="account-org-rank">{org.rank}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="form-actions">
           <button
             type="button"

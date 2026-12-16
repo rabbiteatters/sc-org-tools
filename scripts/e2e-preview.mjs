@@ -486,12 +486,22 @@ try {
   await page.getByTestId("account-menu").click();
   await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
-  const demoHandle = await page.getByTestId("handle-verified").innerText();
+  const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
   if (!/Demo_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
     throw new Error(`Demo account should show a verified handle: ${demoHandle}`);
   }
   if (!/org member/i.test(await page.getByTestId("org-status").innerText())) {
     throw new Error("Demo account should show org member status");
+  }
+  await page.getByTestId("account-org-list").waitFor();
+  if ((await page.getByTestId("account-org-DEMO").getAttribute("data-configured")) !== "true") {
+    throw new Error("Demo org should be marked as set up for the app");
+  }
+  if ((await page.getByTestId("account-org-TEST").getAttribute("data-configured")) !== "false") {
+    throw new Error("Non-app orgs should be greyed out / not configured");
+  }
+  if (!(await page.getByTestId("account-org-TEST").evaluate((el) => el.classList.contains("account-org-muted")))) {
+    throw new Error("Non-app orgs should use the muted style");
   }
   step("account-demo");
 

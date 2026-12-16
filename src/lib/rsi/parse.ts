@@ -23,6 +23,16 @@ export type RsiProfile = {
   mainOrg: RsiMainOrg | null;
 };
 
+/** One row from `/citizens/{handle}/organizations` (main or affiliation). */
+export type RsiOrgMembership = {
+  sid: string | null;
+  name: string | null;
+  rank: string | null;
+  main: boolean;
+  visibility: string;
+  hidden: boolean;
+};
+
 export type RsiOrgMember = {
   nick: string;
   rank: string | null;
@@ -117,6 +127,39 @@ export function parseProfile(html: string): RsiProfile {
     bio: parseBio(html),
     mainOrg: parseMainOrg(html),
   };
+}
+
+/**
+ * Parses `/citizens/{handle}/organizations` (main org + affiliations).
+ * Redacted / non-visible rows keep `hidden` and null sid/name/rank.
+ */
+export function parseOrganizations(html: string): RsiOrgMembership[] {
+  const orgs: RsiOrgMembership[] = [];
+  for (const chunk of html.split(/<div class="box-content org\b/i).slice(1)) {
+    const head = chunk.match(/^([^"]*)"/)?.[1] ?? "";
+    const visibility = head.match(/visibility-(\w+)/i)?.[1]?.toUpperCase() ?? "V";
+    const main = /\bmain\b/i.test(head);
+    const block = chunk.slice(0, 5000);
+    const redacted = /\bREDACTED\b/.test(htmlToText(block.slice(0, 1500)));
+    const hidden = visibility !== "V" || redacted;
+    const sid =
+      labelled(block, /Spectrum Identification \(SID\)/) ??
+      block.match(/href="\/orgs\/([^"]+)"/i)?.[1] ??
+      null;
+    const nameLink =
+      block.match(/<p class="entry orgtitle">[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i) ??
+      block.match(/<p class="entry">\s*<a href="\/orgs\/[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
+    const name = nameLink ? htmlToText(nameLink[1]) || null : null;
+    orgs.push({
+      sid: hidden ? null : sid ? sid.toUpperCase() : null,
+      name: hidden ? null : name,
+      rank: hidden ? null : labelled(block, /Organization rank/),
+      main,
+      visibility,
+      hidden,
+    });
+  }
+  return orgs;
 }
 
 /** Parses the `data.html` of the getOrgMembers response. */

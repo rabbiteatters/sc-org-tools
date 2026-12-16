@@ -3,8 +3,13 @@ import { sql } from "@/lib/db";
 import { authConfig, authEnabled, missingAuthEnv, orgCheckMaxAgeHours } from "./config";
 import { avatarUrl, type DiscordUser, type GuildMember } from "./discord";
 import { currentDiscordId } from "./session";
-import { configuredOrgSid } from "@/lib/rsi/client";
+import {
+  configuredOrgSid,
+  configuredOrgSids,
+  fetchCitizenOrganizations,
+} from "@/lib/rsi/client";
 import type {
+  AccountOrg,
   AccountState,
   AccountView,
   HoldingAccess,
@@ -106,6 +111,24 @@ export function toView(row: AccountRow): AccountView {
   };
 }
 
+async function orgsForHandle(handle: string): Promise<AccountOrg[]> {
+  const configured = new Set(configuredOrgSids());
+  const result = await fetchCitizenOrganizations(handle);
+  if (!result.ok) return [];
+  return result.value
+    .filter((org) => org.sid)
+    .map((org) => {
+      const sid = org.sid!.toUpperCase();
+      return {
+        sid,
+        name: org.name,
+        rank: org.rank,
+        main: org.main,
+        configured: configured.has(sid),
+      };
+    });
+}
+
 export async function getAccountState(): Promise<AccountState> {
   const config = authConfig();
   const orgSid = configuredOrgSid();
@@ -119,12 +142,16 @@ export async function getAccountState(): Promise<AccountState> {
     };
   }
   const row = await currentAccount();
+  const account = row ? toView(row) : null;
+  if (account?.handleVerified && account.rsiHandle) {
+    account.orgs = await orgsForHandle(account.rsiHandle);
+  }
   return {
     enabled: true,
     missing: [],
     guildRequired: config.guildId !== null,
     orgSid,
-    account: row ? toView(row) : null,
+    account,
   };
 }
 
