@@ -36,6 +36,8 @@ type AddItemDialogProps = {
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
   viewOrgSid?: string | null;
+  /** When set, open directly on the Mining picked-up form for this material. */
+  initialMinable?: string | null;
 };
 
 const KIND_LABEL: Record<StockCategory, string> = {
@@ -53,6 +55,7 @@ export function AddItemDialog({
   oreQuality,
   locations,
   viewOrgSid = null,
+  initialMinable = null,
 }: AddItemDialogProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
@@ -62,8 +65,12 @@ export function AddItemDialog({
     if (!open) return;
     setQuery("");
     setCategory(NO_CATEGORIES);
-    setSelected(null);
-  }, [open]);
+    setSelected(
+      initialMinable?.trim()
+        ? { mode: "minable", name: baseMaterialName(initialMinable) }
+        : null,
+    );
+  }, [open, initialMinable]);
 
   useEffect(() => {
     if (!open) return;
@@ -134,12 +141,8 @@ export function AddItemDialog({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="entry-dialog-head">
-          <h3 id="add-item-dialog-title">
-            {selected
-              ? selected.mode === "minable"
-                ? `Add ${selected.name}`
-                : `Add ${selected.name}`
-              : "Add item"}
+          <h3 id="add-item-dialog-title" data-testid="add-item-dialog-title">
+            {selected ? `Add ${selected.name}` : "Add item"}
           </h3>
           <div className="picked-up-actions">
             {selected ? (

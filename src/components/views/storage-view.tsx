@@ -5,8 +5,6 @@ import { useMemo, useState } from "react";
 import { AddItemDialog } from "@/components/add-item-dialog";
 import { HoldingAccessNotice, HoldingAccessProvider } from "@/components/holding-access";
 import { CategoryBar } from "@/components/category-bar";
-import { DataSourceInfo } from "@/components/data-source-info";
-import { MiningForm } from "@/components/mining-form";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
@@ -87,13 +85,15 @@ export function StorageView({
   baseLocation,
   viewOrgSid = null,
 }: StorageViewProps) {
-  const [pickedUp, setPickedUp] = useState<{ material: string | null; nonce: number } | null>(
-    null,
-  );
   const [addItemOpen, setAddItemOpen] = useState(false);
-  const openPickedUp = (material: string | null) => {
+  const [initialMinable, setInitialMinable] = useState<string | null>(null);
+  const openAddItem = (minable: string | null = null) => {
+    setInitialMinable(minable);
+    setAddItemOpen(true);
+  };
+  const closeAddItem = () => {
     setAddItemOpen(false);
-    setPickedUp((current) => ({ material, nonce: (current?.nonce ?? 0) + 1 }));
+    setInitialMinable(null);
   };
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [showEmpty, setShowEmpty] = useState(false);
@@ -166,21 +166,9 @@ export function StorageView({
               data-testid="add-item"
               aria-haspopup="dialog"
               aria-expanded={addItemOpen}
-              onClick={() => {
-                setPickedUp(null);
-                setAddItemOpen(true);
-              }}
+              onClick={() => openAddItem(null)}
             >
               Add item
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              data-testid="add-picked-up"
-              aria-expanded={pickedUp != null}
-              onClick={() => (pickedUp ? setPickedUp(null) : openPickedUp(null))}
-            >
-              Add picked up
             </button>
             <button
               type="button"
@@ -193,32 +181,6 @@ export function StorageView({
               Show empty ({hiddenCount})
             </button>
           </div>
-
-          {pickedUp ? (
-            <section className="picked-up-panel" aria-labelledby="picked-up-heading" data-testid="picked-up-form">
-              <div className="picked-up-head">
-                <h3 id="picked-up-heading">Add picked up stock</h3>
-                <div className="picked-up-actions">
-                  <DataSourceInfo minables={minables} oreQuality={oreQuality} />
-                  <button type="button" className="btn-ghost" onClick={() => setPickedUp(null)}>
-                    Close
-                  </button>
-                </div>
-              </div>
-              <p className="help-text">
-                Ore or gems picked up rather than mined. Quality is fixed at 0 or 500.
-              </p>
-              <MiningForm
-                key={pickedUp.nonce}
-                source="picked_up"
-                initialMaterial={pickedUp.material}
-                minables={minables}
-                oreQuality={oreQuality}
-                locations={locations}
-                selectedOrgSid={viewOrgSid}
-              />
-            </section>
-          ) : null}
 
           <div className="storage-browser">
             <CategoryBar
@@ -243,7 +205,7 @@ export function StorageView({
                   holdings={holdings}
                   crewmates={crewmates}
                   category={category}
-                  onAddPickedUp={openPickedUp}
+                  onAddPickedUp={(material) => openAddItem(material)}
                 />
               ) : (
                 <StockItemsPanel
@@ -260,19 +222,20 @@ export function StorageView({
 
         <footer className="site-footer">
           Storage = logged minus used in crafts. Add item opens a searchable catalog; minables use
-          the Mining form.
+          the Mining form (picked-up included).
         </footer>
       </div>
 
       <AddItemDialog
         open={addItemOpen}
-        onClose={() => setAddItemOpen(false)}
+        onClose={closeAddItem}
         items={catalogItems}
         crewmates={crewmates}
         minables={minables}
         oreQuality={oreQuality}
         locations={locations}
         viewOrgSid={viewOrgSid}
+        initialMinable={initialMinable}
       />
       </RefineSettingsProvider>
       </HoldingAccessProvider>
