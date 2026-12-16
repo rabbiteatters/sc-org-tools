@@ -16,29 +16,29 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
 
   return (
     <header className="site-header">
-      <div className="site-header-main">
+      <div className="site-header-top">
         <Link href={homeHref} className="site-brand">
           SC Org Tools
         </Link>
-        <nav className="site-nav" aria-label="Primary">
-          {nav.map((link) => (
-            <Link
-              key={link.key}
-              href={link.href}
-              className={active === link.key ? "nav-link active" : "nav-link"}
-              aria-current={active === link.key ? "page" : undefined}
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+        <div className="site-header-tools">
+          <ViewModeToggle />
+          <ThemeToggle />
+          <OrgSelector />
+          <AccountMenu />
+        </div>
       </div>
-      <div className="site-header-tools">
-        <ViewModeToggle />
-        <ThemeToggle />
-        <OrgSelector />
-        <AccountMenu />
-      </div>
+      <nav className="site-nav" aria-label="Primary">
+        {nav.map((link) => (
+          <Link
+            key={link.key}
+            href={link.href}
+            className={active === link.key ? "nav-link active" : "nav-link"}
+            aria-current={active === link.key ? "page" : undefined}
+          >
+            {link.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
