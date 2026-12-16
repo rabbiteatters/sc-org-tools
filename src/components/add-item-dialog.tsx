@@ -172,6 +172,48 @@ export function AddItemDialog({
           </div>
         </div>
 
+        {!selected ? (
+          <div className="add-item-browse-filters" data-testid="add-item-browse">
+            <div className="stock-searchbar storage-search-bar">
+              <input
+                type="search"
+                className="stock-search"
+                data-testid="add-item-search"
+                placeholder="Search items: Quantainium, helmet, rifle…"
+                aria-label="Search items to add"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                autoFocus
+              />
+            </div>
+
+            <CategoryBar
+              label="Item categories"
+              tree={tree}
+              total={items.length}
+              selected={category}
+              onChange={setCategory}
+            />
+
+            {showCustom ? (
+              <button
+                type="button"
+                className="add-item-row add-item-custom"
+                data-testid="add-item-custom"
+                onClick={() =>
+                  setSelected({ mode: "stock", name: trimmedQuery, category: "loot" })
+                }
+              >
+                <span className="add-item-row-name">Add “{trimmedQuery}”</span>
+                <span className="badge">Custom loot</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="add-item-dialog-body">
           {selected?.mode === "minable" ? (
             <div data-testid="add-item-minable" className="add-item-stage">
@@ -232,47 +274,7 @@ export function AddItemDialog({
               />
             </div>
           ) : (
-            <div className="add-item-browse" data-testid="add-item-browse">
-              <div className="add-item-browse-filters">
-                <div className="stock-searchbar storage-search-bar">
-                  <input
-                    type="search"
-                    className="stock-search"
-                    data-testid="add-item-search"
-                    placeholder="Search items: Quantainium, helmet, rifle…"
-                    aria-label="Search items to add"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    autoFocus
-                  />
-                </div>
-
-                <CategoryBar
-                  label="Item categories"
-                  tree={tree}
-                  total={items.length}
-                  selected={category}
-                  onChange={setCategory}
-                />
-
-                {showCustom ? (
-                  <button
-                    type="button"
-                    className="add-item-row add-item-custom"
-                    data-testid="add-item-custom"
-                    onClick={() =>
-                      setSelected({ mode: "stock", name: trimmedQuery, category: "loot" })
-                    }
-                  >
-                    <span className="add-item-row-name">Add “{trimmedQuery}”</span>
-                    <span className="badge">Custom loot</span>
-                  </button>
-                ) : null}
-              </div>
-
+            <div className="add-item-browse-results" data-testid="add-item-results">
               {filtered.length === 0 && !showCustom ? (
                 <p className="empty-state compact" data-testid="add-item-empty">
                   No matching items. Try another search or category.
