@@ -230,15 +230,9 @@ export function OrgSearch({
   const [pending, startTransition] = useTransition();
   const [pendingOrg, setPendingOrg] = useState<BriefOrg | null>(null);
 
+  // Keep RSI organisations-page order (main first, then affiliations as listed).
   const yours = useMemo(
-    () =>
-      memberships
-        .filter((org) => org.sid?.trim())
-        .map(toBrief)
-        .sort((a, b) => {
-          if (a.main !== b.main) return a.main ? -1 : 1;
-          return (a.name ?? a.sid).localeCompare(b.name ?? b.sid);
-        }),
+    () => memberships.filter((org) => org.sid?.trim()).map(toBrief),
     [memberships],
   );
 
