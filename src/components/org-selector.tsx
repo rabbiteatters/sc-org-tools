@@ -79,7 +79,7 @@ export function OrgSelector() {
     );
   }, [orgs, value]);
 
-  const rankLabel = value ? (activeOrg?.rank?.trim() || "N/A") : "N/A";
+  const rankLabel = value ? (activeOrg?.rank?.trim() || "N/A") : "personal";
   const personal = !value;
 
   if (!ready || !verified) return null;
@@ -87,12 +87,12 @@ export function OrgSelector() {
   return (
     <div className="org-selector" data-testid="top-org-selector">
       <label className="org-selector-label">
-        <span className="sr-only">View mode</span>
+        <span className="sr-only">Organisation view</span>
         <select
           className="account-org-select org-selector-select"
           value={value}
           disabled={pending}
-          aria-label="Personal or organisation view"
+          aria-label="Organisation view (empty for personal)"
           onChange={(event) => {
             const next = event.target.value;
             setValue(next);
@@ -110,7 +110,7 @@ export function OrgSelector() {
             });
           }}
         >
-          <option value="">Personal</option>
+          <option value=""></option>
           {orgs.map((org) => (
             <option key={org.sid} value={org.sid}>
               {org.name ?? org.sid}
@@ -124,7 +124,7 @@ export function OrgSelector() {
         }
         data-testid="top-org-rank"
         data-personal={personal ? "true" : "false"}
-        title={personal ? "No org selected" : `Your rank in ${value}`}
+        title={personal ? "Personal view" : `Your rank in ${value}`}
       >
         <span className="org-rank-card-label">Rank</span>
         <span className="org-rank-card-value">{rankLabel}</span>
