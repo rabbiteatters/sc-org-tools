@@ -3736,8 +3736,19 @@ a {
 }
 
 .category-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-start: 0.1rem;
+  padding: 0.15rem 0.2rem;
+  border-radius: 4px;
   color: var(--text-faint);
   font-size: var(--text-xs);
+}
+
+.category-caret:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .category-count {
@@ -3760,7 +3771,8 @@ a {
 .category-menu {
   position: absolute;
   z-index: 20;
-  top: calc(100% + var(--space-1));
+  /* Overlap the chip slightly so hover can reach the menu without a leave gap. */
+  top: calc(100% - 2px);
   left: 0;
   display: grid;
   gap: 2px;

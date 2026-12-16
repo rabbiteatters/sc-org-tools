@@ -94,8 +94,9 @@ function selectedSubCount(selected: CategorySelection, node: CategoryNode): numb
 }
 
 /**
- * In-game style category bar: one icon chip per group. Groups with
- * sub-categories open a multi-select dropdown; the rest toggle directly.
+ * In-game style category bar: one icon chip per group.
+ * Click selects/clears the whole group; groups with subs show a refine menu on hover
+ * (caret click on touch).
  */
 export function CategoryBar({
   tree,
@@ -171,7 +172,13 @@ export function CategoryBar({
         const open = openKey === node.key;
         const menuId = `category-menu-${node.key.replace(/\W+/g, "-")}`;
         return (
-          <div className="category-dd" key={node.key} data-open={open || undefined}>
+          <div
+            className="category-dd"
+            key={node.key}
+            data-open={open || undefined}
+            onMouseEnter={() => setOpenKey(node.key)}
+            onMouseLeave={() => setOpenKey((current) => (current === node.key ? null : current))}
+          >
             <button
               type="button"
               className="category-chip"
@@ -180,7 +187,8 @@ export function CategoryBar({
               aria-haspopup="true"
               aria-expanded={open}
               aria-controls={open ? menuId : undefined}
-              onClick={() => setOpenKey(open ? null : node.key)}
+              title={`${node.label}: click to select all, hover for sub-categories`}
+              onClick={() => onChange(toggleGroup(selected, node))}
             >
               <CategoryIcon name={node.key} />
               <span>{node.label}</span>
@@ -191,12 +199,27 @@ export function CategoryBar({
               ) : (
                 <span className="category-count">{node.count}</span>
               )}
-              <span className="category-caret" aria-hidden="true">
+              <span
+                className="category-caret"
+                aria-hidden="true"
+                data-testid={`category-caret-${node.key}`}
+                onClick={(event) => {
+                  // Touch / fine control: caret toggles the refine menu.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOpenKey(open ? null : node.key);
+                }}
+              >
                 ▾
               </span>
             </button>
             {open ? (
-              <div className="category-menu" id={menuId} role="group" aria-label={`${node.label} sub-categories`}>
+              <div
+                className="category-menu"
+                id={menuId}
+                role="group"
+                aria-label={`${node.label} sub-categories`}
+              >
                 <label className="category-option category-option-all">
                   <input
                     type="checkbox"
@@ -225,4 +248,3 @@ export function CategoryBar({
     </div>
   );
 }
-

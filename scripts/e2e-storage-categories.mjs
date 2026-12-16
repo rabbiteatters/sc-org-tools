@@ -1,9 +1,7 @@
 import { chromium } from "playwright";
 
-import {
 import { appBase } from "./app-base.mjs";
-const base = appBase("http://127.0.0.1:3201/sc-org-tools");
-
+import {
   categoryBar,
   categoryChip,
   clearCategories,
@@ -15,6 +13,8 @@ const base = appBase("http://127.0.0.1:3201/sc-org-tools");
   toggleChip,
   toggleSub,
 } from "./storage-helpers.mjs";
+
+const base = appBase("http://127.0.0.1:3201/sc-org-tools");
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
@@ -83,9 +83,14 @@ try {
   }
   assert((await names()).length === total, "All items should list every item");
 
-  // Groups with sub-categories are dropdowns; the rest are plain toggles.
-  assert((await categoryChip(page, "Armor").getAttribute("aria-haspopup")) === "true", "Armor should be a dropdown");
+  // Groups with sub-categories offer a hover menu; click selects the whole group.
+  assert((await categoryChip(page, "Armor").getAttribute("aria-haspopup")) === "true", "Armor should offer a sub-menu");
   assert((await categoryChip(page, "Currency & medals").getAttribute("aria-haspopup")) === null, "Currency should be a plain chip");
+  await toggleChip(page, "Armor");
+  assert(await pressed("Armor"), "Clicking Armor should select the whole group");
+  assert((await categoryBar(page).getByTestId("category-picked-Armor").innerText()) === "All", "Whole-group pick shows All");
+  await toggleChip(page, "Armor");
+  assert(!(await pressed("Armor")), "Clicking Armor again should clear the group");
 
   // One sub-category.
   const helmets = await subCount(page, "Armor", "Helmets");

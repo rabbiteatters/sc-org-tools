@@ -42,12 +42,24 @@ try {
   const dialog = page.getByTestId("add-item-dialog");
   await dialog.waitFor();
   await dialog.getByTestId("add-item-search").fill("Iron");
-  await dialog
-    .locator("[data-testid^=add-item-row-material-]")
-    .filter({ hasText: /^Iron$/i })
-    .first()
-    .click();
+  await dialog.locator(".add-item-row-name", { hasText: /^Iron$/i }).first().click();
   await dialog.getByTestId("add-item-minable").waitFor();
+  // Tall mining form must scroll inside the dialog, not clip.
+  const scrollable = await dialog.evaluate((el) => {
+    const panel = el.querySelector(".add-item-dialog");
+    if (!panel) return { ok: false, reason: "missing .add-item-dialog" };
+    const style = getComputedStyle(panel);
+    const scrollableOverflow = style.overflowY === "auto" || style.overflowY === "scroll";
+    if (!scrollableOverflow) return { ok: false, reason: `overflowY=${style.overflowY}` };
+    const prev = panel.style.maxHeight;
+    panel.style.maxHeight = "240px";
+    const can = panel.scrollHeight > panel.clientHeight + 8;
+    panel.scrollTop = 120;
+    const moved = panel.scrollTop >= 40;
+    panel.style.maxHeight = prev;
+    return { ok: can && moved, reason: can ? (moved ? "" : "scrollTop stuck") : "content shorter than forced height" };
+  });
+  assert(scrollable.ok, `Add item minable dialog should scroll (${scrollable.reason})`);
   const form = dialog.getByTestId("add-item-minable").locator("form");
   await form.waitFor();
   assert(
@@ -101,8 +113,7 @@ try {
   await page.getByTestId("add-item-search").fill("Iron");
   await page
     .getByTestId("add-item-dialog")
-    .locator("[data-testid^=add-item-row-material-]")
-    .filter({ hasText: /^Iron$/i })
+    .locator(".add-item-row-name", { hasText: /^Iron$/i })
     .first()
     .click();
   const form2 = page.getByTestId("add-item-minable").locator("form");
