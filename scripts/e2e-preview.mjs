@@ -561,16 +561,18 @@ try {
   if (lastChecked === "never") {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
-  await page.getByTestId("set-default-org-TESTORG").waitFor();
-  await page.getByTestId("set-default-org-TESTORG").click();
-  await page.getByTestId("init-org").click();
-  await page.getByText(/Initialized TESTORG/i).waitFor();
-  await page.getByTestId("org-initialized-badge").waitFor();
+  await page.getByTestId("org-select").selectOption("TESTORG");
+  await page.getByTestId("set-default-org").click();
+  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
+  }
+  // Init belongs on the live org hub (`/{ORG}`), not the static profile preview.
+  if (await page.getByTestId("init-org").count()) {
+    throw new Error("User profile must not show org Init (hub-only)");
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();

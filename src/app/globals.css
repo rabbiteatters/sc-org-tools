@@ -4416,23 +4416,41 @@ a {
   color: var(--text);
 }
 
-.account-handle-row {
+.profile-rsi-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.profile-rsi-main {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.profile-rsi-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.profile-org-select-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.account-identity-main {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
+.profile-org-select-row .account-org-select {
+  min-width: min(100%, 16rem);
 }
 
-.account-unlink-inline {
-  margin-left: 0;
-  padding-inline: 0.55rem;
-  font-size: var(--text-sm);
+.profile-org-meta {
+  margin-top: var(--space-3);
 }
 
 .org-hub-header {
