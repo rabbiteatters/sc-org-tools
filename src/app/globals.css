@@ -4639,6 +4639,28 @@ a {
   font-weight: 700;
 }
 
+.org-hub-tabs {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.org-hub-main-tabs {
+  margin-bottom: var(--space-1);
+}
+
+.org-hub-detail-tabs {
+  margin-bottom: var(--space-2);
+}
+
+.org-hub-tab-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.org-hub-tab-panel[hidden] {
+  display: none;
+}
+
 .org-hub-intro {
   max-width: 62ch;
 }
@@ -4648,12 +4670,16 @@ a {
   gap: var(--space-2);
 }
 
+.org-hub-detail-panel {
+  max-width: 62ch;
+}
+
 .org-hub-blurb p {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   white-space: pre-wrap;
-  max-height: 14rem;
+  max-height: 22rem;
   overflow: auto;
 }
 

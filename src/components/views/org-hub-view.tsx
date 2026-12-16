@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OrgHubMembers } from "@/components/org-hub-members";
+import { OrgHubTabs } from "@/components/org-hub-tabs";
 import { OrgToolLinks } from "@/components/org-tool-links";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
@@ -144,57 +144,23 @@ export function OrgHubView({
             </p>
           </div>
         </div>
-
-        {rsiError ? (
-          <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
-            {rsiError}
-          </p>
-        ) : null}
-
-        {rsiPage?.introText ? (
-          <div className="org-hub-blurb org-hub-intro" data-testid="org-hub-intro">
-            <h2 className="org-hub-section-label">Description</h2>
-            <p>{rsiPage.introText}</p>
-          </div>
-        ) : null}
       </header>
 
       <Panel
-        headingId="org-hub-members"
-        title="Members"
-        description="Filter the public RSI roster by rank. Green badge = verified account on this app."
+        headingId="org-hub-profile"
+        title="Organisation profile"
+        description="RSI details and the public member roster — same split as the RSI org page."
         narrow
       >
-        <OrgHubMembers
+        <OrgHubTabs
+          rsiPage={rsiPage}
+          rsiError={rsiError}
           members={members}
           membersTotal={membersTotal}
           ranks={ranks}
           rankLevels={rankLevels}
         />
       </Panel>
-
-      {(rsiPage?.historyText || rsiPage?.manifestoText || rsiPage?.charterText) && (
-        <Panel headingId="org-hub-rsi-tabs" title="From RSI" narrow>
-          {rsiPage.historyText ? (
-            <div className="org-hub-blurb" data-testid="org-hub-history">
-              <h3 className="account-orgs-title">History</h3>
-              <p>{rsiPage.historyText}</p>
-            </div>
-          ) : null}
-          {rsiPage.manifestoText ? (
-            <div className="org-hub-blurb" data-testid="org-hub-manifesto">
-              <h3 className="account-orgs-title">Manifesto</h3>
-              <p>{rsiPage.manifestoText}</p>
-            </div>
-          ) : null}
-          {rsiPage.charterText ? (
-            <div className="org-hub-blurb" data-testid="org-hub-charter">
-              <h3 className="account-orgs-title">Charter</h3>
-              <p>{rsiPage.charterText}</p>
-            </div>
-          ) : null}
-        </Panel>
-      )}
 
       <Panel
         headingId="org-hub-tools"

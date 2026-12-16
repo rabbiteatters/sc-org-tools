@@ -302,7 +302,12 @@ try {
       "Hub must not show Init (manage-only)",
     );
     await page.getByTestId("org-hub-setup").waitFor();
+    await page.getByTestId("org-hub-tabs").waitFor();
+    await page.getByTestId("org-hub-tab-details").waitFor();
     await page.getByTestId("org-hub-intro").waitFor();
+    await page.getByTestId("org-hub-detail-tab-history").click();
+    await page.getByTestId("org-hub-history").waitFor();
+    await page.getByTestId("org-hub-tab-members").click();
     await page.getByTestId("org-hub-members").waitFor();
     await page.getByTestId("org-hub-ranks").waitFor();
     assert(
