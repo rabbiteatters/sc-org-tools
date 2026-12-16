@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OrgSelector } from "@/components/org-selector";
 import { paths } from "@/lib/app-paths";
 import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
 import { displayName } from "@/lib/auth/display-name";
@@ -35,7 +34,7 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   );
 }
 
-/** Login button or signed-in chip in the site header (with org picker beneath). */
+/** Login button or signed-in profile chip in the site header (top-right). */
 export function AccountMenu() {
   const pathname = usePathname();
   const [session, setSession] = useState<SessionSummary | null>(null);
@@ -92,24 +91,21 @@ export function AccountMenu() {
     });
     const verified = auth.handleVerified && Boolean(auth.rsiHandle);
     return (
-      <div className="header-account-stack">
-        <Link
-          href={paths.profile}
-          className="account-chip"
-          data-testid="account-menu"
-          data-state={verified ? "verified" : "unverified"}
+      <Link
+        href={paths.profile}
+        className="account-chip"
+        data-testid="account-menu"
+        data-state={verified ? "verified" : "unverified"}
+      >
+        <Avatar url={null} name={label} />
+        <span data-testid="account-menu-name">{label}</span>
+        <span
+          className={verified ? "badge badge-verified" : "badge badge-unverified"}
+          data-testid="account-verify-tag"
         >
-          <Avatar url={null} name={label} />
-          <span data-testid="account-menu-name">{label}</span>
-          <span
-            className={verified ? "badge badge-verified" : "badge badge-unverified"}
-            data-testid="account-verify-tag"
-          >
-            {verified ? "verified" : "unverified"}
-          </span>
-        </Link>
-        <OrgSelector />
-      </div>
+          {verified ? "verified" : "unverified"}
+        </span>
+      </Link>
     );
   }
   if (session === null) {
@@ -143,23 +139,20 @@ export function AccountMenu() {
   const verified = user.handleVerified && Boolean(user.rsiHandle);
   const avatarUrl = verified ? user.rsiAvatarUrl : null;
   return (
-    <div className="header-account-stack">
-      <Link
-        href={paths.profile}
-        className="account-chip"
-        data-testid="account-menu"
-        data-state={verified ? "verified" : "unverified"}
+    <Link
+      href={paths.profile}
+      className="account-chip"
+      data-testid="account-menu"
+      data-state={verified ? "verified" : "unverified"}
+    >
+      <Avatar url={avatarUrl} name={label} />
+      <span data-testid="account-menu-name">{label}</span>
+      <span
+        className={verified ? "badge badge-verified" : "badge badge-unverified"}
+        data-testid="account-verify-tag"
       >
-        <Avatar url={avatarUrl} name={label} />
-        <span data-testid="account-menu-name">{label}</span>
-        <span
-          className={verified ? "badge badge-verified" : "badge badge-unverified"}
-          data-testid="account-verify-tag"
-        >
-          {verified ? "verified" : "unverified"}
-        </span>
-      </Link>
-      <OrgSelector />
-    </div>
+        {verified ? "verified" : "unverified"}
+      </span>
+    </Link>
   );
 }

@@ -21,7 +21,8 @@ type SessionOrgPayload = {
 };
 
 /**
- * Org picker under the profile chip. Rank sits to the left when an org is active.
+ * Org picker for the header tools row (left of the profile chip).
+ * Rank sits to the left of the select when an org is active.
  * Hidden in personal (unprefixed) view.
  */
 export function OrgSelector() {
