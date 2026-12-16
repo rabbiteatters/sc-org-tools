@@ -11,10 +11,13 @@ import type {
 } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import { MaterialBadges } from "@/components/form-split";
+import type { AccountOrg } from "@/lib/auth/account-types";
 
 type CraftPlannerProps = {
   catalog: CraftCatalogPayload;
   availableByMaterial: Record<string, number>;
+  orgs?: AccountOrg[];
+  selectedOrgSid?: string | null;
 };
 
 function formatQty(value: number): string {
@@ -24,12 +27,20 @@ function formatQty(value: number): string {
 export function CraftPlanner({
   catalog,
   availableByMaterial,
+  orgs = [],
+  selectedOrgSid = null,
 }: CraftPlannerProps) {
   const router = useRouter();
   const blueprints = catalog.recipes;
   const [blueprintId, setBlueprintId] = useState(blueprints[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
+  const [visibility, setVisibility] = useState<"private" | "shared">(
+    selectedOrgSid ? "shared" : "private",
+  );
+  const [sharedOrgSids, setSharedOrgSids] = useState<string[]>(
+    selectedOrgSid ? [selectedOrgSid] : [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -73,6 +84,8 @@ export function CraftPlanner({
     formData.set("blueprintId", selected.id);
     formData.set("quantity", String(quantity));
     formData.set("notes", notes);
+    formData.set("visibility", visibility);
+    for (const sid of sharedOrgSids) formData.append("sharedOrgSids", sid);
     startTransition(async () => {
       const result = await completeCraftAction(formData);
       if (!result.ok) {
@@ -170,6 +183,49 @@ export function CraftPlanner({
           </tbody>
         </table>
       </div>
+
+      <fieldset className="visibility-fields" data-testid="visibility-fields">
+        <legend>Visibility</legend>
+        <label className="visibility-option">
+          <input
+            type="radio"
+            checked={visibility === "private"}
+            onChange={() => {
+              setVisibility("private");
+              setSharedOrgSids([]);
+            }}
+          />
+          <span>
+            <strong>Private</strong>
+            <span className="form-hint">Only you can see this craft.</span>
+          </span>
+        </label>
+        <label className="visibility-option">
+          <input
+            type="radio"
+            checked={visibility === "shared"}
+            disabled={!selectedOrgSid && orgs.length === 0}
+            onChange={() => {
+              setVisibility("shared");
+              setSharedOrgSids(
+                selectedOrgSid
+                  ? [selectedOrgSid]
+                  : orgs[0]
+                    ? [orgs[0].sid]
+                    : [],
+              );
+            }}
+          />
+          <span>
+            <strong>Shared with org(s)</strong>
+            <span className="form-hint">
+              {selectedOrgSid || orgs[0]?.sid
+                ? `Shared to ${selectedOrgSid ?? orgs[0]?.sid}.`
+                : "Select an organisation on Account first."}
+            </span>
+          </span>
+        </label>
+      </fieldset>
 
       {error ? <p className="form-error">{error}</p> : null}
 

@@ -561,6 +561,15 @@ try {
   if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
     throw new Error("Orgs not set up for the app should be muted");
   }
+  const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
+  if (lastChecked === "never") {
+    throw new Error("Last checked must show a real timestamp when orgs are listed");
+  }
+  await page.getByTestId("org-select").waitFor();
+  await page.getByTestId("org-select").selectOption("TESTORG");
+  await page.getByTestId("init-org").click();
+  await page.getByText(/Initialized TESTORG/i).waitFor();
+  await page.getByTestId("org-initialized-badge").waitFor();
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }

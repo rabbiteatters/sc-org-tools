@@ -6,17 +6,25 @@ import type {
   StockItem,
   StockItemInput,
 } from "./stock-types";
+import { currentVisibilityContext, visibilityWhere } from "./auth/visibility";
 
 const STOCK_COLUMNS = `id, item_name, category, quantity, holder_id, shared, craft_id,
-            notes, created_at, updated_at`;
+            notes, owner_discord_id, visibility, shared_org_sids, created_at, updated_at`;
 
 const CATEGORIES: StockCategory[] = ["material", "loot", "crafted"];
 
 export async function listStockItems(): Promise<StockItem[]> {
+  const ctx = await currentVisibilityContext();
+  const filter = visibilityWhere("stock_items", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+  });
   return sql<StockItem>(
     `select ${STOCK_COLUMNS}
      from stock_items
+     where ${filter.clause}
      order by lower(item_name) asc, created_at desc`,
+    filter.params,
   );
 }
 
@@ -33,10 +41,17 @@ export async function createStockItem(
     throw new Error("Quantity must be greater than zero.");
   }
   const holderId = input.holderId?.trim() || null;
+  const ctx = await currentVisibilityContext();
+  const visibility = input.visibility === "shared" ? "shared" : "private";
+  const sharedOrgSids =
+    visibility === "shared"
+      ? (input.sharedOrgSids ?? ctx.defaultShare.sharedOrgSids)
+      : [];
   const rows = await sql<StockItem>(
     `insert into stock_items (
-       id, item_name, category, quantity, holder_id, shared, craft_id, notes
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8)
+       id, item_name, category, quantity, holder_id, shared, craft_id, notes,
+       owner_discord_id, visibility, shared_org_sids
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      returning ${STOCK_COLUMNS}`,
     [
       randomUUID(),
@@ -47,6 +62,9 @@ export async function createStockItem(
       Boolean(input.shared && holderId),
       craftId ?? null,
       input.notes?.trim() || null,
+      input.ownerDiscordId ?? ctx.discordId,
+      visibility,
+      sharedOrgSids,
     ],
   );
   return rows[0];

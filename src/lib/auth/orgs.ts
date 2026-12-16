@@ -1,0 +1,263 @@
+import { sql } from "@/lib/db";
+import { fetchAllOrgMembers } from "@/lib/rsi/client";
+import { SID_PATTERN } from "@/lib/rsi/parse";
+import {
+  defaultPermissionsForRank,
+  isLeaderRankName,
+  type RankPermissionRow,
+  type RankPermissions,
+} from "./org-permissions";
+
+export type AppOrg = {
+  sid: string;
+  name: string | null;
+  initializedAt: string;
+  membersSyncedAt: string | null;
+  memberCount: number;
+};
+
+export type AppOrgMember = {
+  rsiHandle: string;
+  rank: string | null;
+  main: boolean;
+  leftAt: string | null;
+};
+
+export async function getAppOrg(sid: string): Promise<AppOrg | null> {
+  const upper = sid.trim().toUpperCase();
+  if (!SID_PATTERN.test(upper)) return null;
+  const rows = await sql<{
+    sid: string;
+    name: string | null;
+    initialized_at: string;
+    members_synced_at: string | null;
+    member_count: string;
+  }>(
+    `select o.sid, o.name, o.initialized_at, o.members_synced_at,
+            (select count(*)::text from app_org_members m
+             where m.org_sid = o.sid and m.left_at is null) as member_count
+     from app_orgs o where o.sid = $1`,
+    [upper],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    sid: row.sid,
+    name: row.name,
+    initializedAt: row.initialized_at,
+    membersSyncedAt: row.members_synced_at,
+    memberCount: Number(row.member_count) || 0,
+  };
+}
+
+export async function listInitializedSids(): Promise<Set<string>> {
+  const rows = await sql<{ sid: string }>(`select sid from app_orgs`);
+  return new Set(rows.map((row) => row.sid.toUpperCase()));
+}
+
+export async function getRankPermissions(sid: string): Promise<RankPermissionRow[]> {
+  const upper = sid.trim().toUpperCase();
+  const rows = await sql<{
+    rank: string;
+    can_manage_storage: boolean;
+    can_manage_crafts: boolean;
+    can_manage_rep: boolean;
+    can_view_members: boolean;
+    can_manage_ranks: boolean;
+  }>(
+    `select rank, can_manage_storage, can_manage_crafts, can_manage_rep,
+            can_view_members, can_manage_ranks
+     from app_org_rank_permissions where org_sid = $1 order by rank`,
+    [upper],
+  );
+  return rows.map((row) => ({
+    rank: row.rank,
+    canManageStorage: row.can_manage_storage,
+    canManageCrafts: row.can_manage_crafts,
+    canManageRep: row.can_manage_rep,
+    canViewMembers: row.can_view_members,
+    canManageRanks: row.can_manage_ranks,
+  }));
+}
+
+export async function permissionsForRank(
+  sid: string,
+  rank: string | null,
+): Promise<RankPermissions | null> {
+  const upper = sid.trim().toUpperCase();
+  if (!rank) return defaultPermissionsForRank("Member");
+  const rows = await sql<{
+    can_manage_storage: boolean;
+    can_manage_crafts: boolean;
+    can_manage_rep: boolean;
+    can_view_members: boolean;
+    can_manage_ranks: boolean;
+  }>(
+    `select can_manage_storage, can_manage_crafts, can_manage_rep,
+            can_view_members, can_manage_ranks
+     from app_org_rank_permissions where org_sid = $1 and rank = $2`,
+    [upper, rank],
+  );
+  const row = rows[0];
+  if (!row) return defaultPermissionsForRank(rank);
+  return {
+    canManageStorage: row.can_manage_storage,
+    canManageCrafts: row.can_manage_crafts,
+    canManageRep: row.can_manage_rep,
+    canViewMembers: row.can_view_members,
+    canManageRanks: row.can_manage_ranks,
+  };
+}
+
+export function canManageRanks(
+  rank: string | null,
+  permissions: RankPermissions | null,
+): boolean {
+  if (permissions?.canManageRanks) return true;
+  return isLeaderRankName(rank);
+}
+
+/**
+ * Scrape RSI public member list into app_orgs / app_org_members and seed
+ * per-rank permission defaults.
+ */
+export async function initializeOrg(
+  sid: string,
+  name: string | null = null,
+): Promise<{ ok: true; org: AppOrg; notice: string } | { ok: false; error: string }> {
+  const upper = sid.trim().toUpperCase();
+  if (!SID_PATTERN.test(upper)) {
+    return { ok: false, error: "Enter a valid organisation SID." };
+  }
+  const roster = await fetchAllOrgMembers(upper, { fresh: true });
+  if (!roster.ok) {
+    return { ok: false, error: roster.message };
+  }
+  const visible = roster.value.filter((member) => !member.hidden && member.nick);
+  if (visible.length === 0) {
+    return {
+      ok: false,
+      error: `RSI returned no public members for ${upper}. Check the SID or try again later.`,
+    };
+  }
+
+  await sql(
+    `insert into app_orgs (sid, name, initialized_at, members_synced_at, updated_at)
+     values ($1, $2, now(), now(), now())
+     on conflict (sid) do update set
+       name = coalesce(excluded.name, app_orgs.name),
+       members_synced_at = now(),
+       updated_at = now()`,
+    [upper, name],
+  );
+
+  const seen = new Set(visible.map((member) => member.nick.toLowerCase()));
+  for (const member of visible) {
+    await sql(
+      `insert into app_org_members (org_sid, rsi_handle, rank, main, last_seen_at, left_at)
+       values ($1, $2, $3, $4, now(), null)
+       on conflict (org_sid, rsi_handle) do update set
+         rank = excluded.rank,
+         main = excluded.main,
+         last_seen_at = now(),
+         left_at = null`,
+      [upper, member.nick, member.rank, member.main],
+    );
+  }
+  const existing = await sql<{ rsi_handle: string }>(
+    `select rsi_handle from app_org_members where org_sid = $1 and left_at is null`,
+    [upper],
+  );
+  for (const row of existing) {
+    if (!seen.has(row.rsi_handle.toLowerCase())) {
+      await sql(
+        `update app_org_members set left_at = now() where org_sid = $1 and rsi_handle = $2`,
+        [upper, row.rsi_handle],
+      );
+    }
+  }
+
+  const ranks = [...new Set(visible.map((member) => member.rank?.trim() || "Member"))];
+  for (const rank of ranks) {
+    const defaults = defaultPermissionsForRank(rank);
+    await sql(
+      `insert into app_org_rank_permissions (
+         org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep,
+         can_view_members, can_manage_ranks
+       ) values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (org_sid, rank) do nothing`,
+      [
+        upper,
+        rank,
+        defaults.canManageStorage,
+        defaults.canManageCrafts,
+        defaults.canManageRep,
+        defaults.canViewMembers,
+        defaults.canManageRanks,
+      ],
+    );
+  }
+
+  const org = await getAppOrg(upper);
+  if (!org) return { ok: false, error: "Org init failed to persist." };
+  return {
+    ok: true,
+    org,
+    notice: `Initialized ${upper}: ${visible.length} public member${visible.length === 1 ? "" : "s"}, ${ranks.length} rank${ranks.length === 1 ? "" : "s"}.`,
+  };
+}
+
+/** Re-sync roster from RSI (same path as init); marks departed members. */
+export async function syncOrgMembers(
+  sid: string,
+): Promise<{ ok: true; notice: string } | { ok: false; error: string }> {
+  const result = await initializeOrg(sid);
+  if (!result.ok) return result;
+  return { ok: true, notice: result.notice.replace(/^Initialized/, "Synced") };
+}
+
+export async function saveRankPermissions(
+  sid: string,
+  rows: RankPermissionRow[],
+): Promise<{ ok: true; notice: string } | { ok: false; error: string }> {
+  const upper = sid.trim().toUpperCase();
+  const org = await getAppOrg(upper);
+  if (!org) return { ok: false, error: "Initialize the org before editing ranks." };
+  if (!rows.length) return { ok: false, error: "No ranks to save." };
+
+  let leaders = 0;
+  for (const row of rows) {
+    if (row.canManageRanks) leaders += 1;
+  }
+  if (leaders === 0) {
+    return { ok: false, error: "At least one rank must keep “manage ranks”." };
+  }
+
+  for (const row of rows) {
+    const rank = row.rank.trim();
+    if (!rank) continue;
+    await sql(
+      `insert into app_org_rank_permissions (
+         org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep,
+         can_view_members, can_manage_ranks
+       ) values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (org_sid, rank) do update set
+         can_manage_storage = excluded.can_manage_storage,
+         can_manage_crafts = excluded.can_manage_crafts,
+         can_manage_rep = excluded.can_manage_rep,
+         can_view_members = excluded.can_view_members,
+         can_manage_ranks = excluded.can_manage_ranks`,
+      [
+        upper,
+        rank,
+        row.canManageStorage,
+        row.canManageCrafts,
+        row.canManageRep,
+        row.canViewMembers,
+        row.canManageRanks,
+      ],
+    );
+  }
+  await sql(`update app_orgs set updated_at = now() where sid = $1`, [upper]);
+  return { ok: true, notice: `Saved rank permissions for ${upper}.` };
+}

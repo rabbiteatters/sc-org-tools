@@ -69,7 +69,7 @@ Optional. When the Discord variables below are set, members sign in with Discord
 | `DISCORD_CLIENT_SECRET` | yes | Discord application client secret |
 | `DISCORD_REDIRECT_URI` | yes | Full callback URL, e.g. `https://your-host/api/auth/discord/callback`. Must match the Discord portal exactly. Its origin is also used for cookie security (`https` gives `Secure` cookies) |
 | `SESSION_SECRET` | yes | Random string of at least 32 characters used to sign the session cookie (`openssl rand -base64 48`) |
-| `ORG_SID` | recommended | Your org's SID on RSI (the part after `/orgs/`). Without it, handle ownership is verified but org membership is not enforced |
+| `ORG_SID` | recommended | Default org SID on RSI (the part after `/orgs/`). Members can also pick from their RSI memberships; without a selected/default org, handle ownership is verified but membership is not enforced |
 | `ORG_SIDS` | no | Comma-separated SIDs if more than one org is set up for this app. When set, it replaces `ORG_SID` for membership and the Account org list |
 | `DISCORD_GUILD_ID` | no | If set, users must be in this Discord server; their roles are stored and the `guilds.members.read` scope is requested |
 | `ORG_CHECK_MAX_AGE_HOURS` | no | How old an org check may be before access is withheld until a re-check (default 168) |
@@ -94,8 +94,11 @@ For hosting behind Cloudflare on Oracle (e.g. `https://sc-org-tools.rabbiteatter
 
 1. **Discord login** (`/api/auth/discord/login`) with a state cookie; the session is an HMAC-signed httpOnly cookie valid for 7 days.
 2. **Handle ownership**: on `/account` the user enters their RSI handle and gets a one-time code (`SCORG-XXXXXXXX`, valid 24 hours). They paste it into their RSI profile bio, and the server fetches `https://robertsspaceindustries.com/citizens/<handle>` and looks for the code. One handle per Discord account and one Discord account per handle (case-insensitive).
-3. **Org check**: the profile's main org is compared with `ORG_SID`. If the main org is another one, the org's public member list (`/api/orgs/getOrgMembers`) is searched, which also finds affiliate members. Results: member (with rank when visible), not a member, hidden (the handle's org membership is redacted on RSI, so it cannot be confirmed; the user has to make it public), handle not found, RSI blocked the request, or RSI unavailable.
-4. **Re-check and unlink** are buttons on `/account`. Only definitive results are stored; transient errors never change a stored status.
+3. **Org list + select**: after verify, the public RSI organisations page is loaded and **Last checked** is stamped. The user picks an active org from that list (persisted as `selected_org_sid`). Membership is checked against the selected org (or `ORG_SID` when none is chosen yet).
+4. **Org init + ranks**: if the selected org is not set up yet, **Initialize** scrapes the public RSI member list into `app_orgs` / `app_org_members` and seeds per-rank permissions. Org leaders (ranks with “manage ranks”, or titles like Director) can edit those permissions on Account.
+5. **Re-check and unlink** are buttons on `/account`. Successful list refreshes re-stamp last-checked and drop orgs the user left. Only definitive membership results overwrite status; transient RSI errors do not.
+
+Apply migration `013_org_select_and_ranks.sql` (`npm run migrate`) for selected org + initialized org tables.
 
 RSI responses are cached (5 minutes, 1 minute for not-found), requests time out after 10 seconds, and there are global and per-user rate limits. The limiter is in memory, so limits apply per server instance. RSI can block datacenter IPs; the account page shows a clear "blocked" state if that happens.
 

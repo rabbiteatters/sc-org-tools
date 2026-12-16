@@ -3,17 +3,28 @@ import { takeToken } from "@/lib/rate-limit";
 import {
   bioHasCode,
   checkOrgMembership,
+  configuredOrgSid,
   evaluateOrg,
+  fetchCitizenOrganizations,
   fetchProfile,
   RSI_FAILURE_MESSAGES,
   type OrgCheck,
 } from "@/lib/rsi/client";
-import { HANDLE_PATTERN } from "@/lib/rsi/parse";
+import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
 import {
+  applyOrgListCheck,
   CODE_TTL_HOURS,
   newVerificationCode,
   type AccountRow,
 } from "./accounts";
+import {
+  canManageRanks,
+  getAppOrg,
+  initializeOrg,
+  permissionsForRank,
+  saveRankPermissions as persistRankPermissions,
+} from "./orgs";
+import type { RankPermissionRow } from "./org-permissions";
 
 export type LinkResult =
   | { ok: true; notice: string }
@@ -116,6 +127,15 @@ async function saveOrgCheck(row: AccountRow, check: OrgCheck): Promise<void> {
        where discord_id = $1`,
       [row.discord_id, check.status],
     );
+  } else if (check.status === "not_configured") {
+    // Still stamp last-checked so the Account UI never shows "never" after a
+    // successful verify when only the org list (not ORG_SID) was used.
+    await sql(
+      `update member_accounts
+       set org_checked_at = now(), updated_at = now()
+       where discord_id = $1`,
+      [row.discord_id],
+    );
   }
 }
 
@@ -133,7 +153,7 @@ export function describeOrgCheck(check: OrgCheck, sid: string | null): string {
     case "not_found":
       return RSI_FAILURE_MESSAGES.not_found;
     case "not_configured":
-      return "No organisation is configured on this server (ORG_SID), so only the handle is verified.";
+      return "No organisation is selected yet. Pick one from your RSI memberships.";
     default:
       return check.message;
   }
@@ -170,9 +190,10 @@ export async function verifyHandle(row: AccountRow, sid: string | null): Promise
       `update member_accounts
        set rsi_handle = $2, verification_code = null, verification_issued_at = null,
            handle_verified_at = now(), org_member = false, org_status = null,
-           org_rank = null, org_checked_at = null, updated_at = now()
+           org_rank = null, org_checked_at = null, selected_org_sid = $3,
+           updated_at = now()
        where discord_id = $1`,
-      [row.discord_id, canonical],
+      [row.discord_id, canonical, sid],
     );
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -180,17 +201,38 @@ export async function verifyHandle(row: AccountRow, sid: string | null): Promise
     }
     throw error;
   }
-  const check = await evaluateOrg(canonical, profile.value, { sid, fresh: true });
-  await saveOrgCheck(row, check);
-  return { ok: true, notice: `Handle ${canonical} verified. ${describeOrgCheck(check, sid)}` };
+
+  // Stamp last-checked from the public org list whenever it loads successfully.
+  const orgs = await fetchCitizenOrganizations(canonical, { fresh: true });
+  if (orgs.ok) {
+    const updated: AccountRow = {
+      ...row,
+      rsi_handle: canonical,
+      handle_verified_at: new Date().toISOString(),
+      selected_org_sid: sid,
+      verification_code: null,
+      verification_issued_at: null,
+    };
+    await applyOrgListCheck(updated, orgs.value);
+  } else {
+    const check = await evaluateOrg(canonical, profile.value, { sid, fresh: true });
+    await saveOrgCheck(row, check);
+  }
+
+  const check = sid
+    ? await evaluateOrg(canonical, profile.value, { sid, fresh: true })
+    : ({ status: "not_configured" } as OrgCheck);
+  if (sid) await saveOrgCheck(row, check);
+
+  return {
+    ok: true,
+    notice: `Handle ${canonical} verified. ${describeOrgCheck(check, sid)}`,
+  };
 }
 
 export async function recheckOrg(row: AccountRow, sid: string | null): Promise<LinkResult> {
   if (!row.handle_verified_at || !row.rsi_handle) {
     return { ok: false, error: "Verify your RSI handle first." };
-  }
-  if (!sid) {
-    return { ok: false, error: describeOrgCheck({ status: "not_configured" }, sid) };
   }
   const checkedAt = row.org_checked_at ? new Date(row.org_checked_at).getTime() : 0;
   const wait = recheckCooldownMs() - (Date.now() - checkedAt);
@@ -199,12 +241,153 @@ export async function recheckOrg(row: AccountRow, sid: string | null): Promise<L
   }
   const limited = throttle(row);
   if (limited) return limited;
-  const check = await checkOrgMembership(row.rsi_handle, { fresh: true });
-  await saveOrgCheck(row, check);
-  const message = describeOrgCheck(check, sid);
-  return check.status === "member" || check.status === "not_member"
+
+  const activeSid = sid ?? row.selected_org_sid;
+  if (activeSid && activeSid !== row.selected_org_sid) {
+    await sql(
+      `update member_accounts set selected_org_sid = $2, updated_at = now()
+       where discord_id = $1`,
+      [row.discord_id, activeSid],
+    );
+  }
+
+  // Always refresh the public org list and stamp last-checked on success.
+  const orgs = await fetchCitizenOrganizations(row.rsi_handle, { fresh: true });
+  if (orgs.ok) {
+    const next = await applyOrgListCheck(
+      { ...row, selected_org_sid: activeSid ?? row.selected_org_sid },
+      orgs.value,
+    );
+    if (!activeSid) {
+      return {
+        ok: true,
+        notice: next.org_member
+          ? `Confirmed: ${row.rsi_handle} — organisations refreshed from RSI.`
+          : `Confirmed: ${row.rsi_handle} organisations refreshed (none public).`,
+      };
+    }
+    const stillIn = orgs.value.some(
+      (org) =>
+        org.sid && org.sid.toUpperCase() === activeSid.toUpperCase() && !org.hidden,
+    );
+    if (!stillIn) {
+      return {
+        ok: true,
+        notice: `Confirmed: ${row.rsi_handle} is not listed in ${activeSid} on RSI.`,
+      };
+    }
+  }
+
+  if (!activeSid) {
+    await saveOrgCheck(row, { status: "not_configured" });
+    return { ok: true, notice: describeOrgCheck({ status: "not_configured" }, null) };
+  }
+
+  const profile = await fetchProfile(row.rsi_handle, { fresh: true });
+  if (!profile.ok) {
+    const failed = await checkOrgMembership(row.rsi_handle, { fresh: true });
+    await saveOrgCheck(row, failed);
+    return { ok: false, error: describeOrgCheck(failed, activeSid) };
+  }
+  const evaluated = await evaluateOrg(row.rsi_handle, profile.value, {
+    sid: activeSid,
+    fresh: true,
+  });
+  await saveOrgCheck(row, evaluated);
+  const message = describeOrgCheck(evaluated, activeSid);
+  return evaluated.status === "member" || evaluated.status === "not_member"
     ? { ok: true, notice: message }
     : { ok: false, error: message };
+}
+
+export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkResult> {
+  if (!row.handle_verified_at || !row.rsi_handle) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const sid = sidRaw.trim().toUpperCase();
+  if (!SID_PATTERN.test(sid)) {
+    return { ok: false, error: "Choose a valid organisation SID." };
+  }
+  const limited = throttle(row);
+  if (limited) return limited;
+
+  const orgs = await fetchCitizenOrganizations(row.rsi_handle, { fresh: false });
+  if (!orgs.ok) return { ok: false, error: orgs.message };
+  const hit = orgs.value.find(
+    (org) => org.sid && org.sid.toUpperCase() === sid && !org.hidden,
+  );
+  if (!hit) {
+    return {
+      ok: false,
+      error: `${row.rsi_handle} is not listed in ${sid} on RSI.`,
+    };
+  }
+
+  await sql(
+    `update member_accounts
+     set selected_org_sid = $2, org_member = true, org_status = 'member',
+         org_rank = $3, org_checked_at = now(), updated_at = now()
+     where discord_id = $1`,
+    [row.discord_id, sid, hit.rank],
+  );
+  const appOrg = await getAppOrg(sid);
+  return {
+    ok: true,
+    notice: appOrg
+      ? `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
+      : `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
+  };
+}
+
+export async function initSelectedOrg(row: AccountRow): Promise<LinkResult> {
+  if (!row.handle_verified_at || !row.rsi_handle) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const sid = row.selected_org_sid?.trim().toUpperCase() || configuredOrgSid();
+  if (!sid) {
+    return { ok: false, error: "Select an organisation first." };
+  }
+  if (!row.selected_org_sid) {
+    await sql(
+      `update member_accounts set selected_org_sid = $2, updated_at = now()
+       where discord_id = $1`,
+      [row.discord_id, sid],
+    );
+  }
+  if (!row.org_member) {
+    return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  }
+  const limited = throttle(row);
+  if (limited) return limited;
+
+  const orgs = await fetchCitizenOrganizations(row.rsi_handle);
+  const name =
+    orgs.ok
+      ? orgs.value.find((org) => org.sid?.toUpperCase() === sid)?.name ?? null
+      : null;
+  const result = await initializeOrg(sid, name);
+  return result.ok
+    ? { ok: true, notice: result.notice }
+    : { ok: false, error: result.error };
+}
+
+export async function updateRankPermissions(
+  row: AccountRow,
+  ranks: RankPermissionRow[],
+): Promise<LinkResult> {
+  const sid = row.selected_org_sid?.trim().toUpperCase();
+  if (!sid) return { ok: false, error: "Select an organisation first." };
+  if (!row.org_member) {
+    return { ok: false, error: "Only org members can change rank permissions." };
+  }
+  const perms = await permissionsForRank(sid, row.org_rank);
+  if (!canManageRanks(row.org_rank, perms)) {
+    return { ok: false, error: "Only org leaders can edit rank permissions." };
+  }
+  const result = await persistRankPermissions(sid, ranks);
+  return result.ok
+    ? { ok: true, notice: result.notice }
+    : { ok: false, error: result.error };
 }
 
 export async function unlinkHandle(row: AccountRow): Promise<LinkResult> {
@@ -212,7 +395,8 @@ export async function unlinkHandle(row: AccountRow): Promise<LinkResult> {
     `update member_accounts
      set rsi_handle = null, verification_code = null, verification_issued_at = null,
          handle_verified_at = null, org_member = false, org_status = null,
-         org_rank = null, org_checked_at = null, updated_at = now()
+         org_rank = null, org_checked_at = null, selected_org_sid = null,
+         updated_at = now()
      where discord_id = $1`,
     [row.discord_id],
   );

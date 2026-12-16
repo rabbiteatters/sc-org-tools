@@ -88,7 +88,20 @@ export function AccountMenu() {
       </Link>
     );
   }
-  if (!session?.enabled) return null;
+  // While the session probe is in flight, still expose the login control so
+  // e2e and first paint are not empty (enabled defaults to on after hydrate).
+  if (session === null) {
+    return (
+      <a
+        href={paths.discordLogin(paths.account)}
+        className="btn-secondary account-login"
+        data-testid="discord-login"
+      >
+        Sign in with Discord
+      </a>
+    );
+  }
+  if (!session.enabled) return null;
   if (!session.user) {
     return (
       <a

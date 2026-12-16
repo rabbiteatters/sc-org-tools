@@ -16,6 +16,10 @@ import {
   parseProfile,
 } from "../src/lib/rsi/parse.ts";
 import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
+import {
+  defaultPermissionsForRank,
+  isLeaderRankName,
+} from "../src/lib/auth/org-permissions.ts";
 import { membersHtml, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs";
 
 // Profile: public main org, bio with entities and markup.
@@ -115,11 +119,22 @@ assert.ok(!looksBlocked(profileHtml({ handle: "Pilot_One" })));
   assert.ok(third.retryAfterSeconds >= 1);
 }
 
-// Migration 010 on PGlite.
+assert.equal(isLeaderRankName("Director"), true);
+assert.equal(isLeaderRankName("Captain"), false);
+assert.equal(defaultPermissionsForRank("Director").canManageRanks, true);
+assert.equal(defaultPermissionsForRank("Member").canManageStorage, true);
+
+// Migrations through 014 on PGlite (idempotent re-apply of auth/visibility).
 {
+  const { readdir } = await import("node:fs/promises");
   const db = new PGlite();
+  const files = (await readdir("migrations")).filter((f) => f.endsWith(".sql")).sort();
+  for (const file of files) {
+    await db.exec(await readFile(`migrations/${file}`, "utf8"));
+  }
   await db.exec(await readFile("migrations/010_create_member_accounts.sql", "utf8"));
-  await db.exec(await readFile("migrations/010_create_member_accounts.sql", "utf8"));
+  await db.exec(await readFile("migrations/013_org_select_and_ranks.sql", "utf8"));
+  await db.exec(await readFile("migrations/014_entry_visibility.sql", "utf8"));
   const insert = (id, discord, handle, verified = false) =>
     db.query(
       `insert into member_accounts (id, discord_id, discord_username, rsi_handle, handle_verified_at)
@@ -139,9 +154,35 @@ assert.ok(!looksBlocked(profileHtml({ handle: "Pilot_One" })));
     /check/i,
     "a verified account needs a handle",
   );
-  const row = (await db.query("select org_member, discord_roles from member_accounts where id = '1'")).rows[0];
+  const row = (await db.query("select org_member, discord_roles, selected_org_sid from member_accounts where id = '1'")).rows[0];
   assert.equal(row.org_member, false);
+  assert.equal(row.selected_org_sid, null);
   assert.deepEqual(row.discord_roles, []);
+  await db.query(
+    `insert into app_orgs (sid, name) values ('TESTORG', 'Test Org')`,
+  );
+  await db.query(
+    `insert into app_org_members (org_sid, rsi_handle, rank, main)
+     values ('TESTORG', 'Pilot_One', 'Captain', true)`,
+  );
+  await db.query(
+    `insert into app_org_rank_permissions
+       (org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep, can_view_members, can_manage_ranks)
+     values ('TESTORG', 'Captain', true, true, true, true, false)`,
+  );
+  const perms = (
+    await db.query(`select can_manage_ranks from app_org_rank_permissions where org_sid = 'TESTORG'`)
+  ).rows[0];
+  assert.equal(perms.can_manage_ranks, false);
+  await db.query(
+    `insert into mining_entries (id, material_name, quantity, quality, owner_discord_id, visibility, shared_org_sids)
+     values ('m1', 'Quantanium', 1, 50, 'd1', 'shared', array['TESTORG'])`,
+  );
+  const vis = (
+    await db.query(`select visibility, shared_org_sids[1] as sid from mining_entries where id = 'm1'`)
+  ).rows[0];
+  assert.equal(vis.visibility, "shared");
+  assert.equal(vis.sid, "TESTORG");
 }
 
 console.log("smoke-rsi: ok");

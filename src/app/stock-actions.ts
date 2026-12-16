@@ -32,6 +32,8 @@ export async function addStockItemAction(
 ): Promise<ActionResult> {
   try {
     await requireHoldingAccess();
+    const { visibilityFromForm } = await import("@/lib/auth/visibility");
+    const visibility = visibilityFromForm(formData);
     await createStockItem({
       itemName: String(formData.get("itemName") ?? ""),
       category: String(formData.get("category") ?? "loot") as StockCategory,
@@ -39,6 +41,8 @@ export async function addStockItemAction(
       holderId: String(formData.get("holderId") ?? "") || null,
       shared: formData.get("shared") === "on",
       notes: String(formData.get("notes") ?? ""),
+      visibility: visibility.visibility,
+      sharedOrgSids: visibility.sharedOrgSids,
     });
     refresh();
     return { ok: true };

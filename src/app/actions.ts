@@ -33,7 +33,14 @@ export async function addMiningRunAction(
   input: MiningRunInput,
 ): Promise<ActionResult> {
   try {
-    await createMiningRun(input);
+    const { currentVisibilityContext } = await import("@/lib/auth/visibility");
+    const ctx = await currentVisibilityContext();
+    await createMiningRun({
+      ...input,
+      ownerDiscordId: input.ownerDiscordId ?? ctx.discordId,
+      visibility: input.visibility ?? ctx.defaultShare.visibility,
+      sharedOrgSids: input.sharedOrgSids ?? ctx.defaultShare.sharedOrgSids,
+    });
     refresh();
     return { ok: true };
   } catch (error) {

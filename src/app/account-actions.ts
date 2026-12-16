@@ -5,11 +5,15 @@ import { currentAccount } from "@/lib/auth/accounts";
 import { authEnabled } from "@/lib/auth/config";
 import {
   claimHandle,
+  initSelectedOrg,
   recheckOrg,
+  selectOrg,
   unlinkHandle,
+  updateRankPermissions,
   verifyHandle,
   type LinkResult,
 } from "@/lib/auth/linking";
+import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { paths } from "@/lib/app-paths";
 import { resolveOrgSid } from "@/lib/org-sid";
@@ -46,6 +50,25 @@ export async function verifyHandleAction(formData?: FormData): Promise<ActionRes
 export async function recheckOrgAction(formData?: FormData): Promise<ActionResult> {
   const sid = resolveOrgSid(formData ? String(formData.get("orgSid") ?? "") : "");
   return withAccount((row) => recheckOrg(row, sid));
+}
+
+export async function selectOrgAction(formData: FormData): Promise<ActionResult> {
+  return withAccount((row) => selectOrg(row, String(formData.get("orgSid") ?? "")));
+}
+
+export async function initOrgAction(): Promise<ActionResult> {
+  return withAccount((row) => initSelectedOrg(row));
+}
+
+export async function saveRankPermissionsAction(formData: FormData): Promise<ActionResult> {
+  const raw = String(formData.get("ranks") ?? "");
+  let ranks: RankPermissionRow[] = [];
+  try {
+    ranks = JSON.parse(raw) as RankPermissionRow[];
+  } catch {
+    return { ok: false, error: "Invalid rank permissions payload." };
+  }
+  return withAccount((row) => updateRankPermissions(row, ranks));
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {

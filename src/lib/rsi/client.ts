@@ -139,6 +139,52 @@ export async function fetchProfile(
 
 type MemberLookup = { found: boolean; rank: string | null };
 
+type OrgMembersPage = {
+  members: ReturnType<typeof parseOrgMembers>;
+  totalRows: number | null;
+};
+
+async function fetchOrgMembersPage(
+  sid: string,
+  options: { search?: string; page?: number; pagesize?: number },
+): Promise<RsiResult<OrgMembersPage>> {
+  const page = options.page ?? 1;
+  const pagesize = options.pagesize ?? 32;
+  const response = await rsiRequest("/api/orgs/getOrgMembers", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      symbol: sid,
+      search: options.search ?? "",
+      pagesize,
+      page,
+    }),
+  });
+  if (!response.ok) return fail(response.failure);
+  let body: {
+    success?: number;
+    data?: { html?: string; totalrows?: number } | null;
+  };
+  try {
+    body = JSON.parse(response.text);
+  } catch {
+    return fail("unavailable");
+  }
+  if (body.success !== 1 || !body.data || typeof body.data.html !== "string") {
+    return fail("unavailable");
+  }
+  return {
+    ok: true,
+    value: {
+      members: parseOrgMembers(body.data.html),
+      totalRows:
+        typeof body.data.totalrows === "number" && Number.isFinite(body.data.totalrows)
+          ? body.data.totalrows
+          : null,
+    },
+  };
+}
+
 /**
  * Looks the handle up in the organisation's public member list. Members who
  * redacted their membership are listed as blank rows, so they never match.
@@ -151,22 +197,9 @@ async function fetchOrgMember(
   const key = `${sid.toLowerCase()}:${handle.toLowerCase()}`;
   const hit = memberCache.get(key);
   if (!fresh && hit && hit.expires > Date.now()) return hit.value;
-  const response = await rsiRequest("/api/orgs/getOrgMembers", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ symbol: sid, search: handle, pagesize: 32, page: 1 }),
-  });
-  if (!response.ok) return fail(response.failure);
-  let body: { success?: number; data?: { html?: string } | null };
-  try {
-    body = JSON.parse(response.text);
-  } catch {
-    return fail("unavailable");
-  }
-  if (body.success !== 1 || !body.data || typeof body.data.html !== "string") {
-    return fail("unavailable");
-  }
-  const match = parseOrgMembers(body.data.html).find(
+  const page = await fetchOrgMembersPage(sid, { search: handle, page: 1, pagesize: 32 });
+  if (!page.ok) return fail(page.failure);
+  const match = page.value.members.find(
     (member) => !member.hidden && member.nick.toLowerCase() === handle.toLowerCase(),
   );
   const result: RsiResult<MemberLookup> = {
@@ -176,6 +209,46 @@ async function fetchOrgMember(
   memberCache.set(key, { value: result, expires: Date.now() + MEMBER_TTL_MS });
   if (memberCache.size > 500) memberCache.delete(memberCache.keys().next().value as string);
   return result;
+}
+
+const ALL_MEMBERS_TTL_MS = MEMBER_TTL_MS;
+const allMembersCache = new Map<string, Cached<ReturnType<typeof parseOrgMembers>>>();
+
+/**
+ * Full public member roster for an org (paginated RSI getOrgMembers).
+ * Used when initializing an org in the app.
+ */
+export async function fetchAllOrgMembers(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<ReturnType<typeof parseOrgMembers>>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = allMembersCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+
+  const pagesize = 32;
+  const all: ReturnType<typeof parseOrgMembers> = [];
+  let page = 1;
+  for (;;) {
+    const result = await fetchOrgMembersPage(sid, { search: "", page, pagesize });
+    if (!result.ok) {
+      if (page === 1) return fail(result.failure);
+      break;
+    }
+    all.push(...result.value.members);
+    if (result.value.members.length < pagesize) break;
+    if (result.value.totalRows !== null && all.length >= result.value.totalRows) break;
+    page += 1;
+    if (page > 100) break;
+  }
+
+  const value: RsiResult<ReturnType<typeof parseOrgMembers>> = { ok: true, value: all };
+  allMembersCache.set(key, { value, expires: Date.now() + ALL_MEMBERS_TTL_MS });
+  if (allMembersCache.size > 100) {
+    allMembersCache.delete(allMembersCache.keys().next().value as string);
+  }
+  return value;
 }
 
 export type OrgCheck =
@@ -277,9 +350,13 @@ export function bioHasCode(bio: string | null, code: string): boolean {
   return squash(bio).includes(squash(code));
 }
 
+/** Cadence for successful RSI profile / org-list cache entries. */
+export const RSI_SUCCESS_TTL_MS = PROFILE_TTL_MS;
+
 /** Test hook: forget cached RSI responses. */
 export function clearRsiCache(): void {
   profileCache.clear();
   memberCache.clear();
   organizationsCache.clear();
+  allMembersCache.clear();
 }

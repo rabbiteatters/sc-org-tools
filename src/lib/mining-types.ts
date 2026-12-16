@@ -37,6 +37,11 @@ export type MiningEntry = {
   holder_id?: string | null;
   /** Holder offers it to other guild members. */
   shared?: boolean;
+  /** Discord id of the member who created the entry. Null = legacy open. */
+  owner_discord_id?: string | null;
+  /** private = owner only; shared = listed shared_org_sids. */
+  visibility?: "private" | "shared";
+  shared_org_sids?: string[] | null;
   mined_at: string;
   created_at: string;
   updated_at: string;
@@ -70,6 +75,9 @@ export type MiningRunInput = {
   notes?: string;
   minedAt?: string;
   lots: MiningLotInput[];
+  visibility?: "private" | "shared";
+  sharedOrgSids?: string[];
+  ownerDiscordId?: string | null;
 };
 
 /** A saved entry: its lots plus the fields they share. */

@@ -5,6 +5,7 @@ import { useRouter as useNextRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
   logoutAction,
+  selectOrgAction,
   startHandleClaimAction,
   verifyHandleAction,
   type ActionResult,
@@ -17,6 +18,7 @@ import {
   claimLandingHandle,
   getLandingAuth,
   setGuestOrg,
+  setLandingOrgSid,
   signInLandingDemo,
   signOutLandingDemo,
   verifyLandingHandle,
@@ -53,6 +55,12 @@ function VerifiedLanding({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- verify identity only
   }, [auth.handleVerified, auth.rsiHandle]);
 
+  const [orgSid, setOrgSid] = useState(auth.orgSid ?? "");
+
+  useEffect(() => {
+    setOrgSid(auth.orgSid ?? "");
+  }, [auth.orgSid]);
+
   return (
     <div className="landing-auth" data-testid="landing-verified">
       <p className="landing-auth-status">
@@ -82,6 +90,30 @@ function VerifiedLanding({
           </>
         ) : null}
       </p>
+      {auth.orgs.length > 0 ? (
+        <label className="field landing-org-field">
+          <span>Active organisation</span>
+          <select
+            className="account-org-select"
+            data-testid="landing-org-select"
+            value={orgSid}
+            onChange={(event) => {
+              const next = event.target.value;
+              setOrgSid(next);
+              onOrgs(setLandingOrgSid(next || null));
+            }}
+          >
+            <option value="">Select an org…</option>
+            {auth.orgs.map((org) => (
+              <option key={org.sid} value={org.sid}>
+                {org.name ?? org.sid}
+                {org.main ? " (main)" : ""}
+                {org.rank ? ` · ${org.rank}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <div className="landing-actions">
         <Link
           href={paths.preview}
@@ -240,6 +272,7 @@ function StaticLandingVerify() {
     orgsHandle: null,
     orgsError: null,
     orgsFetchedAt: null,
+    appOrgs: {},
   }));
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);
@@ -452,6 +485,7 @@ function SignedInVerify({ state }: { state: AccountState }) {
   const code = account.verificationCode;
 
   if (account.handleVerified && account.rsiHandle) {
+    const orgs = account.orgs ?? [];
     return (
       <div className="landing-auth" data-testid="landing-verified">
         <p className="landing-auth-status">
@@ -459,7 +493,40 @@ function SignedInVerify({ state }: { state: AccountState }) {
           <strong data-testid="landing-display-name">{account.rsiHandle}</strong>
           {" · "}
           <span className="badge badge-accent">Verified</span>
+          {orgs.length > 0 ? (
+            <>
+              {" · "}
+              <span data-testid="landing-org-count">
+                {orgs.length} org{orgs.length === 1 ? "" : "s"} from RSI
+              </span>
+            </>
+          ) : null}
         </p>
+        {orgs.length > 0 ? (
+          <label className="field landing-org-field">
+            <span>Active organisation</span>
+            <select
+              className="account-org-select"
+              data-testid="landing-org-select"
+              defaultValue={account.selectedOrgSid ?? state.orgSid ?? ""}
+              disabled={pending}
+              onChange={(event) => {
+                const data = new FormData();
+                data.set("orgSid", event.target.value);
+                run(() => selectOrgAction(data));
+              }}
+            >
+              <option value="">Select an org…</option>
+              {orgs.map((org) => (
+                <option key={org.sid} value={org.sid}>
+                  {org.name ?? org.sid}
+                  {org.main ? " (main)" : ""}
+                  {org.rank ? ` · ${org.rank}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <div className="landing-actions">
           <Link
             href={paths.preview}
@@ -588,48 +655,262 @@ function SignedInVerify({ state }: { state: AccountState }) {
   );
 }
 
+function formatSince(iso: string | null | undefined): string {
+  if (!iso) return "your first visit";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "a while ago";
+  const seconds = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+/** Scaffold: temporary user+password accounts are not wired to the Discord session yet. */
+function TempAccountScaffold() {
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <form
+      className="landing-form landing-temp-form"
+      data-testid="landing-temp-login"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setMessage(
+          "Temporary accounts are not connected yet — use Discord for a permanent login, or Try preview.",
+        );
+      }}
+    >
+      <p className="landing-auth-status">
+        <strong>Temporary account</strong> — local user id + password for a short session.
+        Not linked to Discord; data may not carry across devices.
+      </p>
+      <label className="field">
+        <span>User id</span>
+        <input
+          name="tempUserId"
+          autoComplete="username"
+          placeholder="e.g. pilot42"
+          data-testid="landing-temp-user"
+        />
+      </label>
+      <label className="field">
+        <span>Password</span>
+        <input
+          name="tempPassword"
+          type="password"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          data-testid="landing-temp-password"
+        />
+      </label>
+      <div className="landing-actions">
+        <button type="submit" className="btn-secondary landing-cta" data-testid="landing-temp-submit">
+          Continue with temporary account
+        </button>
+      </div>
+      {message ? (
+        <p className="landing-note" role="status" data-testid="landing-temp-note">
+          {message}
+        </p>
+      ) : (
+        <p className="landing-note">
+          Password login needs a dedicated store and session subject (not Discord id). UI is ready;
+          backend wiring is still outstanding.
+        </p>
+      )}
+    </form>
+  );
+}
+
 function SignInGate({ state }: { state: AccountState }) {
   return (
     <div className="landing-auth" data-testid="landing-sign-in">
-      <div className="landing-actions">
-        {state.enabled ? (
-          <a
-            href={paths.discordLogin(paths.landing)}
-            className="btn-primary landing-cta"
-            data-testid="landing-discord-login"
-          >
-            Sign in with Discord
-          </a>
-        ) : (
-          <p className="landing-note" data-testid="landing-auth-disabled">
-            Discord login is not configured on this server.
+      <div className="landing-signin-grid">
+        <div className="landing-signin-panel" data-testid="landing-discord-panel">
+          <p className="landing-auth-status">
+            <strong>Permanent account</strong> — Discord identifies you; then verify your RSI
+            handle. Recommended for org tools and shared storage.
           </p>
-        )}
+          <div className="landing-actions">
+            {state.enabled ? (
+              <a
+                href={paths.discordLogin(paths.landing)}
+                className="btn-primary landing-cta"
+                data-testid="landing-discord-login"
+              >
+                Sign in with Discord
+              </a>
+            ) : (
+              <p className="landing-note" data-testid="landing-auth-disabled">
+                Discord login is not configured on this server.
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="landing-signin-panel landing-signin-panel-muted">
+          <TempAccountScaffold />
+        </div>
+      </div>
+      <div className="landing-actions">
         {PREVIEW ? (
           <GuestOrgOpen />
         ) : (
           <Link
             href={paths.preview}
-            className="btn-secondary landing-cta"
+            className="btn-ghost landing-cta"
             data-testid="landing-enter-preview"
           >
-            Try preview
+            Try preview without signing in
           </Link>
         )}
       </div>
-      {state.enabled ? (
-        <p className="landing-note">
-          After Discord, enter your RSI handle to get a one-time bio verification
-          code. Without Discord, Try preview asks for your organisation name.
-        </p>
-      ) : (
-        <p className="landing-note">
-          Discord is unavailable here — enter an organisation name to open the
-          browser-only tools.
-        </p>
-      )}
     </div>
   );
+}
+
+function WelcomeBack({
+  name,
+  previousLoginAt,
+  onDone,
+}: {
+  name: string;
+  previousLoginAt: string | null | undefined;
+  onDone: () => void;
+}) {
+  useEffect(() => {
+    const timer = window.setTimeout(onDone, 2200);
+    return () => window.clearTimeout(timer);
+  }, [onDone]);
+
+  return (
+    <div className="landing-welcome" data-testid="landing-welcome">
+      <p className="landing-welcome-title">Welcome back, {name}</p>
+      <p className="landing-welcome-meta">
+        {previousLoginAt
+          ? `Last login ${formatSince(previousLoginAt)}`
+          : "Good to have you here"}
+      </p>
+    </div>
+  );
+}
+
+function LandingHome({ state }: { state: AccountState }) {
+  const account = state.account!;
+  const { pending, message, run } = useLandingAction(Boolean(state.demo));
+  const orgs = account.orgs ?? [];
+  const name =
+    account.rsiHandle ?? account.globalName ?? account.username ?? "pilot";
+
+  return (
+    <div className="landing-home" data-testid="landing-home">
+      <dl className="landing-home-facts" data-testid="landing-user-info">
+        <div>
+          <dt>Display name</dt>
+          <dd data-testid="landing-display-name">{name}</dd>
+        </div>
+        <div>
+          <dt>RSI handle</dt>
+          <dd>{account.rsiHandle ?? "Not verified yet"}</dd>
+        </div>
+        <div>
+          <dt>Account</dt>
+          <dd>{account.accountKind === "temporary" ? "Temporary" : "Discord"}</dd>
+        </div>
+        <div>
+          <dt>Last login</dt>
+          <dd>{formatSince(account.previousLoginAt ?? account.lastLoginAt)}</dd>
+        </div>
+      </dl>
+      {account.handleVerified && orgs.length > 0 ? (
+        <label className="field landing-org-field">
+          <span>Active organisation</span>
+          <select
+            className="account-org-select"
+            data-testid="landing-org-select"
+            defaultValue={account.selectedOrgSid ?? state.orgSid ?? ""}
+            disabled={pending}
+            onChange={(event) => {
+              const data = new FormData();
+              data.set("orgSid", event.target.value);
+              run(() => selectOrgAction(data));
+            }}
+          >
+            <option value="">Select an org…</option>
+            {orgs.map((org) => (
+              <option key={org.sid} value={org.sid}>
+                {org.name ?? org.sid}
+                {org.main ? " (main)" : ""}
+                {org.rank ? ` · ${org.rank}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <div className="landing-actions">
+        <Link
+          href={paths.preview}
+          className="btn-primary landing-cta"
+          data-testid="landing-enter-tools"
+        >
+          Open tools
+        </Link>
+        <Link href={paths.account} className="btn-secondary landing-cta">
+          Account
+        </Link>
+        <button
+          type="button"
+          className="btn-ghost landing-cta"
+          data-testid="landing-sign-out"
+          disabled={pending}
+          onClick={() => run(() => logoutAction())}
+        >
+          Sign out
+        </button>
+      </div>
+      <Message message={message} />
+    </div>
+  );
+}
+
+function SignedInLanding({ state }: { state: AccountState }) {
+  const account = state.account!;
+  const name =
+    account.rsiHandle ?? account.globalName ?? account.username ?? "pilot";
+  const [phase, setPhase] = useState<"welcome" | "home">(() => {
+    if (typeof window === "undefined") return "welcome";
+    try {
+      return sessionStorage.getItem("sc-landing-welcome") === account.discordId
+        ? "home"
+        : "welcome";
+    } catch {
+      return "welcome";
+    }
+  });
+
+  if (phase === "welcome") {
+    return (
+      <WelcomeBack
+        name={name}
+        previousLoginAt={account.previousLoginAt}
+        onDone={() => {
+          try {
+            sessionStorage.setItem("sc-landing-welcome", account.discordId);
+          } catch {
+            // ignore
+          }
+          setPhase("home");
+        }}
+      />
+    );
+  }
+
+  if (!account.handleVerified) {
+    return <SignedInVerify state={state} />;
+  }
+  return <LandingHome state={state} />;
 }
 
 export function LandingPage({ state }: { state: AccountState }) {
@@ -642,14 +923,13 @@ export function LandingPage({ state }: { state: AccountState }) {
       <section className="landing-hero">
         <h1 className="landing-brand">SC Org Tools</h1>
         <p className="landing-lead">
-          Sign in with Discord, then verify your RSI handle — that handle is your
-          name in the tools — or open the browser-only preview with an
-          organisation name.
+          Sign in for a permanent Discord account or a temporary user id, verify your RSI
+          handle, then pick an organisation and open the tools.
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />
         ) : state.account ? (
-          <SignedInVerify state={state} />
+          <SignedInLanding state={state} />
         ) : (
           <SignInGate state={state} />
         )}

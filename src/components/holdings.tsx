@@ -9,6 +9,8 @@ import {
   setHoldingAction,
 } from "@/app/stock-actions";
 import { useHoldingAccess } from "@/components/holding-access";
+import { VisibilityFields } from "@/components/visibility-fields";
+import type { AccountOrg } from "@/lib/auth/account-types";
 import type { Crewmate } from "@/lib/faction-types";
 import type { Holding, StockCategory } from "@/lib/stock-types";
 import { useRouter } from "@/lib/use-router";
@@ -218,11 +220,15 @@ export function AddStockForm({
   itemName,
   suggestions,
   crewmates,
+  orgs = [],
+  selectedOrgSid = null,
 }: {
   category: StockCategory;
   itemName?: string;
   suggestions?: string[];
   crewmates: Crewmate[];
+  orgs?: AccountOrg[];
+  selectedOrgSid?: string | null;
 }) {
   const { pending: busy, error, run } = useAction();
   const { canManage, reason } = useHoldingAccess();
@@ -287,6 +293,12 @@ export function AddStockForm({
           Share with other guild members (needs a holder)
         </label>
       </div>
+      <VisibilityFields
+        orgs={orgs}
+        selectedOrgSid={selectedOrgSid}
+        defaultVisibility={selectedOrgSid ? "shared" : "private"}
+        defaultSharedOrgSids={selectedOrgSid ? [selectedOrgSid] : []}
+      />
       {error ? <p className="form-error">{error}</p> : null}
       <div className="form-actions">
         <button

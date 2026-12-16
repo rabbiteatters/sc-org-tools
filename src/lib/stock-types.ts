@@ -19,6 +19,9 @@ export type StockItem = {
   /** Craft that produced this line, removed together with that craft. */
   craft_id: string | null;
   notes: string | null;
+  owner_discord_id?: string | null;
+  visibility?: "private" | "shared";
+  shared_org_sids?: string[] | null;
   created_at: string;
   updated_at: string;
 };
@@ -30,6 +33,9 @@ export type StockItemInput = {
   holderId?: string | null;
   shared?: boolean;
   notes?: string;
+  visibility?: "private" | "shared";
+  sharedOrgSids?: string[];
+  ownerDiscordId?: string | null;
 };
 
 /** Which table a holding lives in. */

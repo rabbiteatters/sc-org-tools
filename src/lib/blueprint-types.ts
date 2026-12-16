@@ -39,6 +39,9 @@ export type CraftCompletion = {
   quantity: number;
   notes: string | null;
   completed_at: string;
+  owner_discord_id?: string | null;
+  visibility?: "private" | "shared";
+  shared_org_sids?: string[] | null;
 };
 
 export type BlueprintInput = {
