@@ -58,11 +58,6 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
                 </Link>
               </li>
             ))}
-          <li>
-            <Link href={paths.profile} className="btn-ghost home-tool-link">
-              Profile
-            </Link>
-          </li>
         </ul>
       </Panel>
     </div>

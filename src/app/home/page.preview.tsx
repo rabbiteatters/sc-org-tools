@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
-import { paths, TOOL_NAV } from "@/lib/app-paths";
+import { TOOL_NAV } from "@/lib/app-paths";
 import { getLandingAuth } from "@/preview/landing-auth";
 
 export default function PreviewHomePage() {
@@ -35,11 +35,6 @@ export default function PreviewHomePage() {
               </Link>
             </li>
           ))}
-          <li>
-            <Link href={paths.profile} className="btn-ghost home-tool-link">
-              Profile
-            </Link>
-          </li>
         </ul>
       </Panel>
     </div>
