@@ -6,9 +6,8 @@ import type { AccountState } from "@/lib/auth/account-types";
 import {
   accountStateFromLanding,
   getLandingAuth,
-  saveLandingOrgs,
 } from "@/preview/landing-auth";
-import { fetchPreviewCitizenOrgs } from "@/preview/rsi-orgs";
+import { loadOrgsForVerifiedHandle } from "@/preview/load-orgs";
 
 function readState(extra: Partial<AccountState> = {}): AccountState {
   return { ...accountStateFromLanding(getLandingAuth()), ...extra };
@@ -37,24 +36,18 @@ export default function PreviewAccountPage() {
   useEffect(() => {
     const auth = getLandingAuth();
     if (!auth.signedIn || !auth.handleVerified || !auth.rsiHandle) return;
-    // Only auto-fetch once per verify; re-check / onRefresh forces another load.
+    // Re-check clears orgsFetchedAt; otherwise load once per verify.
     if (auth.orgsFetchedAt) return;
 
     let cancelled = false;
     reload({ orgsLoading: true, orgsError: null });
-    void fetchPreviewCitizenOrgs(auth.rsiHandle, auth.orgSid).then((result) => {
-      if (cancelled) return;
-      if (result.ok) {
-        saveLandingOrgs(result.orgs, null);
-      } else {
-        saveLandingOrgs([], result.error);
-      }
-      reload({ orgsLoading: false });
+    void loadOrgsForVerifiedHandle(auth).then(() => {
+      if (!cancelled) reload({ orgsLoading: false });
     });
     return () => {
       cancelled = true;
     };
-  }, [state.account?.rsiHandle, state.account?.handleVerified]);
+  }, [state.account?.rsiHandle, state.account?.handleVerified, state.account?.orgCheckedAt]);
 
   return (
     <AccountView
@@ -66,9 +59,7 @@ export default function PreviewAccountPage() {
           return;
         }
         reload({ orgsLoading: true, orgsError: null });
-        void fetchPreviewCitizenOrgs(auth.rsiHandle, auth.orgSid).then((result) => {
-          if (result.ok) saveLandingOrgs(result.orgs, null);
-          else saveLandingOrgs([], result.error);
+        void loadOrgsForVerifiedHandle({ ...auth, orgsFetchedAt: null }).then(() => {
           reload({ orgsLoading: false });
         });
       }}

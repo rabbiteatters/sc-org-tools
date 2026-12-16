@@ -22,8 +22,88 @@ import {
   verifyLandingHandle,
   type LandingAuthState,
 } from "@/preview/landing-auth";
+import { loadOrgsForVerifiedHandle } from "@/preview/load-orgs";
 
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
+
+/** Verified landing chip: keep trying to load RSI orgs for the handle. */
+function VerifiedLanding({
+  auth,
+  pending,
+  message,
+  onSignOut,
+  onOrgs,
+}: {
+  auth: LandingAuthState;
+  pending: boolean;
+  message: { kind: "ok" | "error"; text: string } | null;
+  onSignOut: () => void;
+  onOrgs: (state: LandingAuthState) => void;
+}) {
+  useEffect(() => {
+    if (!auth.handleVerified || !auth.rsiHandle || auth.orgsFetchedAt) return;
+    let cancelled = false;
+    void loadOrgsForVerifiedHandle(auth).then((next) => {
+      if (!cancelled) onOrgs(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally key off verify + fetch stamp only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- avoid re-fetch loops
+  }, [auth.handleVerified, auth.rsiHandle, auth.orgsFetchedAt]);
+
+  return (
+    <div className="landing-auth" data-testid="landing-verified">
+      <p className="landing-auth-status">
+        Signed in as <strong>{auth.username}</strong>
+        {" · "}
+        <strong>{auth.rsiHandle}</strong> verified
+        {auth.orgs.length > 0 ? (
+          <>
+            {" · "}
+            <span data-testid="landing-org-count">
+              {auth.orgs.length} org{auth.orgs.length === 1 ? "" : "s"} from RSI
+            </span>
+          </>
+        ) : auth.orgsError ? (
+          <>
+            {" · "}
+            <span className="landing-note" data-testid="landing-orgs-error">
+              {auth.orgsError}
+            </span>
+          </>
+        ) : !auth.orgsFetchedAt ? (
+          <>
+            {" · "}
+            <span className="landing-note" data-testid="landing-orgs-loading">
+              Loading orgs from RSI…
+            </span>
+          </>
+        ) : null}
+      </p>
+      <div className="landing-actions">
+        <Link
+          href={paths.preview}
+          className="btn-primary landing-cta"
+          data-testid="landing-enter-tools"
+        >
+          Open tools
+        </Link>
+        <button
+          type="button"
+          className="btn-ghost landing-cta"
+          data-testid="landing-sign-out"
+          disabled={pending}
+          onClick={onSignOut}
+        >
+          Sign out
+        </button>
+      </div>
+      <Message message={message} />
+    </div>
+  );
+}
 
 /** Collect organisation name before opening tools without Discord. */
 function GuestOrgOpen() {
@@ -227,36 +307,17 @@ function StaticLandingVerify() {
 
   if (auth.handleVerified && auth.rsiHandle) {
     return (
-      <div className="landing-auth" data-testid="landing-verified">
-        <p className="landing-auth-status">
-          Signed in as <strong>{auth.username}</strong>
-          {" · "}
-          <strong>{auth.rsiHandle}</strong> verified
-        </p>
-        <div className="landing-actions">
-          <Link
-            href={paths.preview}
-            className="btn-primary landing-cta"
-            data-testid="landing-enter-tools"
-          >
-            Open tools
-          </Link>
-          <button
-            type="button"
-            className="btn-ghost landing-cta"
-            data-testid="landing-sign-out"
-            disabled={pending}
-            onClick={() => {
-              setPending(true);
-              apply(signOutLandingDemo());
-              setPending(false);
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-        <Message message={message} />
-      </div>
+      <VerifiedLanding
+        auth={auth}
+        pending={pending}
+        message={message}
+        onSignOut={() => {
+          setPending(true);
+          apply(signOutLandingDemo());
+          setPending(false);
+        }}
+        onOrgs={(next) => setAuth(next)}
+      />
     );
   }
 
@@ -341,7 +402,13 @@ function StaticLandingVerify() {
               data-testid="landing-verify-handle"
               onClick={() => {
                 setPending(true);
-                apply(verifyLandingHandle());
+                const result = verifyLandingHandle();
+                apply(result);
+                if (result.ok && result.state.handleVerified && result.state.rsiHandle) {
+                  void loadOrgsForVerifiedHandle(result.state).then((next) => {
+                    setAuth(next);
+                  });
+                }
                 setPending(false);
               }}
             >

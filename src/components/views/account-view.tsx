@@ -336,8 +336,8 @@ export function AccountView({
         <p className="access-note" role="note" data-testid="demo-account-note">
           <span className="badge badge-accent">Demo</span>
           Local preview uses the Discord session and RSI handle from the landing
-          page. Organisations are loaded from the public RSI profile when the
-          preview server can reach RSI.
+          page. Organisations are read from that verified handle’s public RSI
+          organisations page.
         </p>
       ) : null}
 

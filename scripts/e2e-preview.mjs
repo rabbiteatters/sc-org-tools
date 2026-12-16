@@ -23,21 +23,33 @@ const page = await browser.newPage({
   colorScheme: "dark",
 });
 
-// Preview loads orgs via same-origin /rsi-proxy; fulfill with RSI-shaped HTML.
-await page.route("**/rsi-proxy/citizens/*/organizations", async (route) => {
+const rsiOrgsHtml = organizationsHtml([
+  { sid: "TESTORG", name: "Test Organization", rank: "Captain", main: true },
+  { sid: "OTHERORG", name: "Other Org", rank: "Member" },
+]);
+
+// Static preview tries proxy → direct RSI → CORS relay; fulfill all with RSI-shaped HTML.
+const fulfillRsiOrgs = async (route) => {
   await route.fulfill({
     status: 200,
     contentType: "text/html; charset=utf-8",
-    body: organizationsHtml([
-      { sid: "TESTORG", name: "Test Organization", rank: "Captain", main: true },
-      { sid: "OTHERORG", name: "Other Org", rank: "Member" },
-    ]),
+    body: rsiOrgsHtml,
   });
-});
+};
+await page.route("**/rsi-proxy/citizens/*/organizations", fulfillRsiOrgs);
+await page.route("**/citizens/*/organizations", fulfillRsiOrgs);
+await page.route("**/raw?url=*", fulfillRsiOrgs);
 
 const offenders = [];
 page.on("request", (request) => {
   const url = new URL(request.url());
+  // Org fetch may hit RSI or a CORS relay from the static page; that is expected.
+  if (
+    url.hostname === "robertsspaceindustries.com" ||
+    url.hostname.endsWith("allorigins.win")
+  ) {
+    return;
+  }
   if (url.origin !== origin || url.pathname.includes("/api/")) {
     if (url.protocol.startsWith("http")) offenders.push(request.url());
   }
@@ -104,6 +116,11 @@ try {
   }
   await page.getByTestId("landing-verify-handle").click();
   await page.getByTestId("landing-verified").waitFor();
+  // Static page should read orgs from the verified handle (not only guest SID).
+  await page.getByTestId("landing-org-count").waitFor();
+  if (!/2 orgs from RSI/i.test(await page.getByTestId("landing-org-count").innerText())) {
+    throw new Error("Landing should show org count loaded from the verified handle");
+  }
   await page.getByTestId("landing-enter-tools").click();
   await page.waitForURL(/\/preview\/?$/);
   if (await page.getByTestId("preview-guest-org").count()) {

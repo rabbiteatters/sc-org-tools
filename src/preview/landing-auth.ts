@@ -203,6 +203,15 @@ export function saveLandingOrgs(
   });
 }
 
+/** Mark orgs stale so the next account/landing load fetches RSI again. */
+export function invalidateLandingOrgs(): LandingAuthState {
+  const current = read();
+  return write({
+    ...current,
+    orgsFetchedAt: null,
+  });
+}
+
 /** Refresh org membership without issuing a new bio code. */
 export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
   const current = read();
@@ -230,6 +239,8 @@ export function recheckLandingOrg(orgSidRaw?: string): LandingAuthResult {
     orgSid,
     verificationCode: null,
     handleVerified: true,
+    // Force a fresh RSI organisations read on re-check.
+    orgsFetchedAt: null,
   });
   return {
     ok: true,
