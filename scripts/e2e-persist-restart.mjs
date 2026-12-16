@@ -182,6 +182,25 @@ try {
       (await dialog.getByRole("button", { name: /Add picked up|Add entry/i }).count()) > 0,
     "Minable pick should show mining layout",
   );
+  await dialog.getByTestId("minable-quality-toggle").waitFor();
+  assert(
+    (await dialog.getByTestId("minable-quality-picked-up").getAttribute("aria-pressed")) === "true",
+    "Default quality mode should be picked up",
+  );
+  await dialog.getByTestId("minable-quality-mined").click();
+  assert(
+    (await dialog.getByTestId("minable-quality-mined").getAttribute("aria-pressed")) === "true",
+    "Mined quality mode should activate",
+  );
+  assert(
+    (await dialog.getByTestId("lot-quality").count()) > 0,
+    "Mined mode should show full quality input",
+  );
+  await dialog.getByTestId("minable-quality-picked-up").click();
+  assert(
+    (await dialog.locator(".picked-up-choice").count()) === 2,
+    "Picked-up mode should show 0/500 choices",
+  );
   await dialog.getByTestId("add-item-back").click();
   await dialog.getByTestId("add-item-browse").waitFor();
 

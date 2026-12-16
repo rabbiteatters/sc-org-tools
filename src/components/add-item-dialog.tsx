@@ -19,6 +19,7 @@ import { classifyMaterialRarity } from "@/lib/material-rarity";
 import { matchesMaterialSearch, parseSearch } from "@/lib/material-search";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinablesPayload } from "@/lib/minable-types";
+import type { MiningSource } from "@/lib/mining-types";
 import type { OreQualityPayload } from "@/lib/ore-quality-types";
 import { itemKey, type StorageItem } from "@/lib/storage-items";
 import type { StockCategory } from "@/lib/stock-types";
@@ -26,6 +27,8 @@ import type { StockCategory } from "@/lib/stock-types";
 type Selected =
   | { mode: "minable"; name: string }
   | { mode: "stock"; name: string; category: StockCategory };
+
+type MinableQualityMode = MiningSource;
 
 type AddItemDialogProps = {
   open: boolean;
@@ -60,11 +63,13 @@ export function AddItemDialog({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [selected, setSelected] = useState<Selected | null>(null);
+  const [qualityMode, setQualityMode] = useState<MinableQualityMode>("picked_up");
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
     setCategory(NO_CATEGORIES);
+    setQualityMode("picked_up");
     setSelected(
       initialMinable?.trim()
         ? { mode: "minable", name: baseMaterialName(initialMinable) }
@@ -169,16 +174,44 @@ export function AddItemDialog({
 
         {selected?.mode === "minable" ? (
           <div data-testid="add-item-minable" className="add-item-stage">
-            <div className="picked-up-head">
-              <p className="help-text" style={{ margin: 0 }}>
-                Minable material — same entry layout as Mining. Quality is fixed at 0 or 500 for
-                picked-up stock.
-              </p>
+            <div className="picked-up-head add-item-quality-head">
+              <div className="add-item-quality-toggle-wrap">
+                <p className="help-text" style={{ margin: 0 }}>
+                  {qualityMode === "picked_up"
+                    ? "Picked-up stock uses fixed qualities 0 or 500."
+                    : "Mined stock uses the full 0–1000 quality bands."}
+                </p>
+                <div
+                  className="stock-seg"
+                  role="group"
+                  aria-label="Minable quality mode"
+                  data-testid="minable-quality-toggle"
+                >
+                  <button
+                    type="button"
+                    className="stock-seg-btn"
+                    aria-pressed={qualityMode === "picked_up"}
+                    data-testid="minable-quality-picked-up"
+                    onClick={() => setQualityMode("picked_up")}
+                  >
+                    Picked up (0 / 500)
+                  </button>
+                  <button
+                    type="button"
+                    className="stock-seg-btn"
+                    aria-pressed={qualityMode === "mined"}
+                    data-testid="minable-quality-mined"
+                    onClick={() => setQualityMode("mined")}
+                  >
+                    Mined (bands)
+                  </button>
+                </div>
+              </div>
               <DataSourceInfo minables={minables} oreQuality={oreQuality} />
             </div>
             <MiningForm
-              key={`minable-${selected.name}`}
-              source="picked_up"
+              key={`minable-${selected.name}-${qualityMode}`}
+              source={qualityMode}
               initialMaterial={selected.name}
               minables={minables}
               oreQuality={oreQuality}
@@ -251,13 +284,18 @@ export function AddItemDialog({
                         type="button"
                         className="add-item-row"
                         data-testid={`add-item-row-${item.kind}-${itemKey(item.name, item.kind)}`}
-                        onClick={() =>
-                          setSelected(
-                            minable
-                              ? { mode: "minable", name: item.name }
-                              : { mode: "stock", name: item.name, category: item.kind },
-                          )
-                        }
+                        onClick={() => {
+                          if (minable) {
+                            setQualityMode("picked_up");
+                            setSelected({ mode: "minable", name: item.name });
+                          } else {
+                            setSelected({
+                              mode: "stock",
+                              name: item.name,
+                              category: item.kind,
+                            });
+                          }
+                        }}
                       >
                         <span className="add-item-row-name">{item.name}</span>
                         <span className={minable ? "badge badge-accent" : "badge"}>
