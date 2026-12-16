@@ -503,6 +503,15 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+.site-header-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  flex: none;
 }
 
 .nav-link {
@@ -666,7 +675,7 @@ a {
     flex-basis: 100%;
   }
 
-  .theme-toggle {
+  .site-header-end {
     margin-left: auto;
   }
 }
@@ -714,6 +723,12 @@ a {
 
 .btn-ghost,
 .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
   background: transparent;
   color: var(--text-muted);
 }
@@ -722,6 +737,10 @@ a {
 .theme-toggle:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+
+.theme-toggle-icon {
+  display: block;
 }
 
 .btn-danger {
@@ -746,8 +765,6 @@ a {
   border: 0;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-weight: 500;
-  padding: var(--space-2) var(--space-3);
   cursor: pointer;
 }
 

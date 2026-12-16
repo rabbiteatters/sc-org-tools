@@ -23,8 +23,10 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
         ))}
       </nav>
       <OrgSelector />
-      <AccountMenu />
-      <ThemeToggle />
+      <div className="site-header-end">
+        <ThemeToggle />
+        <AccountMenu />
+      </div>
     </header>
   );
 }
