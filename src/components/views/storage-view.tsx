@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { HoldingAccessNotice, HoldingAccessProvider } from "@/components/holding-access";
 import { CategoryBar } from "@/components/category-bar";
 import { DataSourceInfo } from "@/components/data-source-info";
+import { AddStockForm } from "@/components/holdings";
 import { MiningForm } from "@/components/mining-form";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { RefineSettingsProvider } from "@/components/refine-lot";
@@ -89,8 +90,15 @@ export function StorageView({
   const [pickedUp, setPickedUp] = useState<{ material: string | null; nonce: number } | null>(
     null,
   );
-  const openPickedUp = (material: string | null) =>
+  const [addItemOpen, setAddItemOpen] = useState(false);
+  const openPickedUp = (material: string | null) => {
+    setAddItemOpen(false);
     setPickedUp((current) => ({ material, nonce: (current?.nonce ?? 0) + 1 }));
+  };
+  const openAddItem = () => {
+    setPickedUp(null);
+    setAddItemOpen(true);
+  };
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [showEmpty, setShowEmpty] = useState(false);
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
@@ -116,6 +124,17 @@ export function StorageView({
     return list;
   }, [materialNames, materials, lootNames, craftedNames, stock]);
 
+  const itemSuggestions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const name of [...materialNames, ...lootNames, ...craftedNames, ...stock.map((s) => s.item_name)]) {
+      const trimmed = name.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) seen.set(key, trimmed);
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }, [materialNames, lootNames, craftedNames, stock]);
+
   const stocked = useMemo(() => inStockItems(items, inventory), [items, inventory]);
   const listed = showEmpty ? items : stocked;
   const hiddenCount = items.length - stocked.length;
@@ -131,7 +150,7 @@ export function StorageView({
 
         <PageHeader
           title="Org storage"
-          description="Items the org has in storage: mined materials, loot and crafted gear. Members can hold stock and share it with the guild."
+          description="Any in-game items the org holds: mined materials, loot, crafted gear, or typed-in stock. Members can hold lines and share them with the guild."
         />
 
         <HoldingAccessNotice />
@@ -142,6 +161,15 @@ export function StorageView({
             <button
               type="button"
               className="btn-primary"
+              data-testid="add-item"
+              aria-expanded={addItemOpen}
+              onClick={() => (addItemOpen ? setAddItemOpen(false) : openAddItem())}
+            >
+              Add item
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
               data-testid="add-picked-up"
               aria-expanded={pickedUp != null}
               onClick={() => (pickedUp ? setPickedUp(null) : openPickedUp(null))}
@@ -153,12 +181,41 @@ export function StorageView({
               className={showEmpty ? "form-filter-btn active" : "form-filter-btn"}
               aria-pressed={showEmpty}
               data-testid="show-empty"
-              title="Also list items nobody holds yet, so you can add stock to them"
+              title="Also list catalog items nobody holds yet, so you can add stock to them"
               onClick={() => setShowEmpty((value) => !value)}
             >
               Show empty ({hiddenCount})
             </button>
           </div>
+
+          {addItemOpen ? (
+            <section
+              className="picked-up-panel"
+              aria-labelledby="add-item-heading"
+              data-testid="add-item-form"
+            >
+              <div className="picked-up-head">
+                <h3 id="add-item-heading">Add item</h3>
+                <div className="picked-up-actions">
+                  <button type="button" className="btn-ghost" onClick={() => setAddItemOpen(false)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+              <p className="help-text">
+                Log any Star Citizen item by name. Suggestions cover known materials, loot and
+                crafts; you can still save names that are not in the catalog.
+              </p>
+              <AddStockForm
+                allowAnyItem
+                category="loot"
+                suggestions={itemSuggestions}
+                crewmates={crewmates}
+                selectedOrgSid={viewOrgSid}
+                onAdded={() => setAddItemOpen(false)}
+              />
+            </section>
+          ) : null}
 
           {pickedUp ? (
             <section className="picked-up-panel" aria-labelledby="picked-up-heading" data-testid="picked-up-form">
@@ -197,7 +254,8 @@ export function StorageView({
             <div id="storage-results">
               {listed.length === 0 ? (
                 <p className="empty-state" data-testid="storage-empty">
-                  Nothing is in storage yet. Use Show empty to pick an item and add stock.
+                  Nothing is in storage yet. Use Add item for any in-game name, or Show empty to
+                  pick from the catalog.
                 </p>
               ) : inMaterials ? (
                 <StoragePanel
@@ -224,7 +282,8 @@ export function StorageView({
         </Panel>
 
         <footer className="site-footer">
-          Storage = logged minus used in crafts. Items with none in stock are hidden; use Show empty to add stock to one.
+          Storage = logged minus used in crafts. Empty catalog rows stay hidden; use Add item for
+          any in-game name, or Show empty to stock a known catalog item.
         </footer>
       </div>
       </RefineSettingsProvider>

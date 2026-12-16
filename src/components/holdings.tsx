@@ -12,7 +12,7 @@ import { useHoldingAccess } from "@/components/holding-access";
 import { VisibilityFields } from "@/components/visibility-fields";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { Crewmate } from "@/lib/faction-types";
-import type { Holding, StockCategory } from "@/lib/stock-types";
+import { STOCK_CATEGORIES, type Holding, type StockCategory } from "@/lib/stock-types";
 import { useRouter } from "@/lib/use-router";
 
 function formatQty(value: number): string {
@@ -214,21 +214,26 @@ export function HoldingsList({
   );
 }
 
-/** Adds a counted line: items that are looted or crafted outside the app. */
+/** Adds a counted line: any in-game item name, not only catalog picks. */
 export function AddStockForm({
-  category,
+  category = "loot",
   itemName,
   suggestions,
   crewmates,
   orgs = [],
   selectedOrgSid = null,
+  allowAnyItem = false,
+  onAdded,
 }: {
-  category: StockCategory;
+  category?: StockCategory;
   itemName?: string;
   suggestions?: string[];
   crewmates: Crewmate[];
   orgs?: AccountOrg[];
   selectedOrgSid?: string | null;
+  /** Free-type any in-game name and pick a category (storage “Add item”). */
+  allowAnyItem?: boolean;
+  onAdded?: () => void;
 }) {
   const { pending: busy, error, run } = useAction();
   const { canManage, reason } = useHoldingAccess();
@@ -243,12 +248,15 @@ export function AddStockForm({
       action={(formData) =>
         run(async () => {
           const result = await addStockItemAction(formData);
-          if (result.ok) formRef.current?.reset();
+          if (result.ok) {
+            formRef.current?.reset();
+            onAdded?.();
+          }
           return result;
         })
       }
     >
-      <input type="hidden" name="category" value={category} />
+      {allowAnyItem ? null : <input type="hidden" name="category" value={category} />}
       <div className="form-grid">
         <label className="field">
           <span>Item</span>
@@ -256,12 +264,13 @@ export function AddStockForm({
             name="itemName"
             required
             defaultValue={itemName}
-            key={itemName}
-            list={suggestions ? listId : undefined}
-            placeholder="Item name"
+            key={itemName ?? "any-item"}
+            list={suggestions?.length ? listId : undefined}
+            placeholder={allowAnyItem ? "Any in-game item name" : "Item name"}
             autoComplete="off"
+            data-testid="stock-item-name"
           />
-          {suggestions ? (
+          {suggestions?.length ? (
             <datalist id={listId}>
               {suggestions.map((name) => (
                 <option key={name} value={name} />
@@ -269,9 +278,33 @@ export function AddStockForm({
             </datalist>
           ) : null}
         </label>
+        {allowAnyItem ? (
+          <label className="field">
+            <span>Type</span>
+            <select
+              name="category"
+              defaultValue={category}
+              data-testid="stock-item-category"
+            >
+              {STOCK_CATEGORIES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="field">
           <span>Quantity</span>
-          <input name="quantity" type="number" min="0" step="any" required placeholder="1" />
+          <input
+            name="quantity"
+            type="number"
+            min="0"
+            step="any"
+            required
+            placeholder="1"
+            data-testid="stock-item-quantity"
+          />
         </label>
         <label className="field">
           <span>Held by</span>
@@ -293,6 +326,12 @@ export function AddStockForm({
           Share with other guild members (needs a holder)
         </label>
       </div>
+      {allowAnyItem ? (
+        <p className="help-text" data-testid="add-item-hint">
+          Type any Star Citizen item name. Catalog names autocomplete when known; unknown
+          names are still saved.
+        </p>
+      ) : null}
       <VisibilityFields
         orgs={orgs}
         selectedOrgSid={selectedOrgSid}
@@ -306,6 +345,7 @@ export function AddStockForm({
           className="btn-primary"
           disabled={pending}
           title={reason ?? undefined}
+          data-testid="add-stock-submit"
         >
           {busy ? "Adding…" : "Add stock"}
         </button>

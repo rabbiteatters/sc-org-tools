@@ -87,21 +87,25 @@ async function pickMaterial(page, scope, name) {
   await page.locator(".material-selector-option", { hasText: name }).first().click();
 }
 
-console.log(JSON.stringify({ ok: true, step: "building", dataDir }));
-const build = spawn(
-  process.execPath,
-  [path.join(root, "node_modules/next/dist/bin/next"), "build"],
-  { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] },
-);
-let buildLog = "";
-build.stdout.on("data", (chunk) => (buildLog += chunk));
-build.stderr.on("data", (chunk) => (buildLog += chunk));
-const buildCode = await new Promise((resolve) => build.on("exit", resolve));
-if (buildCode !== 0) {
-  console.error(buildLog.slice(-6000));
-  throw new Error(`next build failed with code ${buildCode}`);
+if (process.env.SKIP_BUILD === "1") {
+  step("build-skipped");
+} else {
+  console.log(JSON.stringify({ ok: true, step: "building", dataDir }));
+  const build = spawn(
+    process.execPath,
+    [path.join(root, "node_modules/next/dist/bin/next"), "build"],
+    { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let buildLog = "";
+  build.stdout.on("data", (chunk) => (buildLog += chunk));
+  build.stderr.on("data", (chunk) => (buildLog += chunk));
+  const buildCode = await new Promise((resolve) => build.on("exit", resolve));
+  if (buildCode !== 0) {
+    console.error(buildLog.slice(-6000));
+    throw new Error(`next build failed with code ${buildCode}`);
+  }
+  step("built");
 }
-step("built");
 
 let server = startServer();
 const browser = await chromium.launch();
@@ -163,6 +167,24 @@ try {
   assert(/\b3\b/.test(await venture.innerText()), `Venture Core should show 3 after add: ${await venture.innerText()}`);
   step("storage-saved");
 
+  // --- Custom in-game item (not in catalog) ---
+  const customItem = `Custom Widget ${marker}`;
+  if (await page.getByTestId("items-detail").count()) {
+    await page.getByTestId("items-detail").getByRole("button", { name: "Close" }).click();
+  }
+  await page.getByTestId("add-item").click();
+  const addItem = page.getByTestId("add-item-form");
+  await addItem.waitFor();
+  await addItem.getByTestId("stock-item-name").fill(customItem);
+  await addItem.getByTestId("stock-item-category").selectOption("loot");
+  await addItem.getByTestId("stock-item-quantity").fill("5");
+  await addItem.getByTestId("add-stock-submit").click();
+  await page.getByTestId("storage-search").fill(customItem);
+  const customRow = page.locator("[data-testid=items-table] .storage-row", { hasText: customItem }).first();
+  await customRow.waitFor({ timeout: 20_000 });
+  assert(/\b5\b/.test(await customRow.innerText()), `Custom item should show qty 5: ${await customRow.innerText()}`);
+  step("custom-item-saved");
+
   // --- Restart ---
   await server.stop();
   step("server-stopped");
@@ -194,6 +216,12 @@ try {
   assert(/3/.test(detailText), "Storage detail qty missing after restart");
   step("storage-persisted");
 
+  await page.getByTestId("storage-search").fill(customItem);
+  const customAfter = page.locator("[data-testid=items-table] .storage-row", { hasText: customItem }).first();
+  await customAfter.waitFor({ timeout: 20_000 });
+  assert(/\b5\b/.test(await customAfter.innerText()), `Custom item lost after restart: ${await customAfter.innerText()}`);
+  step("custom-item-persisted");
+
   assert(pageErrors.length === 0, `Page errors: ${pageErrors.join(" | ")}`);
   console.log(
     JSON.stringify({
@@ -203,6 +231,7 @@ try {
       dataDir,
       miningSession,
       stockNote,
+      customItem,
     }),
   );
 } catch (error) {
