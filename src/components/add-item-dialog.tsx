@@ -172,143 +172,147 @@ export function AddItemDialog({
           </div>
         </div>
 
-        {selected?.mode === "minable" ? (
-          <div data-testid="add-item-minable" className="add-item-stage">
-            <div className="picked-up-head add-item-quality-head">
-              <div className="add-item-quality-toggle-wrap">
-                <p className="help-text" style={{ margin: 0 }}>
-                  {qualityMode === "picked_up"
-                    ? "Picked-up stock uses fixed qualities 0 or 500."
-                    : "Mined stock uses the full 0–1000 quality bands."}
-                </p>
-                <div
-                  className="stock-seg"
-                  role="group"
-                  aria-label="Minable quality mode"
-                  data-testid="minable-quality-toggle"
-                >
-                  <button
-                    type="button"
-                    className="stock-seg-btn"
-                    aria-pressed={qualityMode === "picked_up"}
-                    data-testid="minable-quality-picked-up"
-                    onClick={() => setQualityMode("picked_up")}
+        <div className="add-item-dialog-body">
+          {selected?.mode === "minable" ? (
+            <div data-testid="add-item-minable" className="add-item-stage">
+              <div className="picked-up-head add-item-quality-head">
+                <div className="add-item-quality-toggle-wrap">
+                  <p className="help-text" style={{ margin: 0 }}>
+                    {qualityMode === "picked_up"
+                      ? "Picked-up stock uses fixed qualities 0 or 500."
+                      : "Mined stock uses the full 0–1000 quality bands."}
+                  </p>
+                  <div
+                    className="stock-seg"
+                    role="group"
+                    aria-label="Minable quality mode"
+                    data-testid="minable-quality-toggle"
                   >
-                    Picked up (0 / 500)
-                  </button>
-                  <button
-                    type="button"
-                    className="stock-seg-btn"
-                    aria-pressed={qualityMode === "mined"}
-                    data-testid="minable-quality-mined"
-                    onClick={() => setQualityMode("mined")}
-                  >
-                    Mined (bands)
-                  </button>
+                    <button
+                      type="button"
+                      className="stock-seg-btn"
+                      aria-pressed={qualityMode === "picked_up"}
+                      data-testid="minable-quality-picked-up"
+                      onClick={() => setQualityMode("picked_up")}
+                    >
+                      Picked up (0 / 500)
+                    </button>
+                    <button
+                      type="button"
+                      className="stock-seg-btn"
+                      aria-pressed={qualityMode === "mined"}
+                      data-testid="minable-quality-mined"
+                      onClick={() => setQualityMode("mined")}
+                    >
+                      Mined (bands)
+                    </button>
+                  </div>
                 </div>
+                <DataSourceInfo minables={minables} oreQuality={oreQuality} />
               </div>
-              <DataSourceInfo minables={minables} oreQuality={oreQuality} />
-            </div>
-            <MiningForm
-              key={`minable-${selected.name}-${qualityMode}`}
-              source={qualityMode}
-              initialMaterial={selected.name}
-              minables={minables}
-              oreQuality={oreQuality}
-              locations={locations}
-              selectedOrgSid={viewOrgSid}
-              onDone={onClose}
-            />
-          </div>
-        ) : selected?.mode === "stock" ? (
-          <div data-testid="add-item-stock" className="add-item-stage">
-            <AddStockForm
-              category={selected.category}
-              itemName={selected.name}
-              crewmates={crewmates}
-              selectedOrgSid={viewOrgSid}
-              onAdded={onClose}
-            />
-          </div>
-        ) : (
-          <div className="add-item-browse" data-testid="add-item-browse">
-            <div className="stock-searchbar storage-search-bar">
-              <input
-                type="search"
-                className="stock-search"
-                data-testid="add-item-search"
-                placeholder="Search items: Quantainium, helmet, rifle…"
-                aria-label="Search items to add"
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                autoFocus
+              <MiningForm
+                key={`minable-${selected.name}-${qualityMode}`}
+                source={qualityMode}
+                initialMaterial={selected.name}
+                minables={minables}
+                oreQuality={oreQuality}
+                locations={locations}
+                selectedOrgSid={viewOrgSid}
+                onDone={onClose}
               />
             </div>
+          ) : selected?.mode === "stock" ? (
+            <div data-testid="add-item-stock" className="add-item-stage">
+              <AddStockForm
+                category={selected.category}
+                itemName={selected.name}
+                crewmates={crewmates}
+                selectedOrgSid={viewOrgSid}
+                onAdded={onClose}
+              />
+            </div>
+          ) : (
+            <div className="add-item-browse" data-testid="add-item-browse">
+              <div className="add-item-browse-filters">
+                <div className="stock-searchbar storage-search-bar">
+                  <input
+                    type="search"
+                    className="stock-search"
+                    data-testid="add-item-search"
+                    placeholder="Search items: Quantainium, helmet, rifle…"
+                    aria-label="Search items to add"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    autoFocus
+                  />
+                </div>
 
-            <CategoryBar
-              label="Item categories"
-              tree={tree}
-              total={items.length}
-              selected={category}
-              onChange={setCategory}
-            />
+                <CategoryBar
+                  label="Item categories"
+                  tree={tree}
+                  total={items.length}
+                  selected={category}
+                  onChange={setCategory}
+                />
 
-            {showCustom ? (
-              <button
-                type="button"
-                className="add-item-row add-item-custom"
-                data-testid="add-item-custom"
-                onClick={() =>
-                  setSelected({ mode: "stock", name: trimmedQuery, category: "loot" })
-                }
-              >
-                <span className="add-item-row-name">Add “{trimmedQuery}”</span>
-                <span className="badge">Custom loot</span>
-              </button>
-            ) : null}
+                {showCustom ? (
+                  <button
+                    type="button"
+                    className="add-item-row add-item-custom"
+                    data-testid="add-item-custom"
+                    onClick={() =>
+                      setSelected({ mode: "stock", name: trimmedQuery, category: "loot" })
+                    }
+                  >
+                    <span className="add-item-row-name">Add “{trimmedQuery}”</span>
+                    <span className="badge">Custom loot</span>
+                  </button>
+                ) : null}
+              </div>
 
-            {filtered.length === 0 && !showCustom ? (
-              <p className="empty-state compact" data-testid="add-item-empty">
-                No matching items. Try another search or category.
-              </p>
-            ) : (
-              <ul className="add-item-list" data-testid="add-item-list">
-                {filtered.map((item) => {
-                  const minable = isMinableItem(item);
-                  return (
-                    <li key={`${item.kind}:${item.name}`}>
-                      <button
-                        type="button"
-                        className="add-item-row"
-                        data-testid={`add-item-row-${item.kind}-${itemKey(item.name, item.kind)}`}
-                        onClick={() => {
-                          if (minable) {
-                            setQualityMode("picked_up");
-                            setSelected({ mode: "minable", name: item.name });
-                          } else {
-                            setSelected({
-                              mode: "stock",
-                              name: item.name,
-                              category: item.kind,
-                            });
-                          }
-                        }}
-                      >
-                        <span className="add-item-row-name">{item.name}</span>
-                        <span className={minable ? "badge badge-accent" : "badge"}>
-                          {minable ? "Minable" : KIND_LABEL[item.kind]}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        )}
+              {filtered.length === 0 && !showCustom ? (
+                <p className="empty-state compact" data-testid="add-item-empty">
+                  No matching items. Try another search or category.
+                </p>
+              ) : (
+                <ul className="add-item-list" data-testid="add-item-list">
+                  {filtered.map((item) => {
+                    const minable = isMinableItem(item);
+                    return (
+                      <li key={`${item.kind}:${item.name}`}>
+                        <button
+                          type="button"
+                          className="add-item-row"
+                          data-testid={`add-item-row-${item.kind}-${itemKey(item.name, item.kind)}`}
+                          onClick={() => {
+                            if (minable) {
+                              setQualityMode("picked_up");
+                              setSelected({ mode: "minable", name: item.name });
+                            } else {
+                              setSelected({
+                                mode: "stock",
+                                name: item.name,
+                                category: item.kind,
+                              });
+                            }
+                          }}
+                        >
+                          <span className="add-item-row-name">{item.name}</span>
+                          <span className={minable ? "badge badge-accent" : "badge"}>
+                            {minable ? "Minable" : KIND_LABEL[item.kind]}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

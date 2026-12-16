@@ -660,16 +660,35 @@
 }
 
 .add-item-dialog {
-  max-height: min(90vh, 52rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(48rem, 100%);
+  max-height: calc(100dvh - 2.5rem);
+  min-height: 0;
   overflow: hidden;
-  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* One scroll region so the full popup content is reachable. */
+.add-item-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
 }
 
 .add-item-browse,
 .add-item-stage {
   display: grid;
   gap: var(--space-3);
-  min-height: 0;
+}
+
+.add-item-browse-filters {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .add-item-list {
@@ -678,8 +697,6 @@
   padding: 0;
   display: grid;
   gap: 2px;
-  max-height: min(50vh, 28rem);
-  overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md, 10px);
   background: var(--surface);
