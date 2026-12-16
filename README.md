@@ -78,6 +78,10 @@ Optional. When the Discord variables below are set, members sign in with Discord
 
 Never commit these values. Set them in your host's environment.
 
+## Live deploy (Cloudflare Tunnel)
+
+For hosting behind Cloudflare on Oracle (e.g. `https://sc-org-tools.rabbiteatter.app` → `http://127.0.0.1:3100`), see **[`deploy/README.md`](deploy/README.md)** — env template, `cloudflared` config, and systemd units.
+
 ### Discord app setup
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create a New Application.

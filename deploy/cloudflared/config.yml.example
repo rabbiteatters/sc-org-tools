@@ -1,0 +1,15 @@
+# Place as ~/.cloudflared/config.yml (same user that runs cloudflared).
+# Replace TUNNEL_ID with the UUID from: cloudflared tunnel list
+# Credentials JSON is created by: cloudflared tunnel create sc-org-tools
+#
+# If you used `cloudflared service install <TOKEN>`, skip this file and
+# set the public hostname in the Cloudflare Zero Trust dashboard instead.
+
+tunnel: TUNNEL_ID
+credentials-file: /home/YOUR_USER/.cloudflared/TUNNEL_ID.json
+
+ingress:
+  - hostname: sc-org-tools.rabbiteatter.app
+    service: http://127.0.0.1:3100
+  # Required catch-all — do not point this at the app
+  - service: http_status:404

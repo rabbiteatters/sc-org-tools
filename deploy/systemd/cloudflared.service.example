@@ -1,0 +1,23 @@
+# Only for file-based tunnels (config.yml + credentials JSON).
+# Token installs usually already ship a cloudflared unit — do not overwrite it.
+#
+# Install:
+#   sudo cp deploy/systemd/cloudflared.service.example /etc/systemd/system/cloudflared.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now cloudflared
+
+[Unit]
+Description=Cloudflare Tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+Group=YOUR_USER
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate tunnel --config /home/YOUR_USER/.cloudflared/config.yml run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
