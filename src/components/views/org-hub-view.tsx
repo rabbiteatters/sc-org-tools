@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { OrgHubMembers } from "@/components/org-hub-members";
 import { OrgToolLinks } from "@/components/org-tool-links";
-import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
@@ -51,12 +50,41 @@ export function OrgHubView({
   return (
     <div className="app-shell" data-testid="org-hub" data-org={details.sid}>
       <SiteNav active="org" />
-      <PageHeader
-        title={title}
-        description={`Organisation view for ${details.sid}. Tools and new entries are scoped to this org.`}
-      />
 
-      <Panel headingId="org-hub-details" title="Organisation details" narrow>
+      <header className="org-hub-hero" data-testid="org-hub-details">
+        <div className="org-hub-hero-top">
+          <div className="org-hub-title-row">
+            <Link href={paths.org} className="org-hub-back" data-testid="org-hub-back">
+              Back
+            </Link>
+            <h1 className="org-hub-title">
+              <span className="org-hub-title-name">{title}</span>
+              <span className="org-hub-title-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="org-hub-title-sid account-org-sid">{details.sid}</span>
+            </h1>
+          </div>
+          <div className="org-hub-aside-links">
+            <a
+              href={`https://robertsspaceindustries.com/orgs/${encodeURIComponent(details.sid)}`}
+              className="org-hub-text-link"
+              target="_blank"
+              rel="noreferrer"
+              data-testid="org-hub-rsi"
+            >
+              View on RSI
+            </a>
+            <Link
+              href={orgManagePath(details.sid)}
+              className="org-hub-text-link"
+              data-testid="org-hub-manage"
+            >
+              Manage
+            </Link>
+          </div>
+        </div>
+
         <div className="org-hub-header">
           {rsiPage?.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -64,73 +92,51 @@ export function OrgHubView({
               className="org-hub-logo"
               src={rsiPage.logoUrl}
               alt=""
-              width={72}
-              height={72}
+              width={96}
+              height={96}
             />
-          ) : null}
-          <dl className="account-facts" data-testid="org-hub-details">
-            <div>
-              <dt>SID</dt>
-              <dd>
-                <strong className="account-org-sid">{details.sid}</strong>
-              </dd>
+          ) : (
+            <div className="org-hub-logo org-hub-logo-fallback" aria-hidden="true">
+              {details.sid.slice(0, 2)}
             </div>
-            <div>
-              <dt>Name</dt>
-              <dd>{title}</dd>
-            </div>
-            {rsiPage?.model ? (
-              <div>
-                <dt>Type</dt>
-                <dd>{rsiPage.model}</dd>
-              </div>
-            ) : null}
-            {rsiPage?.commitment ? (
-              <div>
-                <dt>Commitment</dt>
-                <dd>{rsiPage.commitment}</dd>
-              </div>
-            ) : null}
-            {rsiPage?.focus?.length ? (
-              <div>
-                <dt>Focus</dt>
-                <dd>{rsiPage.focus.join(" · ")}</dd>
-              </div>
-            ) : null}
-            <div>
-              <dt>Members</dt>
-              <dd data-testid="org-hub-member-count">
-                {count != null ? count.toLocaleString("en-GB") : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt>Your rank</dt>
-              <dd>
-                <RankDisplay
-                  rank={details.rank ?? membership?.rank}
-                  allRanks={ranks}
-                  testId="org-hub-your-rank"
-                />
-              </dd>
-            </div>
-            <div>
-              <dt>App status</dt>
-              <dd>
-                {details.configured ? (
-                  <span className="badge badge-accent" data-testid="org-hub-setup">
-                    Set up
-                    {details.memberCount != null
-                      ? ` · ${details.memberCount} members`
-                      : ""}
-                  </span>
-                ) : (
-                  <span className="badge" data-testid="org-hub-not-setup">
-                    Not set up
-                  </span>
-                )}
-              </dd>
-            </div>
-          </dl>
+          )}
+
+          <div className="org-hub-heading-meta">
+            <ul className="org-hub-tags">
+              {rsiPage?.model ? <li className="org-hub-tag">{rsiPage.model}</li> : null}
+              {rsiPage?.commitment ? (
+                <li className="org-hub-tag">{rsiPage.commitment}</li>
+              ) : null}
+              {rsiPage?.focus?.map((focus) => (
+                <li key={focus} className="org-hub-tag org-hub-tag-focus">
+                  {focus}
+                </li>
+              ))}
+            </ul>
+
+            <p className="org-hub-member-line" data-testid="org-hub-member-count">
+              {count != null ? `${count.toLocaleString("en-GB")} members` : "Members unknown"}
+              {details.configured ? (
+                <span className="badge badge-accent" data-testid="org-hub-setup">
+                  Set up
+                  {details.memberCount != null ? ` · ${details.memberCount} in app` : ""}
+                </span>
+              ) : (
+                <span className="badge" data-testid="org-hub-not-setup">
+                  Not set up
+                </span>
+              )}
+            </p>
+
+            <p className="org-hub-your-rank">
+              Your rank:{" "}
+              <RankDisplay
+                rank={details.rank ?? membership?.rank}
+                allRanks={ranks}
+                testId="org-hub-your-rank"
+              />
+            </p>
+          </div>
         </div>
 
         {rsiError ? (
@@ -140,34 +146,12 @@ export function OrgHubView({
         ) : null}
 
         {rsiPage?.introText ? (
-          <div className="org-hub-blurb" data-testid="org-hub-intro">
-            <h3 className="account-orgs-title">Description</h3>
+          <div className="org-hub-blurb org-hub-intro" data-testid="org-hub-intro">
+            <h2 className="org-hub-section-label">Description</h2>
             <p>{rsiPage.introText}</p>
           </div>
         ) : null}
-
-        <div className="form-actions">
-          <Link href={paths.org} className="btn-ghost" data-testid="org-hub-back">
-            Go back
-          </Link>
-          <Link
-            href={orgManagePath(details.sid)}
-            className="btn-secondary"
-            data-testid="org-hub-manage"
-          >
-            Manage
-          </Link>
-          <a
-            href={`https://robertsspaceindustries.com/orgs/${encodeURIComponent(details.sid)}`}
-            className="btn-ghost"
-            target="_blank"
-            rel="noreferrer"
-            data-testid="org-hub-rsi"
-          >
-            View on RSI
-          </a>
-        </div>
-      </Panel>
+      </header>
 
       <Panel
         headingId="org-hub-members"
