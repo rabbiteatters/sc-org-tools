@@ -144,17 +144,29 @@ export function OrgHubView({
             </p>
           </div>
         </div>
+
+        {rsiError ? (
+          <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
+            {rsiError}
+          </p>
+        ) : null}
+
+        {rsiPage?.introText ? (
+          <div className="org-hub-blurb org-hub-intro" data-testid="org-hub-intro">
+            <h2 className="org-hub-section-label">Description</h2>
+            <p>{rsiPage.introText}</p>
+          </div>
+        ) : null}
       </header>
 
       <Panel
         headingId="org-hub-profile"
         title="Organisation profile"
-        description="RSI details and the public member roster — same split as the RSI org page."
+        description="History / Manifesto / Charter under Details; member roster under Members."
         narrow
       >
         <OrgHubTabs
           rsiPage={rsiPage}
-          rsiError={rsiError}
           members={members}
           membersTotal={membersTotal}
           ranks={ranks}

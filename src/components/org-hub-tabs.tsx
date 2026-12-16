@@ -6,7 +6,7 @@ import type { OrgHubMemberRow } from "@/components/views/org-hub-view";
 import type { RsiOrgPage } from "@/lib/rsi/parse";
 
 type MainTab = "details" | "members";
-type DetailTab = "description" | "history" | "manifesto" | "charter";
+type DetailTab = "history" | "manifesto" | "charter";
 
 type DetailTabDef = {
   id: DetailTab;
@@ -15,17 +15,15 @@ type DetailTabDef = {
   testId: string;
 };
 
-/** Main Details / Members tabs, with RSI-style sub-tabs under Details. */
+/** Main Details / Members tabs; Details uses RSI History / Manifesto / Charter sub-tabs. */
 export function OrgHubTabs({
   rsiPage,
-  rsiError,
   members,
   membersTotal,
   ranks,
   rankLevels,
 }: {
   rsiPage: RsiOrgPage | null;
-  rsiError: string | null;
   members: OrgHubMemberRow[];
   membersTotal: number | null;
   ranks: string[];
@@ -33,14 +31,6 @@ export function OrgHubTabs({
 }) {
   const detailTabs = useMemo(() => {
     const tabs: DetailTabDef[] = [];
-    if (rsiPage?.introText) {
-      tabs.push({
-        id: "description",
-        label: "Description",
-        text: rsiPage.introText,
-        testId: "org-hub-intro",
-      });
-    }
     if (rsiPage?.historyText) {
       tabs.push({
         id: "history",
@@ -118,15 +108,9 @@ export function OrgHubTabs({
         className="org-hub-tab-panel"
         data-testid="org-hub-panel-details"
       >
-        {rsiError ? (
-          <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
-            {rsiError}
-          </p>
-        ) : null}
-
         {detailTabs.length === 0 ? (
           <p className="form-hint" data-testid="org-hub-details-empty">
-            No public RSI description, history, manifesto, or charter for this org yet.
+            No public RSI history, manifesto, or charter for this org yet.
           </p>
         ) : (
           <>
