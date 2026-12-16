@@ -107,12 +107,7 @@ export function OrgHubView({
             </div>
             <div>
               <dt>Your rank</dt>
-              <dd>
-                {details.rank ?? membership?.rank ?? "—"}
-                {details.main || membership?.main ? (
-                  <span className="badge">Main</span>
-                ) : null}
-              </dd>
+              <dd>{details.rank ?? membership?.rank ?? "—"}</dd>
             </div>
             <div>
               <dt>App status</dt>
@@ -215,7 +210,6 @@ export function OrgHubView({
                   >
                     {member.nick}
                   </a>
-                  {member.main ? <span className="badge">Main</span> : null}
                   {member.appVerified ? (
                     <span
                       className="badge badge-verified"
