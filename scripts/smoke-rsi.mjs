@@ -15,6 +15,7 @@ import {
   parseOrgPage,
   parseOrganizations,
   parseProfile,
+  parseRankStarLevel,
 } from "../src/lib/rsi/parse.ts";
 import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
 import { APP_OWNER_DISCORD_ID, isAppOwner } from "../src/lib/auth/app-owner.ts";
@@ -22,8 +23,10 @@ import {
   defaultPermissionsForRank,
   isLeaderRankName,
   isTopTwoOrgRank,
+  rankLevelsFromMembers,
   rankStarCount,
   sortRanksByHierarchy,
+  sortRanksByLevel,
 } from "../src/lib/auth/org-permissions.ts";
 import {
   membersHtml,
@@ -113,9 +116,9 @@ assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
 {
   const members = parseOrgMembers(
     membersHtml("TESTORG", [
-      { nick: "Alpha", rank: "Cadet" },
+      { nick: "Alpha", rank: "Cadet", rankLevel: 0 },
       { hidden: true },
-      { nick: "Beta", rank: "Officer", main: false },
+      { nick: "Beta", rank: "Officer", rankLevel: 3, main: false },
     ]),
   );
   assert.equal(members.length, 3);
@@ -128,6 +131,37 @@ assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
     ],
   );
   assert.equal(members[2].rank, "Officer");
+  assert.equal(members[0].rankLevel, 0);
+  assert.equal(members[2].rankLevel, 3);
+}
+
+// RSI rank.level from star width (not alphabetical name heuristics).
+{
+  assert.equal(parseRankStarLevel('<span class="stars" style="width: 20%;"></span>'), 1);
+  assert.equal(parseRankStarLevel('<span class="stars" style="width: 80%;"></span>'), 4);
+  assert.equal(parseRankStarLevel('<span class="stars" style="width: 100%;"></span>'), 5);
+  assert.equal(
+    parseRankStarLevel('<span class="ranking-stars" style="width: 70px;"><span class="stars"></span></span>'),
+    5,
+  );
+  const roster = parseOrgMembers(
+    membersHtml("DEMO", [
+      { nick: "R1", rank: "Recruit", rankLevel: 1 },
+      { nick: "V1", rank: "Vanguard", rankLevel: 4 },
+      { nick: "W1", rank: "Wildcard", rankLevel: 5 },
+    ]),
+  );
+  const levels = rankLevelsFromMembers(roster);
+  assert.equal(rankStarCount("Recruit", ["Wildcard", "Vanguard", "Recruit"], levels), 1);
+  assert.equal(rankStarCount("Vanguard", ["Wildcard", "Vanguard", "Recruit"], levels), 4);
+  assert.equal(rankStarCount("Wildcard", ["Wildcard", "Vanguard", "Recruit"], levels), 5);
+  // Without levels, alphabetical custom titles invert seniority — prove the trap.
+  assert.equal(rankStarCount("Recruit", ["Wildcard", "Vanguard", "Recruit"]), 3);
+  assert.deepEqual(sortRanksByLevel(["Wildcard", "Recruit", "Vanguard"], levels), [
+    "Recruit",
+    "Vanguard",
+    "Wildcard",
+  ]);
 }
 
 assert.ok(HANDLE_PATTERN.test("Pilot_One") && HANDLE_PATTERN.test("a-b"));

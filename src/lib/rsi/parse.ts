@@ -38,10 +38,40 @@ export type RsiOrgMembership = {
 export type RsiOrgMember = {
   nick: string;
   rank: string | null;
+  /**
+   * RSI `rank.level` (0–5). Scraped from `.stars` width on the member card
+   * (`20%` per level) or legacy `.ranking-stars` pixel width (`14px` per level).
+   */
+  rankLevel: number | null;
   visibility: string;
   hidden: boolean;
   main: boolean;
 };
+
+/**
+ * Reads RSI rank.level from member-card star markup.
+ * Live pages use `<span class="stars" style="width: N%;">` (N = level × 20).
+ * Older templates used `ranking-stars` width in px (level × 14).
+ */
+export function parseRankStarLevel(fragment: string): number | null {
+  const percent = fragment.match(
+    /class="stars"[^>]*style="[^"]*width:\s*([\d.]+)\s*%/i,
+  );
+  if (percent) {
+    const level = Math.round(Number(percent[1]) / 20);
+    if (!Number.isFinite(level)) return null;
+    return Math.max(0, Math.min(5, level));
+  }
+  const pixels = fragment.match(
+    /ranking-stars[^>]*style="[^"]*width:\s*([\d.]+)\s*px/i,
+  );
+  if (pixels) {
+    const level = Math.round(Number(pixels[1]) / 14);
+    if (!Number.isFinite(level)) return null;
+    return Math.max(0, Math.min(5, level));
+  }
+  return null;
+}
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -190,6 +220,7 @@ export function parseOrgMembers(html: string): RsiOrgMember[] {
     members.push({
       nick: nick ? htmlToText(nick[1]) : "",
       rank: rank ? htmlToText(rank[1]) || null : null,
+      rankLevel: parseRankStarLevel(item),
       visibility,
       hidden: visibility !== "V",
       main: /\borg-main\b/.test(item.slice(0, 200)),

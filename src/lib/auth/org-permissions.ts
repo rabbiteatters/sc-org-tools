@@ -64,15 +64,24 @@ export function isTopTwoOrgRank(
 }
 
 /**
- * Star count (1–5) for a rank icon row.
- * When `allRanks` is provided, seniority within that org maps to stars;
- * otherwise leader / officer heuristics apply.
+ * Star count (0–5) for a rank icon row.
+ * Prefer scraped RSI `rank.level` via `rankLevels` (name → level).
+ * Without levels, seniority heuristics apply (name-only — unreliable for
+ * custom titles like Wildcard / Vanguard / Recruit).
  */
 export function rankStarCount(
   rank: string | null | undefined,
   allRanks: string[] = [],
+  rankLevels: Record<string, number> = {},
 ): number {
   if (!rank?.trim()) return 0;
+  const key = rank.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(rankLevels, key)) {
+    const level = rankLevels[key];
+    if (typeof level === "number" && Number.isFinite(level)) {
+      return Math.max(0, Math.min(5, Math.round(level)));
+    }
+  }
   if (allRanks.length > 0) {
     const ordered = sortRanksByHierarchy(allRanks);
     const idx = ordered.findIndex(
@@ -86,6 +95,40 @@ export function rankStarCount(
   if (isLeaderRankName(rank)) return 5;
   if (isOfficerRankName(rank)) return 3;
   return 1;
+}
+
+/** Build lowercased rank → RSI level map from scraped member rows. */
+export function rankLevelsFromMembers(
+  members: { rank?: string | null; rankLevel?: number | null }[],
+): Record<string, number> {
+  const levels: Record<string, number> = {};
+  for (const member of members) {
+    const name = member.rank?.trim();
+    if (!name || member.rankLevel == null || !Number.isFinite(member.rankLevel)) {
+      continue;
+    }
+    const key = name.toLowerCase();
+    const level = Math.max(0, Math.min(5, Math.round(member.rankLevel)));
+    // Keep the highest level seen for a title (roster should agree).
+    if (levels[key] == null || level > levels[key]) levels[key] = level;
+  }
+  return levels;
+}
+
+/** Unique rank titles ordered by RSI level (low → high), then name. */
+export function sortRanksByLevel(
+  ranks: string[],
+  rankLevels: Record<string, number> = {},
+): string[] {
+  return [...ranks].sort((a, b) => {
+    const la = rankLevels[a.trim().toLowerCase()];
+    const lb = rankLevels[b.trim().toLowerCase()];
+    const aKnown = typeof la === "number";
+    const bKnown = typeof lb === "number";
+    if (aKnown && bKnown && la !== lb) return la - lb;
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    return a.localeCompare(b);
+  });
 }
 
 /** Sensible defaults from the RSI rank title when an org is first initialized. */

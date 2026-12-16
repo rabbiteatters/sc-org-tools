@@ -21,6 +21,8 @@ export type OrgHubDetails = {
 export type OrgHubMemberRow = {
   nick: string;
   rank: string | null;
+  /** RSI rank.level when scraped from member card stars. */
+  rankLevel: number | null;
   main: boolean;
   /** Verified RSI handle linked to an account in this app. */
   appVerified: boolean;
@@ -34,6 +36,7 @@ export function OrgHubView({
   members = [],
   membersTotal = null,
   ranks = [],
+  rankLevels = {},
 }: {
   details: OrgHubDetails;
   membership?: AccountOrg | null;
@@ -42,6 +45,8 @@ export function OrgHubView({
   members?: OrgHubMemberRow[];
   membersTotal?: number | null;
   ranks?: string[];
+  /** Lowercased rank name → RSI level (0–5). */
+  rankLevels?: Record<string, number>;
 }) {
   const title = rsiPage?.name ?? details.name ?? details.sid;
   const count =
@@ -133,6 +138,7 @@ export function OrgHubView({
               <RankDisplay
                 rank={details.rank ?? membership?.rank}
                 allRanks={ranks}
+                rankLevels={rankLevels}
                 testId="org-hub-your-rank"
               />
             </p>
@@ -159,7 +165,12 @@ export function OrgHubView({
         description="Filter the public RSI roster by rank. Green badge = verified account on this app."
         narrow
       >
-        <OrgHubMembers members={members} membersTotal={membersTotal} ranks={ranks} />
+        <OrgHubMembers
+          members={members}
+          membersTotal={membersTotal}
+          ranks={ranks}
+          rankLevels={rankLevels}
+        />
       </Panel>
 
       {(rsiPage?.historyText || rsiPage?.manifestoText || rsiPage?.charterText) && (
@@ -207,6 +218,7 @@ export function mapHubMembers(
     .map((member) => ({
       nick: member.nick,
       rank: member.rank,
+      rankLevel: member.rankLevel,
       main: member.main,
       appVerified: verifiedLower.has(member.nick.toLowerCase()),
     }));

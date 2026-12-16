@@ -1,5 +1,9 @@
 import { OrgHubView, mapHubMembers } from "@/components/views/org-hub-view";
 import { getAccountState, verifiedRsiHandles } from "@/lib/auth/accounts";
+import {
+  rankLevelsFromMembers,
+  sortRanksByLevel,
+} from "@/lib/auth/org-permissions";
 import { getAppOrg } from "@/lib/auth/orgs";
 import { gateOrgRoute, type OrgRouteParams } from "@/lib/org-route";
 import { fetchOrgMembersPreview, fetchOrgPage } from "@/lib/rsi/client";
@@ -27,13 +31,17 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
     : [];
   const verified = await verifiedRsiHandles(rsiMembers.map((member) => member.nick));
   const members = mapHubMembers(rsiMembers, verified);
-  const ranks = [
-    ...new Set(
-      members
-        .map((member) => member.rank?.trim())
-        .filter((rank): rank is string => Boolean(rank)),
-    ),
-  ].sort((a, b) => a.localeCompare(b));
+  const rankLevels = rankLevelsFromMembers(rsiMembers);
+  const ranks = sortRanksByLevel(
+    [
+      ...new Set(
+        members
+          .map((member) => member.rank?.trim())
+          .filter((rank): rank is string => Boolean(rank)),
+      ),
+    ],
+    rankLevels,
+  );
 
   return (
     <OrgHubView
@@ -58,6 +66,7 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
           : null
       }
       ranks={ranks}
+      rankLevels={rankLevels}
     />
   );
 }

@@ -9,10 +9,12 @@ export function OrgHubMembers({
   members,
   membersTotal,
   ranks,
+  rankLevels = {},
 }: {
   members: OrgHubMemberRow[];
   membersTotal: number | null;
   ranks: string[];
+  rankLevels?: Record<string, number>;
 }) {
   const [activeRanks, setActiveRanks] = useState<string[]>([]);
 
@@ -48,7 +50,7 @@ export function OrgHubMembers({
                     aria-pressed={active}
                     onClick={() => toggleRank(rank)}
                   >
-                    <RankDisplay rank={rank} allRanks={ranks} />
+                    <RankDisplay rank={rank} allRanks={ranks} rankLevels={rankLevels} />
                   </button>
                 </li>
               );
@@ -100,6 +102,8 @@ export function OrgHubMembers({
                 <RankDisplay
                   rank={member.rank}
                   allRanks={ranks}
+                  rankLevel={member.rankLevel}
+                  rankLevels={rankLevels}
                   className="org-hub-member-rank"
                 />
               </li>

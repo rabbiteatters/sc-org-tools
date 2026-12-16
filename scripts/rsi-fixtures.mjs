@@ -52,15 +52,24 @@ export function profileHtml({ handle, bio = null, mainOrg = null }) {
   </div></body></html>`;
 }
 
-/** members: [{ nick, rank, main = true, hidden = false }] */
+/** members: [{ nick, rank, rankLevel?, main = true, hidden = false }] */
 export function membersHtml(sid, members) {
   return members
-    .map((m) =>
-      m.hidden
-        ? `<li class="member-item js-member-item  org-visibility-H" data-org-sid="${sid}"><a class="membercard js-edit-member" ><span class="name-wrap"><span class="trans-03s name data4">&nbsp;&nbsp;&nbsp;</span><span class="trans-03s nick data1">&nbsp;&nbsp;&nbsp;&nbsp;</span></span></a></li>`
-        : `<li class="member-item js-member-item ${m.main === false ? "org-affiliate" : "org-main"} org-visibility-V" data-org-sid="${sid}">
-  <a class="membercard js-edit-member" href="/citizens/${esc(m.nick)}"><span class="name-wrap"><span class="trans-03s name data2">${esc(m.nick)}</span><span class="trans-03s nick data3">${esc(m.nick)}</span></span><span class="rank">${esc(m.rank ?? "Member")}</span></a></li>`,
-    )
+    .map((m) => {
+      if (m.hidden) {
+        return `<li class="member-item js-member-item  org-visibility-H" data-org-sid="${sid}"><a class="membercard js-edit-member" ><span class="name-wrap"><span class="trans-03s name data4">&nbsp;&nbsp;&nbsp;</span><span class="trans-03s nick data1">&nbsp;&nbsp;&nbsp;&nbsp;</span></span></a></li>`;
+      }
+      const level =
+        typeof m.rankLevel === "number" && Number.isFinite(m.rankLevel)
+          ? Math.max(0, Math.min(5, Math.round(m.rankLevel)))
+          : null;
+      const stars =
+        level == null
+          ? ""
+          : `<span class="ranking-stars data4"><span class="stars" style="width: ${level * 20}%;"></span></span>`;
+      return `<li class="member-item js-member-item ${m.main === false ? "org-affiliate" : "org-main"} org-visibility-V" data-org-sid="${sid}">
+  <a class="membercard js-edit-member" href="/citizens/${esc(m.nick)}"><span class="name-wrap"><span class="trans-03s name data2">${esc(m.nick)}</span><span class="trans-03s nick data3">${esc(m.nick)}</span></span>${stars}<span class="rank">${esc(m.rank ?? "Member")}</span></a></li>`;
+    })
     .join("\n");
 }
 

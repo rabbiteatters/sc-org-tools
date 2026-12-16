@@ -68,10 +68,13 @@ export function OrgView({
         <Panel
           headingId="org-search-heading"
           title="Search organisations"
-          description="Results show set-up status. Management is always scoped to one org via its hub."
+          description="Your orgs appear as brief cards above search. Search hits stay brief until you confirm opening the hub."
           narrow
         >
-          <OrgSearch backHref={selected ? orgPath(selected, "org") : paths.home} />
+          <OrgSearch
+            backHref={selected ? orgPath(selected, "org") : paths.home}
+            memberships={account.orgs ?? []}
+          />
         </Panel>
       )}
     </div>

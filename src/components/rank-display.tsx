@@ -17,17 +17,23 @@ function RankStar({ filled }: { filled: boolean }) {
   );
 }
 
-/** Rank name with RSI-style star icons (filled count from seniority). */
+/** Rank name with RSI-style star icons (filled count from RSI level when known). */
 export function RankDisplay({
   rank,
   allRanks = [],
+  rankLevel,
+  rankLevels = {},
   empty = "—",
   className,
   testId,
 }: {
   rank: string | null | undefined;
-  /** Other ranks in this org — used to scale stars by seniority. */
+  /** Other ranks in this org — fallback when RSI levels are unknown. */
   allRanks?: string[];
+  /** Explicit RSI level for this rank (0–5). */
+  rankLevel?: number | null;
+  /** Map of lowercased rank name → RSI level from scraped members. */
+  rankLevels?: Record<string, number>;
   empty?: string;
   className?: string;
   testId?: string;
@@ -40,13 +46,26 @@ export function RankDisplay({
       </span>
     );
   }
-  const filled = rankStarCount(label, allRanks);
-  const total = Math.max(filled, Math.min(5, allRanks.length || filled));
+
+  const fromProp =
+    typeof rankLevel === "number" && Number.isFinite(rankLevel)
+      ? Math.max(0, Math.min(5, Math.round(rankLevel)))
+      : null;
+  const filled =
+    fromProp ?? rankStarCount(label, allRanks, rankLevels);
+  const hasRsiLevel =
+    fromProp != null ||
+    Object.prototype.hasOwnProperty.call(rankLevels, label.toLowerCase());
+  // RSI always draws five star slots; heuristic fallback keeps a tighter row.
+  const total = hasRsiLevel
+    ? 5
+    : Math.max(filled, Math.min(5, allRanks.length || filled));
 
   return (
     <span
       className={className ? `rank-display ${className}` : "rank-display"}
       data-testid={testId}
+      data-rank-level={filled}
       title={label}
     >
       <span className="rank-stars" aria-hidden="true">
