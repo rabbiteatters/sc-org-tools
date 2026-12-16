@@ -47,13 +47,31 @@ function OrgBriefCard({
   selected,
   onSelect,
   testId,
+  variant = "row",
 }: {
   org: BriefOrg;
   selected?: boolean;
   onSelect?: () => void;
   testId: string;
+  /** `rail` = compact horizontal membership cards. */
+  variant?: "row" | "rail";
 }) {
-  const body = (
+  const compact = variant === "rail";
+  const body = compact ? (
+    <>
+      <span className="org-rail-sid account-org-sid">{org.sid}</span>
+      <span className="org-rail-name">{org.name ?? org.sid}</span>
+      <span className="org-rail-badges">
+        {org.main ? <span className="badge">Main</span> : null}
+        {org.configured ? (
+          <span className="badge badge-accent">Set up</span>
+        ) : (
+          <span className="badge">Not set up</span>
+        )}
+      </span>
+      {org.rank ? <RankDisplay rank={org.rank} className="account-org-rank org-rail-rank" /> : null}
+    </>
+  ) : (
     <>
       <span className="account-org-name">
         {org.name ?? org.sid}
@@ -79,18 +97,20 @@ function OrgBriefCard({
     </>
   );
 
+  const classes = [
+    "org-brief-card",
+    compact ? "org-rail-card" : "account-org",
+    !org.configured && !compact ? "account-org-muted" : null,
+    !org.configured && compact ? "is-unset" : null,
+    selected ? "is-selected" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   if (onSelect) {
     return (
       <li
-        className={
-          org.configured
-            ? selected
-              ? "account-org org-brief-card is-selected"
-              : "account-org org-brief-card"
-            : selected
-              ? "account-org account-org-muted org-brief-card is-selected"
-              : "account-org account-org-muted org-brief-card"
-        }
+        className={classes}
         data-configured={org.configured ? "true" : "false"}
         data-member={org.member ? "true" : "false"}
         data-selected={selected ? "true" : "false"}
@@ -105,9 +125,7 @@ function OrgBriefCard({
 
   return (
     <li
-      className={
-        org.configured ? "account-org org-brief-card" : "account-org account-org-muted org-brief-card"
-      }
+      className={classes}
       data-configured={org.configured ? "true" : "false"}
       data-member={org.member ? "true" : "false"}
       data-testid={testId}
@@ -208,12 +226,13 @@ export function OrgSearch({
       {yours.length ? (
         <section className="org-memberships" data-testid="org-memberships">
           <h3 className="account-orgs-title">Your organisations</h3>
-          <p className="form-hint">Brief cards for orgs on your RSI list. Select one to confirm before opening.</p>
-          <ul className="account-org-list org-brief-list">
+          <p className="form-hint">Select a card to confirm before opening.</p>
+          <ul className="org-membership-rail" role="list">
             {yours.map((org) => (
               <OrgBriefCard
                 key={org.sid}
                 org={org}
+                variant="rail"
                 selected={pendingOrg?.sid === org.sid}
                 onSelect={() => setPendingOrg(org)}
                 testId={`org-membership-${org.sid}`}

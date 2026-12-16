@@ -4905,12 +4905,80 @@ a {
   gap: var(--space-2);
 }
 
+.org-membership-rail {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0.15rem 0 var(--space-1);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
 .org-brief-list {
   gap: var(--space-2);
 }
 
 .org-brief-card {
   list-style: none;
+}
+
+.org-rail-card {
+  flex: 0 0 auto;
+  width: 10.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.org-rail-card.is-unset {
+  opacity: 0.72;
+}
+
+.org-rail-card .org-brief-card-btn {
+  gap: 0.35rem;
+  padding: var(--space-2);
+  min-height: 6.75rem;
+}
+
+.org-rail-sid {
+  display: block;
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.org-rail-name {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 2.4em;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.org-rail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.org-rail-rank {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.org-rail-rank .rank-display-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
 }
 
 .org-brief-card-btn {
