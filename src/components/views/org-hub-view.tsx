@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { OrgHubTabs } from "@/components/org-hub-tabs";
-import { OrgToolLinks } from "@/components/org-tool-links";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
@@ -149,7 +148,7 @@ export function OrgHubView({
       <Panel
         headingId="org-hub-profile"
         title="Organisation profile"
-        description="Description above the tabs; History / Manifesto / Charter under Details; roster under Members."
+        description="Description above the tabs; Details, Members, and Tools share the tab row."
         narrow
       >
         <div className="org-hub-profile-body">
@@ -167,6 +166,8 @@ export function OrgHubView({
           ) : null}
 
           <OrgHubTabs
+            orgSid={details.sid}
+            orgName={details.name}
             rsiPage={rsiPage}
             members={members}
             membersTotal={membersTotal}
@@ -174,15 +175,6 @@ export function OrgHubView({
             rankLevels={rankLevels}
           />
         </div>
-      </Panel>
-
-      <Panel
-        headingId="org-hub-tools"
-        title="Org tools"
-        description="Open mining, storage, craft, and more under this organisation’s slug."
-        narrow
-      >
-        <OrgToolLinks orgSid={details.sid} orgName={details.name} />
       </Panel>
     </div>
   );

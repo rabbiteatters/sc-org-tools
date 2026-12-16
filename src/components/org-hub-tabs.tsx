@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { OrgHubMembers } from "@/components/org-hub-members";
+import { OrgToolLinks } from "@/components/org-tool-links";
 import type { OrgHubMemberRow } from "@/components/views/org-hub-view";
 import type { RsiOrgPage } from "@/lib/rsi/parse";
 
-type MainTab = "details" | "members";
+type MainTab = "details" | "members" | "tools";
 type DetailTab = "history" | "manifesto" | "charter";
 
 type DetailTabDef = {
@@ -15,14 +16,18 @@ type DetailTabDef = {
   testId: string;
 };
 
-/** Main Details / Members tabs; Details uses RSI History / Manifesto / Charter sub-tabs. */
+/** Main Details / Members / Tools tabs; Details uses RSI History / Manifesto / Charter. */
 export function OrgHubTabs({
+  orgSid,
+  orgName = null,
   rsiPage,
   members,
   membersTotal,
   ranks,
   rankLevels,
 }: {
+  orgSid: string;
+  orgName?: string | null;
   rsiPage: RsiOrgPage | null;
   members: OrgHubMemberRow[];
   membersTotal: number | null;
@@ -98,6 +103,18 @@ export function OrgHubTabs({
             ? ` · ${(membersTotal ?? members.length).toLocaleString("en-GB")}`
             : ""}
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="org-hub-tab-tools"
+          aria-controls="org-hub-panel-tools"
+          aria-selected={mainTab === "tools"}
+          className={mainTab === "tools" ? "tab active" : "tab"}
+          data-testid="org-hub-tab-tools"
+          onClick={() => setMainTab("tools")}
+        >
+          Tools
+        </button>
       </div>
 
       <div
@@ -170,6 +187,17 @@ export function OrgHubTabs({
           ranks={ranks}
           rankLevels={rankLevels}
         />
+      </div>
+
+      <div
+        id="org-hub-panel-tools"
+        role="tabpanel"
+        aria-labelledby="org-hub-tab-tools"
+        hidden={mainTab !== "tools"}
+        className="org-hub-tab-panel"
+        data-testid="org-hub-panel-tools"
+      >
+        <OrgToolLinks orgSid={orgSid} orgName={orgName} />
       </div>
     </div>
   );
