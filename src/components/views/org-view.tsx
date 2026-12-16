@@ -71,10 +71,7 @@ export function OrgView({
           description="Your orgs appear as brief cards above search. Search hits stay brief until you confirm opening the hub."
           narrow
         >
-          <OrgSearch
-            backHref={selected ? orgPath(selected, "org") : paths.home}
-            memberships={account.orgs ?? []}
-          />
+          <OrgSearch memberships={account.orgs ?? []} />
         </Panel>
       )}
     </div>

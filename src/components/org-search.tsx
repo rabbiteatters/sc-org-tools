@@ -6,7 +6,7 @@ import { searchOrgsAction } from "@/app/account-actions";
 import { RankDisplay } from "@/components/rank-display";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { OrgSearchHit } from "@/lib/auth/org-access";
-import { orgPath, paths } from "@/lib/app-paths";
+import { orgPath } from "@/lib/app-paths";
 
 type BriefOrg = {
   sid: string;
@@ -160,10 +160,8 @@ function OrgConfirmCard({
 }
 
 export function OrgSearch({
-  backHref = paths.home,
   memberships = [],
 }: {
-  backHref?: string;
   /** Orgs from the viewer’s RSI list (shown above search). */
   memberships?: AccountOrg[];
 }) {
@@ -207,12 +205,6 @@ export function OrgSearch({
 
   return (
     <div className="org-search" data-testid="org-search">
-      <div className="form-actions org-search-back">
-        <Link href={backHref} className="btn-ghost" data-testid="org-search-back">
-          Back
-        </Link>
-      </div>
-
       {yours.length ? (
         <section className="org-memberships" data-testid="org-memberships">
           <h3 className="account-orgs-title">Your organisations</h3>

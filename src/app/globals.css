@@ -4740,10 +4740,6 @@ a {
   padding: 0;
 }
 
-.org-search-back {
-  margin-bottom: var(--space-2);
-}
-
 .org-hub-member-list {
   list-style: none;
   margin: 0;
