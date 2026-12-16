@@ -94,10 +94,14 @@ function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string 
 function HandleSection({
   account,
   orgSid: orgSidProp,
+  orgsLoading = false,
+  orgsError = null,
   onRefresh,
 }: {
   account: Account;
   orgSid: string | null;
+  orgsLoading?: boolean;
+  orgsError?: string | null;
   onRefresh?: () => void;
 }) {
   const { pending, message, run } = useAccountAction(onRefresh);
@@ -138,8 +142,13 @@ function HandleSection({
           <h3 className="account-orgs-title">Organisations</h3>
           {orgs.length === 0 ? (
             <p className="form-hint" data-testid="account-orgs-empty">
-              No public organisations listed on RSI yet
-              {orgSid ? ` (app is set up for ${orgSid})` : ""}.
+              {orgsLoading
+                ? "Loading organisations from RSI…"
+                : orgsError
+                  ? orgsError
+                  : `No public organisations listed on RSI yet${
+                      orgSid ? ` (app is set up for ${orgSid})` : ""
+                    }.`}
             </p>
           ) : (
             <ul className="account-org-list">
@@ -314,7 +323,7 @@ export function AccountView({
   authError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { account, demo = false, orgSid } = state;
+  const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   return (
     <div className="app-shell">
       <SiteNav active="account" />
@@ -326,8 +335,9 @@ export function AccountView({
       {demo ? (
         <p className="access-note" role="note" data-testid="demo-account-note">
           <span className="badge badge-accent">Demo</span>
-          Local preview uses the organisation SID and RSI handle you entered on
-          the landing page (stored in this browser).
+          Local preview uses the Discord session and RSI handle from the landing
+          page. Organisations are loaded from the public RSI profile when the
+          preview server can reach RSI.
         </p>
       ) : null}
 
@@ -395,7 +405,13 @@ export function AccountView({
             }
             narrow
           >
-            <HandleSection account={account} orgSid={orgSid} onRefresh={onRefresh} />
+            <HandleSection
+              account={account}
+              orgSid={orgSid}
+              orgsLoading={orgsLoading}
+              orgsError={orgsError}
+              onRefresh={onRefresh}
+            />
           </Panel>
         </>
       )}

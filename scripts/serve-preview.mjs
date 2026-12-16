@@ -43,10 +43,53 @@ async function resolveFile(relative) {
   return info ? target : null;
 }
 
+const RSI_ORIGIN = (process.env.RSI_BASE_URL ?? "https://robertsspaceindustries.com").replace(
+  /\/+$/,
+  "",
+);
+const RSI_PROXY_PREFIX = `${basePath}/rsi-proxy`;
+
+async function proxyRsi(request, response, rsiPath) {
+  try {
+    const upstream = await fetch(`${RSI_ORIGIN}${rsiPath}`, {
+      redirect: "follow",
+      headers: {
+        "user-agent":
+          request.headers["user-agent"] ||
+          "sc-org-tools-preview/1.0 (+https://github.com/rabbiteatters/sc-org-tools)",
+        accept: request.headers.accept || "text/html",
+        "accept-language": "en",
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = Buffer.from(await upstream.arrayBuffer());
+    response.writeHead(upstream.status, {
+      "Content-Type": upstream.headers.get("content-type") || "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    response.end(body);
+  } catch (error) {
+    response.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end(`RSI proxy failed: ${error instanceof Error ? error.message : "error"}`);
+  }
+}
+
 http
   .createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     let pathname = decodeURIComponent(url.pathname);
+
+    if (pathname === RSI_PROXY_PREFIX || pathname.startsWith(`${RSI_PROXY_PREFIX}/`)) {
+      const rsiPath = pathname.slice(RSI_PROXY_PREFIX.length) || "/";
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        response.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end("Method not allowed");
+        return;
+      }
+      await proxyRsi(request, response, rsiPath);
+      return;
+    }
+
     let file = null;
     if (pathname === basePath || pathname.startsWith(`${basePath}/`)) {
       pathname = pathname.slice(basePath.length) || "/";
@@ -61,4 +104,5 @@ http
   })
   .listen(port, "127.0.0.1", () => {
     console.log(`Serving ./out at http://127.0.0.1:${port}${basePath}/`);
+    console.log(`RSI proxy at http://127.0.0.1:${port}${RSI_PROXY_PREFIX}/…`);
   });

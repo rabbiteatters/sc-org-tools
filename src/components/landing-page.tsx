@@ -156,6 +156,9 @@ function StaticLandingVerify() {
     rsiHandle: null,
     verificationCode: null,
     handleVerified: false,
+    orgs: [],
+    orgsError: null,
+    orgsFetchedAt: null,
   }));
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);

@@ -45,6 +45,10 @@ export type AccountState = {
   account: AccountView | null;
   /** Static preview: values below are an illustrative demo, not a real login. */
   demo?: boolean;
+  /** Preview: last RSI organisations fetch failed. */
+  orgsError?: string | null;
+  /** Preview: organisations are still loading from RSI. */
+  orgsLoading?: boolean;
 };
 
 export type HoldingAccess = {

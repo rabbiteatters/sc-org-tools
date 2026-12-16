@@ -18,6 +18,10 @@ export type LandingAuthState = {
   rsiHandle: string | null;
   verificationCode: string | null;
   handleVerified: boolean;
+  /** Public orgs from RSI `/citizens/{handle}/organizations` (preview fetch). */
+  orgs: AccountOrg[];
+  orgsError: string | null;
+  orgsFetchedAt: string | null;
 };
 
 const EMPTY: LandingAuthState = {
@@ -27,6 +31,9 @@ const EMPTY: LandingAuthState = {
   rsiHandle: null,
   verificationCode: null,
   handleVerified: false,
+  orgs: [],
+  orgsError: null,
+  orgsFetchedAt: null,
 };
 
 export type LandingAuthResult =
@@ -140,6 +147,9 @@ export function claimLandingHandle(handleRaw: string): LandingAuthResult {
     rsiHandle: handle,
     verificationCode: newVerificationCode(),
     handleVerified: false,
+    orgs: [],
+    orgsError: null,
+    orgsFetchedAt: null,
   });
   return {
     ok: true,
@@ -167,12 +177,30 @@ export function verifyLandingHandle(): LandingAuthResult {
     ...current,
     verificationCode: null,
     handleVerified: true,
+    // Orgs are loaded from RSI on the account page after verify.
+    orgs: [],
+    orgsError: null,
+    orgsFetchedAt: null,
   });
   return {
     ok: true,
     notice: `Handle ${state.rsiHandle} verified.`,
     state,
   };
+}
+
+/** Persist RSI organisation list (or an error) after a preview fetch. */
+export function saveLandingOrgs(
+  orgs: AccountOrg[],
+  error: string | null = null,
+): LandingAuthState {
+  const current = read();
+  return write({
+    ...current,
+    orgs,
+    orgsError: error,
+    orgsFetchedAt: new Date().toISOString(),
+  });
 }
 
 /** Refresh org membership without issuing a new bio code. */
@@ -223,6 +251,9 @@ export function unlinkHandle(): LandingAuthResult {
     rsiHandle: null,
     verificationCode: null,
     handleVerified: false,
+    orgs: [],
+    orgsError: null,
+    orgsFetchedAt: null,
   });
   return { ok: true, notice: "RSI handle unlinked.", state };
 }
@@ -245,16 +276,15 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     };
   }
 
-  const orgs: AccountOrg[] = [];
-  if (auth.orgSid) {
-    orgs.push({
-      sid: auth.orgSid,
-      name: auth.orgSid,
-      rank: auth.handleVerified ? "Member" : null,
-      main: true,
-      configured: true,
-    });
-  }
+  const orgs: AccountOrg[] =
+    auth.handleVerified && auth.orgs.length
+      ? auth.orgs.map((org) => ({
+          ...org,
+          configured: Boolean(
+            auth.orgSid && org.sid.toUpperCase() === auth.orgSid.toUpperCase(),
+          ),
+        }))
+      : [];
 
   const account: AccountView = {
     discordId: "local-demo",
@@ -268,7 +298,7 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     orgMember: auth.handleVerified,
     orgStatus: auth.handleVerified ? "member" : null,
     orgRank: auth.handleVerified ? "Member" : null,
-    orgCheckedAt: auth.handleVerified ? new Date().toISOString() : null,
+    orgCheckedAt: auth.orgsFetchedAt ?? (auth.handleVerified ? new Date().toISOString() : null),
     orgStale: false,
     orgs,
   };
@@ -280,5 +310,6 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     orgSid: auth.orgSid,
     account,
     demo: true,
+    orgsError: auth.orgsError,
   };
 }

@@ -9,6 +9,7 @@
  */
 import { chromium } from "playwright";
 import { appBase, siteBase } from "./app-base.mjs";
+import { organizationsHtml } from "./rsi-fixtures.mjs";
 const site = siteBase("http://127.0.0.1:4173/sc-org-tools");
 const base = appBase("http://127.0.0.1:4173/sc-org-tools");
 
@@ -20,6 +21,18 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({
   viewport: { width: 1280, height: 1000 },
   colorScheme: "dark",
+});
+
+// Preview loads orgs via same-origin /rsi-proxy; fulfill with RSI-shaped HTML.
+await page.route("**/rsi-proxy/citizens/*/organizations", async (route) => {
+  await route.fulfill({
+    status: 200,
+    contentType: "text/html; charset=utf-8",
+    body: organizationsHtml([
+      { sid: "TESTORG", name: "Test Organization", rank: "Captain", main: true },
+      { sid: "OTHERORG", name: "Other Org", rank: "Member" },
+    ]),
+  });
 });
 
 const offenders = [];
@@ -514,6 +527,14 @@ try {
     throw new Error("Account should show verified status from landing verify");
   }
   await page.getByTestId("account-org-list").waitFor();
+  await page.getByTestId("account-org-TESTORG").waitFor();
+  await page.getByTestId("account-org-OTHERORG").waitFor();
+  if (!/Test Organization/.test(await page.getByTestId("account-org-TESTORG").innerText())) {
+    throw new Error("Org list should use names from the RSI organizations page");
+  }
+  if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be muted");
+  }
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }

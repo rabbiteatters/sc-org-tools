@@ -83,7 +83,10 @@ async function rsiRequest(path: string, init?: RequestInit): Promise<RawResponse
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
-        "user-agent": "sc-org-tools/1.0 (+https://github.com/rabbiteatters/sc-org-tools)",
+        // Browser-like UA: RSI often 404s bare bot strings on citizen pages.
+        "user-agent":
+          "Mozilla/5.0 (compatible; sc-org-tools/1.0; +https://github.com/rabbiteatters/sc-org-tools)",
+        accept: "text/html,application/xhtml+xml",
         "accept-language": "en",
         ...init?.headers,
       },
