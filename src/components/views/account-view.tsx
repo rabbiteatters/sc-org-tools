@@ -9,10 +9,12 @@ import {
   verifyHandleAction,
   type ActionResult,
 } from "@/app/account-actions";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
+import { paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
 const ORG_STATUS_LABEL = {
@@ -30,12 +32,11 @@ function formatWhen(iso: string | null): string {
     : date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function useAccountAction(demo: boolean) {
+function useAccountAction(onRefresh?: () => void) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   function run(task: () => Promise<ActionResult>) {
-    if (demo) return;
     setMessage(null);
     startTransition(async () => {
       const result = await task();
@@ -44,10 +45,11 @@ function useAccountAction(demo: boolean) {
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
       );
-      router.refresh();
+      if (onRefresh) onRefresh();
+      else router.refresh();
     });
   }
-  return { pending: pending || demo, message, run };
+  return { pending, message, run };
 }
 
 function Avatar({ account }: { account: Account }) {
@@ -77,13 +79,13 @@ function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string 
 function HandleSection({
   account,
   orgSid: orgSidProp,
-  demo,
+  onRefresh,
 }: {
   account: Account;
   orgSid: string | null;
-  demo: boolean;
+  onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(demo);
+  const { pending, message, run } = useAccountAction(onRefresh);
   const [copied, setCopied] = useState(false);
   const [orgSid, setOrgSid] = useState(orgSidProp ?? "");
 
@@ -213,7 +215,6 @@ function HandleSection({
             maxLength={20}
             pattern="[A-Za-z0-9_-]{2,20}"
             data-testid="org-input"
-            disabled={demo}
           />
         </label>
         <label className="field">
@@ -228,7 +229,6 @@ function HandleSection({
             placeholder="Your in-game handle"
             autoComplete="off"
             data-testid="handle-input"
-            disabled={demo}
           />
         </label>
         <div className="form-actions">
@@ -288,8 +288,8 @@ function HandleSection({
   );
 }
 
-function SignOut({ demo }: { demo: boolean }) {
-  const { pending, run } = useAccountAction(demo);
+function SignOut({ onRefresh }: { onRefresh?: () => void }) {
+  const { pending, run } = useAccountAction(onRefresh);
   return (
     <button
       type="button"
@@ -306,9 +306,11 @@ function SignOut({ demo }: { demo: boolean }) {
 export function AccountView({
   state,
   authError,
+  onRefresh,
 }: {
   state: AccountState;
   authError?: string | null;
+  onRefresh?: () => void;
 }) {
   const { account, demo = false, orgSid } = state;
   return (
@@ -322,8 +324,8 @@ export function AccountView({
       {demo ? (
         <p className="access-note" role="note" data-testid="demo-account-note">
           <span className="badge badge-accent">Demo</span>
-          This preview cannot sign in or call RSI. The verified org member below is sample data;
-          the full app checks your Discord login and RSI profile.
+          Local preview uses the organisation SID and RSI handle you entered on
+          the landing page (stored in this browser).
         </p>
       ) : null}
 
@@ -349,13 +351,19 @@ export function AccountView({
             RSI handle is verified separately, with a code in your RSI bio.
           </p>
           <div className="form-actions">
-            <a
-              href={`/api/auth/discord/login?next=${encodeURIComponent("/")}`}
-              className="btn-primary"
-              data-testid="discord-login-page"
-            >
-              Sign in with Discord
-            </a>
+            {demo ? (
+              <Link href={paths.landing} className="btn-primary" data-testid="discord-login-page">
+                Sign in on landing
+              </Link>
+            ) : (
+              <a
+                href={`/api/auth/discord/login?next=${encodeURIComponent("/")}`}
+                className="btn-primary"
+                data-testid="discord-login-page"
+              >
+                Sign in with Discord
+              </a>
+            )}
           </div>
         </Panel>
       ) : (
@@ -370,7 +378,7 @@ export function AccountView({
               {state.guildRequired ? (
                 <span className="badge badge-accent">Server member</span>
               ) : null}
-              <SignOut demo={demo} />
+              <SignOut onRefresh={onRefresh} />
             </div>
           </Panel>
           <Panel
@@ -378,12 +386,14 @@ export function AccountView({
             title="RSI handle and org"
             description={
               orgSid
-                ? `Membership of ${orgSid} is read from the public RSI profile and member list.`
+                ? demo
+                  ? `Using organisation ${orgSid} from your landing login.`
+                  : `Membership of ${orgSid} is read from the public RSI profile and member list.`
                 : undefined
             }
             narrow
           >
-            <HandleSection account={account} orgSid={orgSid} demo={demo} />
+            <HandleSection account={account} orgSid={orgSid} onRefresh={onRefresh} />
           </Panel>
         </>
       )}

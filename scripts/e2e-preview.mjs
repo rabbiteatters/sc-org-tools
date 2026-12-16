@@ -487,21 +487,18 @@ try {
   await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
-  if (!/Demo_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
-    throw new Error(`Demo account should show a verified handle: ${demoHandle}`);
+  if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
+    throw new Error(`Account should show the landing login handle: ${demoHandle}`);
   }
   if (!/org member/i.test(await page.getByTestId("org-status").innerText())) {
-    throw new Error("Demo account should show org member status");
+    throw new Error("Account should show org member status from landing verify");
   }
   await page.getByTestId("account-org-list").waitFor();
-  if ((await page.getByTestId("account-org-DEMO").getAttribute("data-configured")) !== "true") {
-    throw new Error("Demo org should be marked as set up for the app");
+  if ((await page.getByTestId("account-org-CORP").getAttribute("data-configured")) !== "true") {
+    throw new Error("Organisation SID from landing login should be the app org");
   }
-  if ((await page.getByTestId("account-org-TEST").getAttribute("data-configured")) !== "false") {
-    throw new Error("Non-app orgs should be greyed out / not configured");
-  }
-  if (!(await page.getByTestId("account-org-TEST").evaluate((el) => el.classList.contains("account-org-muted")))) {
-    throw new Error("Non-app orgs should use the muted style");
+  if (!/CORP/.test(await page.getByTestId("account-org-CORP").innerText())) {
+    throw new Error("Org list should include the SID entered on landing");
   }
   step("account-demo");
 

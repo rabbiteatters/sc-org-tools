@@ -1,15 +1,30 @@
-import { AccountView } from "@/components/views/account-view";
-import { DEMO_ACCOUNT, type AccountState } from "@/lib/auth/account-types";
+"use client";
 
-const DEMO_STATE: AccountState = {
+import { useEffect, useState } from "react";
+import { AccountView } from "@/components/views/account-view";
+import type { AccountState } from "@/lib/auth/account-types";
+import {
+  accountStateFromLanding,
+  getLandingAuth,
+} from "@/preview/landing-auth";
+
+const EMPTY: AccountState = {
   enabled: true,
   missing: [],
-  guildRequired: true,
-  orgSid: "DEMO",
-  account: DEMO_ACCOUNT,
+  guildRequired: false,
+  orgSid: null,
+  account: null,
   demo: true,
 };
 
 export default function PreviewAccountPage() {
-  return <AccountView state={DEMO_STATE} />;
+  const [state, setState] = useState<AccountState>(EMPTY);
+
+  const reload = () => setState(accountStateFromLanding(getLandingAuth()));
+
+  useEffect(() => {
+    reload();
+  }, []);
+
+  return <AccountView state={state} onRefresh={reload} />;
 }

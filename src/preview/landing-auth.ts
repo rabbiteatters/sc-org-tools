@@ -2,6 +2,7 @@
  * Browser-only landing verification for the static preview.
  * Mirrors Discord → org + RSI handle → bio code → verify without a server.
  */
+import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
 import { newVerificationCode } from "@/lib/verification-code";
 
@@ -152,7 +153,73 @@ export function verifyLandingHandle(): LandingAuthResult {
   };
 }
 
+export function unlinkHandle(): LandingAuthResult {
+  const current = read();
+  if (!current.signedIn) {
+    return { ok: false, error: "Sign in with Discord first.", state: current };
+  }
+  const state = write({
+    ...current,
+    orgSid: null,
+    rsiHandle: null,
+    verificationCode: null,
+    handleVerified: false,
+  });
+  return { ok: true, notice: "RSI handle unlinked.", state };
+}
+
 export function signOutLandingDemo(): LandingAuthResult {
   const state = clearLandingAuth();
   return { ok: true, notice: "Signed out.", state };
+}
+
+/** Map landing login fields into the Account page shape. */
+export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth()): AccountState {
+  if (!auth.signedIn) {
+    return {
+      enabled: true,
+      missing: [],
+      guildRequired: false,
+      orgSid: auth.orgSid,
+      account: null,
+      demo: true,
+    };
+  }
+
+  const orgs: AccountOrg[] = [];
+  if (auth.orgSid) {
+    orgs.push({
+      sid: auth.orgSid,
+      name: auth.orgSid,
+      rank: auth.handleVerified ? "Member" : null,
+      main: true,
+      configured: true,
+    });
+  }
+
+  const account: AccountView = {
+    discordId: "local-demo",
+    username: auth.username.toLowerCase().replace(/\s+/g, "-"),
+    globalName: auth.username,
+    avatarUrl: null,
+    guildMember: true,
+    rsiHandle: auth.rsiHandle,
+    handleVerified: auth.handleVerified,
+    verificationCode: auth.verificationCode,
+    orgMember: auth.handleVerified && Boolean(auth.orgSid),
+    orgStatus: auth.handleVerified ? "member" : null,
+    orgRank: auth.handleVerified ? "Member" : null,
+    orgCheckedAt: auth.handleVerified ? new Date().toISOString() : null,
+    orgStale: false,
+    orgs,
+  };
+
+  return {
+    enabled: true,
+    missing: [],
+    guildRequired: false,
+    orgSid: auth.orgSid,
+    account,
+    demo: true,
+  };
 }

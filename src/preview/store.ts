@@ -84,6 +84,11 @@ export function resetPreviewState(): void {
   const next = buildSeed(Date.now());
   state = next;
   persist(next);
+  try {
+    window.localStorage.removeItem("sc-org-preview-landing-auth-v1");
+  } catch {
+    // ignore
+  }
   emit();
 }
 
