@@ -659,6 +659,65 @@
   gap: var(--space-2);
 }
 
+.add-item-dialog {
+  max-height: min(90vh, 52rem);
+  overflow: hidden;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.add-item-browse,
+.add-item-stage {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.add-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: min(50vh, 28rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+}
+
+.add-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.add-item-row:hover,
+.add-item-row:focus-visible {
+  background: var(--surface-hover, color-mix(in srgb, var(--accent) 12%, transparent));
+  outline: none;
+}
+
+.add-item-row-name {
+  font-weight: 600;
+}
+
+.add-item-custom {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+}
+
 .entry-delete-summary {
   display: grid;
   gap: var(--space-2);

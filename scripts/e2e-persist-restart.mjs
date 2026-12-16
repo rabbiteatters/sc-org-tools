@@ -167,18 +167,30 @@ try {
   assert(/\b3\b/.test(await venture.innerText()), `Venture Core should show 3 after add: ${await venture.innerText()}`);
   step("storage-saved");
 
-  // --- Custom in-game item (not in catalog) ---
-  const customItem = `Custom Widget ${marker}`;
+  // --- Add item popup: catalog pick + custom name ---
   if (await page.getByTestId("items-detail").count()) {
     await page.getByTestId("items-detail").getByRole("button", { name: "Close" }).click();
   }
   await page.getByTestId("add-item").click();
-  const addItem = page.getByTestId("add-item-form");
-  await addItem.waitFor();
-  await addItem.getByTestId("stock-item-name").fill(customItem);
-  await addItem.getByTestId("stock-item-category").selectOption("loot");
-  await addItem.getByTestId("stock-item-quantity").fill("5");
-  await addItem.getByTestId("add-stock-submit").click();
+  const dialog = page.getByTestId("add-item-dialog");
+  await dialog.waitFor();
+  await dialog.getByTestId("add-item-search").fill("Quantainium");
+  await dialog.locator("[data-testid^=add-item-row-material-]").filter({ hasText: "Quantainium" }).first().click();
+  await dialog.getByTestId("add-item-minable").waitFor();
+  assert(
+    (await dialog.getByTestId("add-item-minable").locator("#add-entry form, form").count()) > 0 ||
+      (await dialog.getByRole("button", { name: /Add picked up|Add entry/i }).count()) > 0,
+    "Minable pick should show mining layout",
+  );
+  await dialog.getByTestId("add-item-back").click();
+  await dialog.getByTestId("add-item-browse").waitFor();
+
+  const customItem = `Custom Widget ${marker}`;
+  await dialog.getByTestId("add-item-search").fill(customItem);
+  await dialog.getByTestId("add-item-custom").click();
+  await dialog.getByTestId("add-item-stock").waitFor();
+  await dialog.getByTestId("stock-item-quantity").fill("5");
+  await dialog.getByTestId("add-stock-submit").click();
   await page.getByTestId("storage-search").fill(customItem);
   const customRow = page.locator("[data-testid=items-table] .storage-row", { hasText: customItem }).first();
   await customRow.waitFor({ timeout: 20_000 });
