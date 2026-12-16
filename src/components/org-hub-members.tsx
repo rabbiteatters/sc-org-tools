@@ -1,10 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RankDisplay } from "@/components/rank-display";
 import type { OrgHubMemberRow } from "@/components/views/org-hub-view";
+import {
+  ORG_HUB_MEMBER_PAGE_SIZES,
+  ORG_HUB_MEMBER_PAGE_SIZE_KEY,
+  parseOrgHubMemberPageSize,
+  type OrgHubMemberPageSize,
+} from "@/lib/org-hub-cache";
 
-/** Rank filter tags + member roster for the org hub. */
+/** Rank filter tags + paginated member roster for the org hub. */
 export function OrgHubMembers({
   members,
   membersTotal,
@@ -17,6 +23,17 @@ export function OrgHubMembers({
   rankLevels?: Record<string, number>;
 }) {
   const [activeRanks, setActiveRanks] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState<OrgHubMemberPageSize>(25);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(ORG_HUB_MEMBER_PAGE_SIZE_KEY);
+      if (stored != null) setPageSize(parseOrgHubMemberPageSize(stored));
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const filtered = useMemo(() => {
     if (activeRanks.length === 0) return members;
@@ -27,10 +44,30 @@ export function OrgHubMembers({
     });
   }, [activeRanks, members]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1);
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const pageRows = filtered.slice(pageStart, pageStart + pageSize);
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
+
   function toggleRank(rank: string) {
     setActiveRanks((prev) =>
       prev.includes(rank) ? prev.filter((item) => item !== rank) : [...prev, rank],
     );
+    setPage(1);
+  }
+
+  function changePageSize(next: OrgHubMemberPageSize) {
+    setPageSize(next);
+    setPage(1);
+    try {
+      window.localStorage.setItem(ORG_HUB_MEMBER_PAGE_SIZE_KEY, String(next));
+    } catch {
+      /* ignore */
+    }
   }
 
   return (
@@ -60,13 +97,34 @@ export function OrgHubMembers({
       ) : null}
 
       <div className="org-hub-members-block">
-        <p className="form-hint">
-          {membersTotal != null && membersTotal > members.length
-            ? `Showing ${filtered.length} of ${members.length} loaded (${membersTotal.toLocaleString("en-GB")} public on RSI).`
-            : activeRanks.length
-              ? `Showing ${filtered.length} of ${members.length} members.`
-              : "Public members from RSI. Green badge = verified account on this app."}
-        </p>
+        <div className="org-hub-members-toolbar">
+          <p className="form-hint" data-testid="org-hub-members-summary">
+            {membersTotal != null && membersTotal > members.length
+              ? `Showing ${pageRows.length} of ${filtered.length} loaded (${membersTotal.toLocaleString("en-GB")} public on RSI).`
+              : activeRanks.length
+                ? `Showing ${pageRows.length} of ${filtered.length} filtered (${members.length} loaded).`
+                : `Showing ${pageRows.length} of ${filtered.length} members.`}{" "}
+            Green badge = verified account on this app.
+          </p>
+          <label className="org-hub-page-size">
+            <span>Per page</span>
+            <select
+              data-testid="org-hub-page-size"
+              aria-label="Members per page"
+              value={pageSize}
+              onChange={(event) =>
+                changePageSize(parseOrgHubMemberPageSize(event.target.value))
+              }
+            >
+              {ORG_HUB_MEMBER_PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         {filtered.length === 0 ? (
           <p className="form-hint" data-testid="org-hub-members-empty">
             {members.length === 0
@@ -74,41 +132,69 @@ export function OrgHubMembers({
               : "No members match the selected ranks."}
           </p>
         ) : (
-          <ul className="org-hub-member-list" data-testid="org-hub-members">
-            {filtered.map((member) => (
-              <li
-                key={member.nick}
-                className="org-hub-member"
-                data-testid={`org-hub-member-${member.nick}`}
-                data-app-verified={member.appVerified ? "true" : "false"}
-              >
-                <span className="org-hub-member-name">
-                  <a
-                    href={`https://robertsspaceindustries.com/citizens/${encodeURIComponent(member.nick)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {member.nick}
-                  </a>
-                  {member.appVerified ? (
-                    <span
-                      className="badge badge-verified"
-                      data-testid={`org-hub-member-verified-${member.nick}`}
+          <>
+            <ul className="org-hub-member-list" data-testid="org-hub-members">
+              {pageRows.map((member) => (
+                <li
+                  key={member.nick}
+                  className="org-hub-member"
+                  data-testid={`org-hub-member-${member.nick}`}
+                  data-app-verified={member.appVerified ? "true" : "false"}
+                >
+                  <span className="org-hub-member-name">
+                    <a
+                      href={`https://robertsspaceindustries.com/citizens/${encodeURIComponent(member.nick)}`}
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      verified
-                    </span>
-                  ) : null}
+                      {member.nick}
+                    </a>
+                    {member.appVerified ? (
+                      <span
+                        className="badge badge-verified"
+                        data-testid={`org-hub-member-verified-${member.nick}`}
+                      >
+                        verified
+                      </span>
+                    ) : null}
+                  </span>
+                  <RankDisplay
+                    rank={member.rank}
+                    allRanks={ranks}
+                    rankLevel={member.rankLevel}
+                    rankLevels={rankLevels}
+                    className="org-hub-member-rank"
+                  />
+                </li>
+              ))}
+            </ul>
+
+            {totalPages > 1 ? (
+              <div className="org-hub-pager" data-testid="org-hub-pager">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  data-testid="org-hub-page-prev"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Previous
+                </button>
+                <span className="form-hint" data-testid="org-hub-page-label">
+                  Page {safePage} of {totalPages}
                 </span>
-                <RankDisplay
-                  rank={member.rank}
-                  allRanks={ranks}
-                  rankLevel={member.rankLevel}
-                  rankLevels={rankLevels}
-                  className="org-hub-member-rank"
-                />
-              </li>
-            ))}
-          </ul>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  data-testid="org-hub-page-next"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            ) : null}
+          </>
         )}
       </div>
     </>

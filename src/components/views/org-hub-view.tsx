@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrgHubCacheControls } from "@/components/org-hub-cache-controls";
 import { OrgHubTabs } from "@/components/org-hub-tabs";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
@@ -27,6 +28,12 @@ export type OrgHubMemberRow = {
   appVerified: boolean;
 };
 
+export type OrgHubCacheMeta = {
+  fetchedAt: number | null;
+  canForceReload: boolean;
+  reloadAvailableAt: number | null;
+};
+
 export function OrgHubView({
   details,
   membership,
@@ -36,6 +43,7 @@ export function OrgHubView({
   membersTotal = null,
   ranks = [],
   rankLevels = {},
+  cache = null,
 }: {
   details: OrgHubDetails;
   membership?: AccountOrg | null;
@@ -46,6 +54,7 @@ export function OrgHubView({
   ranks?: string[];
   /** Lowercased rank name → RSI level (0–5). */
   rankLevels?: Record<string, number>;
+  cache?: OrgHubCacheMeta | null;
 }) {
   const title = rsiPage?.name ?? details.name ?? details.sid;
   const count =
@@ -152,6 +161,15 @@ export function OrgHubView({
         narrow
       >
         <div className="org-hub-profile-body">
+          {cache ? (
+            <OrgHubCacheControls
+              orgSid={details.sid}
+              fetchedAt={cache.fetchedAt}
+              canForceReload={cache.canForceReload}
+              reloadAvailableAt={cache.reloadAvailableAt}
+            />
+          ) : null}
+
           {rsiError ? (
             <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
               {rsiError}

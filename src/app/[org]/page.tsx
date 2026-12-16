@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/org-permissions";
 import { getAppOrg } from "@/lib/auth/orgs";
 import { gateOrgRoute, type OrgRouteParams } from "@/lib/org-route";
-import { fetchOrgMembersPreview, fetchOrgPage } from "@/lib/rsi/client";
+import { fetchOrgHub } from "@/lib/rsi/client";
 
 export const dynamic = "force-dynamic";
 
@@ -15,20 +15,17 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
   const gate = await gateOrgRoute(params);
   if ("denied" in gate) return gate.denied;
 
-  const [appOrg, state, rsiPageResult, rosterResult] = await Promise.all([
+  const [appOrg, state, hub] = await Promise.all([
     getAppOrg(gate.sid),
     getAccountState(),
-    fetchOrgPage(gate.sid),
-    fetchOrgMembersPreview(gate.sid),
+    fetchOrgHub(gate.sid),
   ]);
 
   const membership = state.account?.orgs?.find(
     (org) => org.sid.toUpperCase() === gate.sid,
   );
 
-  const rsiMembers = rosterResult.ok
-    ? rosterResult.value.members.filter((member) => !member.hidden && member.nick)
-    : [];
+  const rsiMembers = hub.members.filter((member) => !member.hidden && member.nick);
   const verified = await verifiedRsiHandles(rsiMembers.map((member) => member.nick));
   const members = mapHubMembers(rsiMembers, verified);
   const rankLevels = rankLevelsFromMembers(rsiMembers);
@@ -43,13 +40,16 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
     rankLevels,
   );
 
+  const rsiError =
+    hub.pageError && hub.rosterError && hub.pageError === hub.rosterError
+      ? hub.pageError
+      : [hub.pageError, hub.rosterError].filter(Boolean).join(" ") || null;
+
   return (
     <OrgHubView
       details={{
         sid: gate.sid,
-        name: rsiPageResult.ok
-          ? rsiPageResult.value.name
-          : appOrg?.name ?? membership?.name ?? null,
+        name: hub.page?.name ?? appOrg?.name ?? membership?.name ?? null,
         rank: membership?.rank ?? state.account?.orgRank ?? null,
         main: membership?.main ?? false,
         configured: Boolean(appOrg),
@@ -57,16 +57,17 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
         initializedAt: appOrg?.initializedAt ?? null,
       }}
       membership={membership}
-      rsiPage={rsiPageResult.ok ? rsiPageResult.value : null}
-      rsiError={rsiPageResult.ok ? null : rsiPageResult.message}
+      rsiPage={hub.page}
+      rsiError={rsiError}
       members={members}
-      membersTotal={
-        rosterResult.ok
-          ? rosterResult.value.totalRows ?? members.length
-          : null
-      }
+      membersTotal={hub.totalRows ?? members.length}
       ranks={ranks}
       rankLevels={rankLevels}
+      cache={{
+        fetchedAt: hub.fetchedAt,
+        canForceReload: hub.canForceReload,
+        reloadAvailableAt: hub.reloadAvailableAt,
+      }}
     />
   );
 }

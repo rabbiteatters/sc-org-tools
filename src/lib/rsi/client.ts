@@ -1,3 +1,4 @@
+import { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 import { takeToken } from "@/lib/rate-limit";
 import {
   HANDLE_PATTERN,
@@ -13,6 +14,8 @@ import {
   type RsiOrgPage,
   type RsiProfile,
 } from "./parse";
+
+export { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 
 const TIMEOUT_MS = 10_000;
 const PROFILE_TTL_MS = 5 * 60_000;
@@ -447,6 +450,170 @@ export function bioHasCode(bio: string | null, code: string): boolean {
 /** Cadence for successful RSI profile / org-list cache entries. */
 export const RSI_SUCCESS_TTL_MS = PROFILE_TTL_MS;
 
+type OrgHubBundle = {
+  page: RsiOrgPage | null;
+  pageError: string | null;
+  members: RsiOrgMember[];
+  totalRows: number | null;
+  rosterError: string | null;
+};
+
+type OrgHubCacheEntry = {
+  bundle: OrgHubBundle;
+  fetchedAt: number;
+  expires: number;
+};
+
+const orgHubCache = new Map<string, OrgHubCacheEntry>();
+
+export type OrgHubFetchResult = OrgHubBundle & {
+  fetchedAt: number | null;
+  fromCache: boolean;
+  canForceReload: boolean;
+  reloadAvailableAt: number | null;
+  /** True when `fresh` was requested before the 30‑minute cooldown elapsed. */
+  reloadBlocked: boolean;
+};
+
+async function scrapeOrgRoster(
+  sid: string,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  // Larger page size → fewer RSI round-trips for the hub cache.
+  const pagesize = 100;
+  const all: RsiOrgMember[] = [];
+  let totalRows: number | null = null;
+  let page = 1;
+  for (;;) {
+    const result = await fetchOrgMembersPage(sid, { search: "", page, pagesize });
+    if (!result.ok) {
+      if (page === 1) return fail(result.failure);
+      break;
+    }
+    if (totalRows == null) totalRows = result.value.totalRows;
+    all.push(...result.value.members);
+    if (result.value.members.length < pagesize) break;
+    if (totalRows !== null && all.length >= totalRows) break;
+    page += 1;
+    // Cap cold loads (~1500 members) so hub RSC stays responsive.
+    if (page > 15) break;
+  }
+  return { ok: true, value: { members: all, totalRows } };
+}
+
+async function loadOrgHubBundle(sid: string): Promise<OrgHubBundle> {
+  const [pageResult, rosterResult] = await Promise.all([
+    fetchOrgPage(sid, { fresh: true }),
+    scrapeOrgRoster(sid),
+  ]);
+  return {
+    page: pageResult.ok ? pageResult.value : null,
+    pageError: pageResult.ok ? null : pageResult.message,
+    members: rosterResult.ok ? rosterResult.value.members : [],
+    totalRows: rosterResult.ok
+      ? (rosterResult.value.totalRows ?? rosterResult.value.members.length)
+      : null,
+    rosterError: rosterResult.ok ? null : rosterResult.message,
+  };
+}
+
+function hubMeta(
+  entry: OrgHubCacheEntry | null,
+  options: { fromCache: boolean; reloadBlocked?: boolean },
+): OrgHubFetchResult {
+  const now = Date.now();
+  if (!entry) {
+    return {
+      page: null,
+      pageError: null,
+      members: [],
+      totalRows: null,
+      rosterError: null,
+      fetchedAt: null,
+      fromCache: false,
+      canForceReload: true,
+      reloadAvailableAt: null,
+      reloadBlocked: false,
+    };
+  }
+  const reloadAvailableAt = entry.fetchedAt + ORG_HUB_TTL_MS;
+  const canForceReload = now >= reloadAvailableAt;
+  return {
+    ...entry.bundle,
+    fetchedAt: entry.fetchedAt,
+    fromCache: options.fromCache,
+    canForceReload,
+    reloadAvailableAt: canForceReload ? null : reloadAvailableAt,
+    reloadBlocked: Boolean(options.reloadBlocked),
+  };
+}
+
+/**
+ * Org hub snapshot: RSI org page + public member roster, cached for 30 minutes.
+ * Pass `fresh: true` to force a reload — rejected until the cooldown elapses.
+ */
+export async function fetchOrgHub(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<OrgHubFetchResult> {
+  if (!SID_PATTERN.test(sid)) {
+    return {
+      page: null,
+      pageError: RSI_FAILURE_MESSAGES.not_found,
+      members: [],
+      totalRows: null,
+      rosterError: RSI_FAILURE_MESSAGES.not_found,
+      fetchedAt: null,
+      fromCache: false,
+      canForceReload: true,
+      reloadAvailableAt: null,
+      reloadBlocked: false,
+    };
+  }
+
+  const key = sid.toUpperCase();
+  const now = Date.now();
+  const hit = orgHubCache.get(key);
+
+  if (hit && hit.expires > now) {
+    if (!options.fresh) return hubMeta(hit, { fromCache: true });
+    if (now - hit.fetchedAt < ORG_HUB_TTL_MS) {
+      return hubMeta(hit, { fromCache: true, reloadBlocked: true });
+    }
+  }
+
+  const bundle = await loadOrgHubBundle(key);
+  const entry: OrgHubCacheEntry = {
+    bundle,
+    fetchedAt: Date.now(),
+    expires: Date.now() + ORG_HUB_TTL_MS,
+  };
+  orgHubCache.set(key, entry);
+  if (orgHubCache.size > 100) {
+    orgHubCache.delete(orgHubCache.keys().next().value as string);
+  }
+  return hubMeta(entry, { fromCache: false });
+}
+
+/** Peek hub cache timing without fetching (for UI cooldown). */
+export function peekOrgHubCache(sid: string): {
+  fetchedAt: number | null;
+  canForceReload: boolean;
+  reloadAvailableAt: number | null;
+} | null {
+  if (!SID_PATTERN.test(sid)) return null;
+  const hit = orgHubCache.get(sid.toUpperCase());
+  if (!hit || hit.expires <= Date.now()) {
+    return { fetchedAt: null, canForceReload: true, reloadAvailableAt: null };
+  }
+  const reloadAvailableAt = hit.fetchedAt + ORG_HUB_TTL_MS;
+  const canForceReload = Date.now() >= reloadAvailableAt;
+  return {
+    fetchedAt: hit.fetchedAt,
+    canForceReload,
+    reloadAvailableAt: canForceReload ? null : reloadAvailableAt,
+  };
+}
+
 /** Test hook: forget cached RSI responses. */
 export function clearRsiCache(): void {
   profileCache.clear();
@@ -455,4 +622,5 @@ export function clearRsiCache(): void {
   orgPageCache.clear();
   orgRosterPreviewCache.clear();
   allMembersCache.clear();
+  orgHubCache.clear();
 }
