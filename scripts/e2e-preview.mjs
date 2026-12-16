@@ -552,9 +552,6 @@ try {
   if (!(await profileTag.getAttribute("class"))?.includes("badge-verified")) {
     throw new Error("Profile verified tag should use badge-verified");
   }
-  if (!/handle verified|org member|orgs loaded/i.test(await page.getByTestId("org-status").innerText())) {
-    throw new Error("Account should show verified status from landing verify");
-  }
   await page.getByTestId("account-org-list").waitFor();
   await page.getByTestId("account-org-TESTORG").waitFor();
   await page.getByTestId("account-org-OTHERORG").waitFor();

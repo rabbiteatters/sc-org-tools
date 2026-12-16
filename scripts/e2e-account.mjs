@@ -230,10 +230,10 @@ try {
     await page.waitForLoadState("load");
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
-    await page.getByTestId("org-status").waitFor();
+    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /captain/i.test(await page.getByTestId("org-status").innerText()),
-      "Org status shows rank after verify",
+      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      "Org list shows rank after verify",
     );
     assert(
       /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
@@ -341,7 +341,6 @@ try {
     state.profiles.get("wingman").bio = code;
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
-    await page.getByTestId("org-status").waitFor();
     // Personal mode: Wingman is not in TESTORG but can still manage personal holdings.
     {
       const form = await openVentureCoreDetail(page);
@@ -372,13 +371,20 @@ try {
     await recheck(page);
     await page.getByTestId("org-select").selectOption("TESTORG");
     await page.getByTestId("set-default-org").click();
-    await page.getByText(/Org member · Officer|Officer/i).first().waitFor();
+    await page.getByTestId("account-org-TESTORG").waitFor();
+    assert(
+      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      "Affiliate appears in org list with rank",
+    );
     step("affiliate found in the member list");
 
     state.rsiMode = "blocked";
     await recheck(page);
     await flash(page, /RSI refused the request/);
-    assert(/officer/i.test(await page.getByTestId("org-status").innerText()), "A blocked check must not revoke membership");
+    assert(
+      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      "A blocked check must not revoke membership",
+    );
     state.rsiMode = "ok";
     step("blocked RSI keeps last known status");
   }
@@ -390,7 +396,7 @@ try {
     state.orgMembers.TESTORG = [{ hidden: true }];
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
-    await page.getByText("Redacted on RSI").first().waitFor();
+    await page.getByText(/RSI hides redacted members/i).first().waitFor();
     await openVentureCoreDetail(page);
     await page.getByTestId("holding-access-note").waitFor();
     step("redacted org shown and gated");
@@ -398,7 +404,11 @@ try {
     state.profiles.get("pilot_one").mainOrg = { sid: "TESTORG", name: "Test Org", rank: "Captain" };
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
-    await page.getByText("Org member · Captain").waitFor();
+    await page.getByTestId("account-org-TESTORG").waitFor();
+    assert(
+      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      "Re-check restores membership in org list",
+    );
     step("re-check restores membership");
   }
 

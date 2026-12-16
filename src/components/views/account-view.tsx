@@ -374,12 +374,6 @@ function ProfileOrgsSection({
 
       <dl className="account-facts profile-org-meta">
         <div>
-          <dt>Status</dt>
-          <dd>
-            <OrgStatusBadge account={account} orgSid={savedSid || null} />
-          </dd>
-        </div>
-        <div>
           <dt>Last checked</dt>
           <dd data-testid="org-last-checked">{formatWhen(account.orgCheckedAt)}</dd>
         </div>
