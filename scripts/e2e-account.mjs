@@ -280,7 +280,7 @@ try {
     await form.locator("input[name=quantity]").fill("2");
     await form.getByRole("button", { name: "Add stock" }).click();
     await page.getByTestId("items-detail").getByTestId("holdings-list").waitFor();
-    assert(/org member/i.test(await page.getByTestId("account-menu").innerText()), "Nav shows org member");
+    assert(/verified/i.test(await page.getByTestId("account-verify-tag").innerText()), "Nav shows verified");
     step("verified member can add stock");
   }
 

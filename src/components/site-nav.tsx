@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
-import { OrgSelector } from "./org-selector";
 import { ThemeToggle } from "./theme-toggle";
+import { ViewModeToggle } from "./view-mode-toggle";
 import { orgSidFromPathname, toolNav, toolPaths, type ToolNavKey } from "@/lib/app-paths";
 
 export function SiteNav({ active }: { active?: ToolNavKey }) {
@@ -30,7 +30,7 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
           </Link>
         ))}
       </nav>
-      <OrgSelector />
+      <ViewModeToggle />
       <div className="site-header-end">
         <ThemeToggle />
         <AccountMenu />

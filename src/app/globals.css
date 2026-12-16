@@ -508,7 +508,7 @@ a {
 
 .site-header-end {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   margin-left: auto;
   flex: none;
@@ -4120,6 +4120,61 @@ a {
   --tone: var(--tone-warning);
 }
 
+.badge-verified {
+  --tone: #1f9d55;
+  text-transform: lowercase;
+}
+
+.badge-unverified {
+  --tone: var(--tone-danger);
+  text-transform: lowercase;
+}
+
+.view-mode-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-raised);
+}
+
+.view-mode-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-mode-btn + .view-mode-btn {
+  border-left: 1px solid var(--border);
+}
+
+.view-mode-btn.active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.view-mode-btn:disabled:not(.active) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.header-account-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex: none;
+}
+
 .form-notice,
 .form-hint {
   margin: 0;
@@ -4361,10 +4416,6 @@ a {
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
   line-height: 1.15;
-}
-
-.org-rank-card-muted {
-  opacity: 0.72;
 }
 
 .org-rank-card-label {

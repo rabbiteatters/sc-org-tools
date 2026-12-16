@@ -21,8 +21,8 @@ type SessionOrgPayload = {
 };
 
 /**
- * Header control: Personal vs organisation.
- * URL is the source of truth; changing the select navigates and persists.
+ * Org picker under the profile chip. Rank sits to the left when an org is active.
+ * Hidden in personal (unprefixed) view.
  */
 export function OrgSelector() {
   const router = useRouter();
@@ -35,7 +35,6 @@ export function OrgSelector() {
   const [value, setValue] = useState(pathOrg ?? "");
 
   useEffect(() => {
-    // Always mirror the URL (Personal when unprefixed).
     setValue(pathOrg ?? "");
   }, [pathOrg]);
 
@@ -79,27 +78,37 @@ export function OrgSelector() {
     );
   }, [orgs, value]);
 
-  const rankLabel = value ? (activeOrg?.rank?.trim() || "N/A") : "personal";
-  const personal = !value;
+  const rankLabel = activeOrg?.rank?.trim() || null;
 
-  if (!ready || !verified) return null;
+  if (!ready || !verified || !pathOrg || orgs.length === 0) return null;
 
   return (
     <div className="org-selector" data-testid="top-org-selector">
+      {rankLabel ? (
+        <div
+          className="org-rank-card"
+          data-testid="top-org-rank"
+          title={`Your rank in ${value}`}
+        >
+          <span className="org-rank-card-label">Rank</span>
+          <span className="org-rank-card-value">{rankLabel}</span>
+        </div>
+      ) : null}
       <label className="org-selector-label">
-        <span className="sr-only">Organisation view</span>
+        <span className="sr-only">Organisation</span>
         <select
           className="account-org-select org-selector-select"
           value={value}
           disabled={pending}
-          aria-label="Organisation view (empty for personal)"
+          aria-label="Organisation"
           onChange={(event) => {
             const next = event.target.value;
+            if (!next) return;
             setValue(next);
-            const target = switchViewPath(pathname, next || null);
+            const target = switchViewPath(pathname, next);
             startTransition(async () => {
               if (PREVIEW) {
-                setLandingOrgSid(next || null);
+                setLandingOrgSid(next);
                 router.push(target);
                 return;
               }
@@ -110,7 +119,6 @@ export function OrgSelector() {
             });
           }}
         >
-          <option value="">- none -</option>
           {orgs.map((org) => (
             <option key={org.sid} value={org.sid}>
               {org.name ?? org.sid}
@@ -118,17 +126,6 @@ export function OrgSelector() {
           ))}
         </select>
       </label>
-      <div
-        className={
-          personal ? "org-rank-card org-rank-card-muted" : "org-rank-card"
-        }
-        data-testid="top-org-rank"
-        data-personal={personal ? "true" : "false"}
-        title={personal ? "Personal view" : `Your rank in ${value}`}
-      >
-        <span className="org-rank-card-label">Rank</span>
-        <span className="org-rank-card-value">{rankLabel}</span>
-      </div>
     </div>
   );
 }

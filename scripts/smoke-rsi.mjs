@@ -33,6 +33,7 @@ import { membersHtml, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs"
   );
   assert.equal(p.handle, "Pilot_One");
   assert.match(p.bio, /SCORG-ABCD2345/);
+  assert.match(p.imageUrl, /avatar_default_big\.jpg/);
   assert.deepEqual(p.mainOrg, {
     visibility: "V",
     hidden: false,

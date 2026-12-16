@@ -7,6 +7,7 @@ import {
   configuredOrgSid,
   configuredOrgSids,
   fetchCitizenOrganizations,
+  fetchProfile,
   RSI_SUCCESS_TTL_MS,
 } from "@/lib/rsi/client";
 import type { RsiOrgMembership } from "@/lib/rsi/parse";
@@ -292,14 +293,19 @@ export async function getAccountState(): Promise<AccountState> {
   }
 
   let orgs: AccountOrg[] = [];
+  let rsiAvatarUrl: string | null = null;
   if (row.handle_verified_at && row.rsi_handle) {
+    const handle = row.rsi_handle;
     const refreshed = await refreshVerifiedOrgs(row);
     row = refreshed.row;
     orgs = refreshed.orgs;
+    const profile = await fetchProfile(handle);
+    if (profile.ok) rsiAvatarUrl = profile.value.imageUrl;
   }
 
   const account = toView(row);
   account.orgs = orgs;
+  account.rsiAvatarUrl = rsiAvatarUrl;
 
   const selected = account.selectedOrgSid ?? null;
   if (selected) {

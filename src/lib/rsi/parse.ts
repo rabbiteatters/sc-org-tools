@@ -20,6 +20,8 @@ export type RsiMainOrg = {
 export type RsiProfile = {
   handle: string | null;
   bio: string | null;
+  /** Citizen profile thumbnail URL from the public RSI page, when present. */
+  imageUrl: string | null;
   mainOrg: RsiMainOrg | null;
 };
 
@@ -120,11 +122,27 @@ function parseMainOrg(html: string): RsiMainOrg | null {
   };
 }
 
+function parseProfileImage(html: string): string | null {
+  const left =
+    html.match(/<div class="profile left-col">([\s\S]*?)<div class="main-org/i)?.[1] ??
+    html;
+  const thumb = left.match(
+    /<div class="thumb"[^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/i,
+  );
+  const src = thumb?.[1]?.trim();
+  if (!src) return null;
+  if (src.startsWith("//")) return `https:${src}`;
+  if (src.startsWith("/")) return `https://robertsspaceindustries.com${src}`;
+  if (/^https?:\/\//i.test(src)) return src;
+  return null;
+}
+
 export function parseProfile(html: string): RsiProfile {
   const info = html.match(/<div class="profile left-col">([\s\S]*?)<div class="main-org/i);
   return {
     handle: labelled(info ? info[1] : html, /Handle name/),
     bio: parseBio(html),
+    imageUrl: parseProfileImage(html),
     mainOrg: parseMainOrg(html),
   };
 }

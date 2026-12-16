@@ -38,7 +38,9 @@ export function profileHtml({ handle, bio = null, mainOrg = null }) {
   <div class="profile-content profile-wrapper clearfix"><div class="inner-bg clearfix">
     <div class="profile left-col">
       <span class="title">Profile </span>
-      <div class="inner clearfix"><div class="info">
+      <div class="inner clearfix">
+        <div class="thumb"><img src="https://cdn.robertsspaceindustries.com/static/images/account/avatar_default_big.jpg" alt="" /></div>
+        <div class="info">
         <p class="entry"><strong class="value">${esc(handle)}</strong></p>
         <p class="entry"><span class="label">Handle name</span><strong class="value">${esc(handle)}</strong></p>
       </div></div>

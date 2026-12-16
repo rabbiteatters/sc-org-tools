@@ -24,6 +24,8 @@ export type AccountView = {
   username: string;
   globalName: string | null;
   avatarUrl: string | null;
+  /** Public RSI citizen thumbnail when the handle is verified. */
+  rsiAvatarUrl?: string | null;
   guildMember: boolean;
   rsiHandle: string | null;
   handleVerified: boolean;
