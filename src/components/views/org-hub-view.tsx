@@ -144,34 +144,36 @@ export function OrgHubView({
             </p>
           </div>
         </div>
-
-        {rsiError ? (
-          <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
-            {rsiError}
-          </p>
-        ) : null}
-
-        {rsiPage?.introText ? (
-          <div className="org-hub-blurb org-hub-intro" data-testid="org-hub-intro">
-            <h2 className="org-hub-section-label">Description</h2>
-            <p>{rsiPage.introText}</p>
-          </div>
-        ) : null}
       </header>
 
       <Panel
         headingId="org-hub-profile"
         title="Organisation profile"
-        description="History / Manifesto / Charter under Details; member roster under Members."
+        description="Description above the tabs; History / Manifesto / Charter under Details; roster under Members."
         narrow
       >
-        <OrgHubTabs
-          rsiPage={rsiPage}
-          members={members}
-          membersTotal={membersTotal}
-          ranks={ranks}
-          rankLevels={rankLevels}
-        />
+        <div className="org-hub-profile-body">
+          {rsiError ? (
+            <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
+              {rsiError}
+            </p>
+          ) : null}
+
+          {rsiPage?.introText ? (
+            <div className="org-hub-blurb org-hub-intro" data-testid="org-hub-intro">
+              <h2 className="org-hub-section-label">Description</h2>
+              <p>{rsiPage.introText}</p>
+            </div>
+          ) : null}
+
+          <OrgHubTabs
+            rsiPage={rsiPage}
+            members={members}
+            membersTotal={membersTotal}
+            ranks={ranks}
+            rankLevels={rankLevels}
+          />
+        </div>
       </Panel>
 
       <Panel
