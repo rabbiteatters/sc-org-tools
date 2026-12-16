@@ -75,7 +75,7 @@ export function AccountMenu() {
     const verified = auth.handleVerified && Boolean(auth.rsiHandle);
     return (
       <Link
-        href={paths.account}
+        href={paths.profile}
         className="account-chip"
         data-testid="account-menu"
         data-state={verified ? "verified" : "unverified"}
@@ -93,7 +93,7 @@ export function AccountMenu() {
   if (session === null) {
     return (
       <a
-        href={paths.discordLogin(paths.account)}
+        href={paths.discordLogin(paths.profile)}
         className="btn-secondary account-login"
         data-testid="discord-login"
       >
@@ -105,7 +105,7 @@ export function AccountMenu() {
   if (!session.user) {
     return (
       <a
-        href={paths.discordLogin(paths.account)}
+        href={paths.discordLogin(paths.profile)}
         className="btn-secondary account-login"
         data-testid="discord-login"
       >
@@ -116,13 +116,13 @@ export function AccountMenu() {
   const { user } = session;
   const label = displayName({
     rsiHandle: user.rsiHandle,
-    fallback: "Account",
+    fallback: "Profile",
   });
   const verified = user.handleVerified && Boolean(user.rsiHandle);
   const badge = !verified ? "Unverified" : user.orgMember ? "Org member" : "Verified";
   return (
     <Link
-      href={paths.account}
+      href={paths.profile}
       className="account-chip"
       data-testid="account-menu"
       data-state={verified ? "verified" : "unverified"}

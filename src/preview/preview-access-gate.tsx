@@ -7,12 +7,17 @@ import {
   canOpenOrgTools,
   getLandingAuth,
   setGuestOrg,
+  unlockPersonalTools,
   type LandingAuthState,
 } from "@/preview/landing-auth";
 
 function isPublicPath(pathname: string | null): boolean {
   if (!pathname || pathname === "/") return true;
-  return pathname === paths.landing || pathname === paths.account;
+  return (
+    pathname === paths.landing ||
+    pathname === paths.profile ||
+    pathname === paths.account
+  );
 }
 
 function GuestOrgForm({
@@ -31,10 +36,26 @@ function GuestOrgForm({
       <section className="landing-hero">
         <h1 className="landing-brand">SC Org Tools</h1>
         <p className="landing-lead">
-          Without Discord, enter your organisation name to open the browser-only
-          tools.
+          Open tools in personal mode, or enter an organisation name for org view.
         </p>
         <div className="landing-auth">
+          <div className="landing-actions">
+            <button
+              type="button"
+              className="btn-primary landing-cta"
+              data-testid="landing-guest-personal"
+              disabled={pending}
+              onClick={() => {
+                setPending(true);
+                const result = unlockPersonalTools();
+                onSaved(result.state);
+                setPending(false);
+                router.replace(paths.home);
+              }}
+            >
+              Continue personal
+            </button>
+          </div>
           <form
             className="landing-form"
             data-testid="landing-guest-org"
@@ -50,11 +71,11 @@ function GuestOrgForm({
               }
               onSaved(result.state);
               setPending(false);
-              router.replace(paths.preview);
+              router.replace(paths.home);
             }}
           >
             <label className="field">
-              <span>Organisation</span>
+              <span>Organisation (optional)</span>
               <input
                 name="orgSid"
                 value={orgSid}
@@ -70,11 +91,11 @@ function GuestOrgForm({
             <div className="landing-actions">
               <button
                 type="submit"
-                className="btn-primary landing-cta"
+                className="btn-secondary landing-cta"
                 disabled={pending}
                 data-testid="landing-guest-open"
               >
-                {pending ? "Opening…" : "Open tools"}
+                {pending ? "Opening…" : "Open with org"}
               </button>
               <a href={paths.landing} className="btn-ghost landing-cta">
                 Back to landing
@@ -96,7 +117,7 @@ function GuestOrgForm({
   );
 }
 
-/** Blocks `/preview/*` tools until Discord is signed in or a guest org is set. */
+/** Blocks tool routes until Discord is signed in, personal unlock, or a guest org. */
 export function PreviewAccessGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);

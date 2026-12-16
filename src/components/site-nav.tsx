@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
+import { OrgSelector } from "./org-selector";
 import { ThemeToggle } from "./theme-toggle";
 import { TOOL_NAV, paths, type ToolNavKey } from "@/lib/app-paths";
 
 export function SiteNav({ active }: { active?: ToolNavKey }) {
   return (
     <header className="site-header">
-      <Link href={paths.landing} className="site-brand">
+      <Link href={paths.home} className="site-brand">
         SC Org Tools
       </Link>
       <nav className="site-nav" aria-label="Primary">
@@ -21,6 +22,7 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
           </Link>
         ))}
       </nav>
+      <OrgSelector />
       <AccountMenu />
       <ThemeToggle />
     </header>

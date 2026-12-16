@@ -30,6 +30,8 @@ export type LandingAuthState = {
   username: string;
   /** Guest org when opening tools without Discord; selected org after Discord sign-in. */
   orgSid: string | null;
+  /** Guest (or signed-in) may open tools in personal mode without an org. */
+  toolsUnlocked: boolean;
   rsiHandle: string | null;
   verificationCode: string | null;
   handleVerified: boolean;
@@ -47,6 +49,7 @@ const EMPTY: LandingAuthState = {
   signedIn: false,
   username: "Demo Pilot",
   orgSid: null,
+  toolsUnlocked: false,
   rsiHandle: null,
   verificationCode: null,
   handleVerified: false,
@@ -61,9 +64,25 @@ export type LandingAuthResult =
   | { ok: true; notice: string; state: LandingAuthState }
   | { ok: false; error: string; state: LandingAuthState };
 
-/** Discord session, or a guest organisation name, unlocks the org tools. */
+/** Discord session, personal unlock, or a guest organisation name unlocks tools. */
 export function canOpenOrgTools(auth: LandingAuthState = getLandingAuth()): boolean {
-  return auth.signedIn || Boolean(auth.orgSid);
+  return auth.signedIn || auth.toolsUnlocked || Boolean(auth.orgSid);
+}
+
+/** Open tools in personal mode without Discord or an organisation. */
+export function unlockPersonalTools(): LandingAuthResult {
+  const current = read();
+  const state = write({
+    ...current,
+    toolsUnlocked: true,
+    // Keep any prior guest org; personal mode clears selection.
+    orgSid: null,
+  });
+  return {
+    ok: true,
+    notice: "Opening tools in personal mode.",
+    state,
+  };
 }
 
 /** Store an organisation name so tools can open without Discord. */
@@ -80,6 +99,7 @@ export function setGuestOrg(orgSidRaw: string): LandingAuthResult {
   const state = write({
     ...current,
     orgSid,
+    toolsUnlocked: true,
   });
   return {
     ok: true,
@@ -96,6 +116,7 @@ function read(): LandingAuthState {
     return {
       ...EMPTY,
       ...parsed,
+      toolsUnlocked: Boolean(parsed.toolsUnlocked) || Boolean(parsed.orgSid),
       orgs: Array.isArray(parsed.orgs) ? parsed.orgs : [],
       appOrgs: parsed.appOrgs && typeof parsed.appOrgs === "object" ? parsed.appOrgs : {},
     };

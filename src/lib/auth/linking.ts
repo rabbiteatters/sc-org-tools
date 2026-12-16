@@ -305,11 +305,23 @@ export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkRe
     return { ok: false, error: "Verify your RSI handle first." };
   }
   const sid = sidRaw.trim().toUpperCase();
+  const limited = throttle(row);
+  if (limited) return limited;
+
+  // Empty selection = personal mode (tools work without an org).
+  if (!sid) {
+    await sql(
+      `update member_accounts
+       set selected_org_sid = null, updated_at = now()
+       where discord_id = $1`,
+      [row.discord_id],
+    );
+    return { ok: true, notice: "Switched to personal mode." };
+  }
+
   if (!SID_PATTERN.test(sid)) {
     return { ok: false, error: "Choose a valid organisation SID." };
   }
-  const limited = throttle(row);
-  if (limited) return limited;
 
   const orgs = await fetchCitizenOrganizations(row.rsi_handle, { fresh: false });
   if (!orgs.ok) return { ok: false, error: orgs.message };
@@ -334,8 +346,8 @@ export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkRe
   return {
     ok: true,
     notice: appOrg
-      ? `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
-      : `Selected ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
+      ? `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
+      : `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
   };
 }
 

@@ -185,7 +185,8 @@ function RankPermissionsEditor({
   );
 }
 
-function HandleSection({
+/** Org select, membership list, init, ranks — also used on `/org`. */
+export function HandleSection({
   account,
   orgSid: orgSidProp,
   orgsLoading = false,
@@ -238,7 +239,7 @@ function HandleSection({
                     run(() => selectOrgAction(data));
                   }}
                 >
-                  <option value="">Select an org…</option>
+                  <option value="">Personal (no org)</option>
                   {orgs.map((org) => (
                     <option key={org.sid} value={org.sid}>
                       {org.name ?? org.sid}
@@ -489,9 +490,9 @@ export function AccountView({
   const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   return (
     <div className="app-shell">
-      <SiteNav active="account" />
+      <SiteNav active="profile" />
       <PageHeader
-        title="Account"
+        title="Profile"
         description="Your RSI handle is your identity here. Discord is only used to sign in."
       />
 
@@ -531,7 +532,7 @@ export function AccountView({
               </Link>
             ) : (
               <a
-                href={`/api/auth/discord/login?next=${encodeURIComponent(paths.account)}`}
+                href={`/api/auth/discord/login?next=${encodeURIComponent(paths.profile)}`}
                 className="btn-primary"
                 data-testid="discord-login-page"
               >
@@ -591,14 +592,14 @@ export function AccountView({
             title="RSI handle and org"
             description={
               demo
-                ? "Verify with your RSI handle only. Pick an organisation from your RSI memberships after verify."
-                : "After your handle is verified, pick an organisation you belong to. Initialize it to load members and ranks."
+                ? "Verify with your RSI handle only. Use Personal mode or pick an organisation after verify."
+                : "After your handle is verified, stay in personal mode or pick an organisation. Org setup also lives on the Org page."
             }
             narrow
           >
             <HandleSection
               account={account}
-              orgSid={orgSid}
+              orgSid={account.selectedOrgSid ?? orgSid}
               orgsLoading={orgsLoading}
               orgsError={orgsError}
               onRefresh={onRefresh}

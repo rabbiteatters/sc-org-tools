@@ -1,3 +1,6 @@
-import { PreviewStoragePage } from "@/preview/pages";
+import { LegacyRedirect } from "@/components/legacy-redirect";
+import { paths } from "@/lib/app-paths";
 
-export default PreviewStoragePage;
+export default function LegacyPreviewStorageRedirect() {
+  return <LegacyRedirect to={paths.storage} />;
+}

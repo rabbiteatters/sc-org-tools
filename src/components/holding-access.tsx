@@ -30,7 +30,7 @@ export function HoldingAccessNotice() {
   return (
     <p className="access-note" role="status" data-testid="holding-access-note">
       <span className="badge badge-warning">Read only</span>
-      {access.reason} <Link href={paths.account}>Account</Link>
+      {access.reason} <Link href={paths.profile}>Profile</Link>
     </p>
   );
 }

@@ -21,6 +21,7 @@ import {
   setLandingOrgSid,
   signInLandingDemo,
   signOutLandingDemo,
+  unlockPersonalTools,
   verifyLandingHandle,
   type LandingAuthState,
 } from "@/preview/landing-auth";
@@ -103,7 +104,7 @@ function VerifiedLanding({
               onOrgs(setLandingOrgSid(next || null));
             }}
           >
-            <option value="">Select an org…</option>
+            <option value="">Personal (no org)</option>
             {auth.orgs.map((org) => (
               <option key={org.sid} value={org.sid}>
                 {org.name ?? org.sid}
@@ -116,7 +117,7 @@ function VerifiedLanding({
       ) : null}
       <div className="landing-actions">
         <Link
-          href={paths.preview}
+          href={paths.home}
           className="btn-primary landing-cta"
           data-testid="landing-enter-tools"
         >
@@ -137,7 +138,7 @@ function VerifiedLanding({
   );
 }
 
-/** Collect organisation name before opening tools without Discord. */
+/** Open browser-only tools: personal by default, optional guest org. */
 function GuestOrgOpen() {
   const router = useNextRouter();
   const [asking, setAsking] = useState(false);
@@ -151,7 +152,11 @@ function GuestOrgOpen() {
         type="button"
         className="btn-secondary landing-cta"
         data-testid="landing-enter-preview"
-        onClick={() => setAsking(true)}
+        onClick={() => {
+          const result = unlockPersonalTools();
+          if (result.ok) router.push(paths.home);
+          else setAsking(true);
+        }}
       >
         Try preview
       </button>
@@ -172,11 +177,11 @@ function GuestOrgOpen() {
           setPending(false);
           return;
         }
-        router.push(paths.preview);
+        router.push(paths.home);
       }}
     >
       <label className="field">
-        <span>Organisation</span>
+        <span>Organisation (optional)</span>
         <input
           name="orgSid"
           value={orgSid}
@@ -265,6 +270,7 @@ function StaticLandingVerify() {
     signedIn: false,
     username: "Demo Pilot",
     orgSid: null,
+    toolsUnlocked: false,
     rsiHandle: null,
     verificationCode: null,
     handleVerified: false,
@@ -332,7 +338,7 @@ function StaticLandingVerify() {
         <p className="landing-note" data-testid="landing-preview-note">
           Local static demo: Discord is simulated in this browser. Then enter
           your RSI handle for a one-time bio code you can verify locally. Without
-          Discord, Try preview asks for your organisation name only.
+          Discord, Try preview opens tools in personal mode (no org required).
         </p>
         <Message message={message} />
       </div>
@@ -408,7 +414,7 @@ function StaticLandingVerify() {
                 : "Get verification code"}
           </button>
           <Link
-            href={paths.preview}
+            href={paths.home}
             className="btn-secondary landing-cta"
             data-testid="landing-enter-preview"
           >
@@ -516,7 +522,7 @@ function SignedInVerify({ state }: { state: AccountState }) {
                 run(() => selectOrgAction(data));
               }}
             >
-              <option value="">Select an org…</option>
+              <option value="">Personal (no org)</option>
               {orgs.map((org) => (
                 <option key={org.sid} value={org.sid}>
                   {org.name ?? org.sid}
@@ -529,7 +535,7 @@ function SignedInVerify({ state }: { state: AccountState }) {
         ) : null}
         <div className="landing-actions">
           <Link
-            href={paths.preview}
+            href={paths.home}
             className="btn-primary landing-cta"
             data-testid="landing-enter-tools"
           >
@@ -595,7 +601,7 @@ function SignedInVerify({ state }: { state: AccountState }) {
             {pending ? "Working…" : code ? "Issue a new code" : "Get verification code"}
           </button>
           <Link
-            href={paths.preview}
+            href={paths.home}
             className="btn-secondary landing-cta"
             data-testid="landing-enter-preview"
           >
@@ -759,7 +765,7 @@ function SignInGate({ state }: { state: AccountState }) {
           <GuestOrgOpen />
         ) : (
           <Link
-            href={paths.preview}
+            href={paths.home}
             className="btn-ghost landing-cta"
             data-testid="landing-enter-preview"
           >
@@ -838,7 +844,7 @@ function LandingHome({ state }: { state: AccountState }) {
               run(() => selectOrgAction(data));
             }}
           >
-            <option value="">Select an org…</option>
+            <option value="">Personal (no org)</option>
             {orgs.map((org) => (
               <option key={org.sid} value={org.sid}>
                 {org.name ?? org.sid}
@@ -851,13 +857,13 @@ function LandingHome({ state }: { state: AccountState }) {
       ) : null}
       <div className="landing-actions">
         <Link
-          href={paths.preview}
+          href={paths.home}
           className="btn-primary landing-cta"
           data-testid="landing-enter-tools"
         >
           Open tools
         </Link>
-        <Link href={paths.account} className="btn-secondary landing-cta">
+        <Link href={paths.profile} className="btn-secondary landing-cta">
           Account
         </Link>
         <button

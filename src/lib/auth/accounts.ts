@@ -112,10 +112,9 @@ export function needsOrgListRefresh(checkedAt: string | null, now = Date.now()):
   return Number.isNaN(age) || age < 0 || age >= RSI_SUCCESS_TTL_MS;
 }
 
+/** Selected org for org-view mode. Null means personal mode (no org required). */
 export function activeOrgSid(row: Pick<AccountRow, "selected_org_sid">): string | null {
-  const selected = row.selected_org_sid?.trim().toUpperCase() || null;
-  if (selected) return selected;
-  return configuredOrgSid();
+  return row.selected_org_sid?.trim().toUpperCase() || null;
 }
 
 export function toView(row: AccountRow): AccountView {
@@ -176,9 +175,10 @@ export async function applyOrgListCheck(
   orgs: RsiOrgMembership[],
 ): Promise<AccountRow> {
   const selected = row.selected_org_sid?.trim().toUpperCase() || null;
-  const envSid = configuredOrgSid();
   let nextSelected = selected;
-  let activeSid = selected ?? envSid;
+  // Stamp membership against the selected org when in org view; otherwise any
+  // public org membership (personal mode does not auto-select an org).
+  let activeSid = selected;
 
   if (selected) {
     const stillIn = orgs.some(
@@ -186,14 +186,8 @@ export async function applyOrgListCheck(
     );
     if (!stillIn) {
       nextSelected = null;
-      activeSid = envSid;
+      activeSid = null;
     }
-  } else if (envSid) {
-    // Prefer the deployment org when the user has not chosen yet and is a member.
-    const inEnv = orgs.some(
-      (org) => org.sid && org.sid.toUpperCase() === envSid && !org.hidden,
-    );
-    if (inEnv) nextSelected = envSid;
   }
 
   const check = membershipFromList(orgs, activeSid);
@@ -307,8 +301,7 @@ export async function getAccountState(): Promise<AccountState> {
   const account = toView(row);
   account.orgs = orgs;
 
-  const selected = account.selectedOrgSid ?? orgSid;
-  account.selectedOrgSid = selected;
+  const selected = account.selectedOrgSid ?? null;
   if (selected) {
     const appOrg = await getAppOrg(selected);
     account.selectedOrgInitialized = Boolean(appOrg);
@@ -337,8 +330,9 @@ export async function getAccountState(): Promise<AccountState> {
 }
 
 /**
- * Storage sharing and holder features are for verified org members. Without
- * Discord login configured the app is open, as it was before.
+ * Holding controls: verified users manage personal data without an org.
+ * When an org is selected (org view), membership and rank permissions apply.
+ * Without Discord login configured the app is open, as it was before.
  */
 export async function accessFor(row: AccountRow | null): Promise<HoldingAccess> {
   if (!authEnabled()) return OPEN_ACCESS;
@@ -351,35 +345,34 @@ export async function accessFor(row: AccountRow | null): Promise<HoldingAccess> 
   if (!row.handle_verified_at) {
     return {
       canManage: false,
-      reason: "Verify your RSI handle on the Account page to hold or share storage.",
+      reason: "Verify your RSI handle on your Profile to hold or share storage.",
     };
   }
   const sid = activeOrgSid(row);
-  if (sid || configuredOrgSid()) {
-    if (!row.org_member) {
+  // Personal mode — no org selected.
+  if (!sid) return OPEN_ACCESS;
+
+  if (!row.org_member) {
+    return {
+      canManage: false,
+      reason:
+        "Only verified org members can manage storage in org view. Switch to Personal or pick an org you belong to.",
+    };
+  }
+  if (isStale(row.org_checked_at)) {
+    return {
+      canManage: false,
+      reason: "Your org check is out of date. Re-check it on the Org page.",
+    };
+  }
+  const appOrg = await getAppOrg(sid);
+  if (appOrg) {
+    const perms = await permissionsForRank(sid, row.org_rank);
+    if (perms && !perms.canManageStorage) {
       return {
         canManage: false,
-        reason:
-          "Only verified org members can hold or share storage. Check your org status on the Account page.",
+        reason: `Your rank (${row.org_rank ?? "unknown"}) cannot manage storage in ${sid}.`,
       };
-    }
-    if (isStale(row.org_checked_at)) {
-      return {
-        canManage: false,
-        reason: "Your org check is out of date. Re-check it on the Account page.",
-      };
-    }
-    if (sid) {
-      const appOrg = await getAppOrg(sid);
-      if (appOrg) {
-        const perms = await permissionsForRank(sid, row.org_rank);
-        if (perms && !perms.canManageStorage) {
-          return {
-            canManage: false,
-            reason: `Your rank (${row.org_rank ?? "unknown"}) cannot manage storage in ${sid}.`,
-          };
-        }
-      }
     }
   }
   return OPEN_ACCESS;

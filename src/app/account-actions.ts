@@ -29,8 +29,11 @@ async function withAccount(
     if (!row) return { ok: false, error: "Sign in with Discord first." };
     const result = await task(row);
     revalidatePath(paths.landing);
-    revalidatePath(paths.account);
+    revalidatePath(paths.home);
+    revalidatePath(paths.profile);
+    revalidatePath(paths.org);
     revalidatePath(paths.storage);
+    revalidatePath(paths.mine);
     return result;
   } catch (error) {
     console.error("account action failed", error);
@@ -78,7 +81,10 @@ export async function unlinkHandleAction(): Promise<ActionResult> {
 export async function logoutAction(): Promise<ActionResult> {
   await clearSessionCookie();
   revalidatePath(paths.landing);
-  revalidatePath(paths.account);
+  revalidatePath(paths.home);
+  revalidatePath(paths.profile);
+  revalidatePath(paths.org);
   revalidatePath(paths.storage);
+  revalidatePath(paths.mine);
   return { ok: true, notice: "Signed out." };
 }
