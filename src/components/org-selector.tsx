@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
 import { selectOrgAction } from "@/app/account-actions";
 import type { AccountOrg } from "@/lib/auth/account-types";
@@ -72,42 +72,63 @@ export function OrgSelector() {
     };
   }, [pathOrg]);
 
+  const activeOrg = useMemo(() => {
+    if (!value) return null;
+    return (
+      orgs.find((org) => org.sid.toUpperCase() === value.toUpperCase()) ?? null
+    );
+  }, [orgs, value]);
+
+  const rankLabel = value ? (activeOrg?.rank?.trim() || "N/A") : "N/A";
+  const personal = !value;
+
   if (!ready || !verified) return null;
 
   return (
-    <label className="org-selector" data-testid="top-org-selector">
-      <span className="sr-only">View mode</span>
-      <select
-        className="account-org-select org-selector-select"
-        value={value}
-        disabled={pending}
-        aria-label="Personal or organisation view"
-        onChange={(event) => {
-          const next = event.target.value;
-          setValue(next);
-          const target = switchViewPath(pathname, next || null);
-          startTransition(async () => {
-            if (PREVIEW) {
-              setLandingOrgSid(next || null);
+    <div className="org-selector" data-testid="top-org-selector">
+      <label className="org-selector-label">
+        <span className="sr-only">View mode</span>
+        <select
+          className="account-org-select org-selector-select"
+          value={value}
+          disabled={pending}
+          aria-label="Personal or organisation view"
+          onChange={(event) => {
+            const next = event.target.value;
+            setValue(next);
+            const target = switchViewPath(pathname, next || null);
+            startTransition(async () => {
+              if (PREVIEW) {
+                setLandingOrgSid(next || null);
+                router.push(target);
+                return;
+              }
+              const data = new FormData();
+              data.set("orgSid", next);
+              await selectOrgAction(data);
               router.push(target);
-              return;
-            }
-            const data = new FormData();
-            data.set("orgSid", next);
-            await selectOrgAction(data);
-            router.push(target);
-          });
-        }}
+            });
+          }}
+        >
+          <option value="">Personal</option>
+          {orgs.map((org) => (
+            <option key={org.sid} value={org.sid}>
+              {org.name ?? org.sid}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div
+        className={
+          personal ? "org-rank-card org-rank-card-muted" : "org-rank-card"
+        }
+        data-testid="top-org-rank"
+        data-personal={personal ? "true" : "false"}
+        title={personal ? "No org selected" : `Your rank in ${value}`}
       >
-        <option value="">Personal</option>
-        {orgs.map((org) => (
-          <option key={org.sid} value={org.sid}>
-            {org.name ?? org.sid}
-            {org.configured ? " · set up" : " · not set up"}
-            {org.rank ? ` · ${org.rank}` : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+        <span className="org-rank-card-label">Rank</span>
+        <span className="org-rank-card-value">{rankLabel}</span>
+      </div>
+    </div>
   );
 }
