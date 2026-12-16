@@ -240,7 +240,8 @@ export function HandleSection({
                     run(async () => {
                       const result = await selectOrgAction(data);
                       if (result.ok) {
-                        router.push(next ? orgPath(next, "home") : paths.home);
+                        // Org → /{ORG} hub; Personal → /org manage page.
+                        router.push(next ? orgPath(next, "org") : paths.org);
                       }
                       return result;
                     });

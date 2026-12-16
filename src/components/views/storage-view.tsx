@@ -44,6 +44,7 @@ type StorageViewProps = {
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
   baseLocation: string | null;
+  viewOrgSid?: string | null;
 };
 
 const SEARCH_HINT =
@@ -83,6 +84,7 @@ export function StorageView({
   oreQuality,
   locations,
   baseLocation,
+  viewOrgSid = null,
 }: StorageViewProps) {
   const [pickedUp, setPickedUp] = useState<{ material: string | null; nonce: number } | null>(
     null,
@@ -179,6 +181,7 @@ export function StorageView({
                 minables={minables}
                 oreQuality={oreQuality}
                 locations={locations}
+                selectedOrgSid={viewOrgSid}
               />
             </section>
           ) : null}

@@ -5,7 +5,11 @@ import { listInventory } from "@/lib/inventory";
 import { getMinables } from "@/lib/minables";
 import { listMiningEntries } from "@/lib/mining";
 
-export async function CraftToolPage() {
+export async function CraftToolPage({
+  viewOrgSid = null,
+}: {
+  viewOrgSid?: string | null;
+}) {
   const [catalog, inventory, crafts, localBlueprints, minables, entries] =
     await Promise.all([
       getCraftCatalog(),
@@ -24,6 +28,7 @@ export async function CraftToolPage() {
       localBlueprints={localBlueprints}
       minables={minables}
       entries={entries}
+      viewOrgSid={viewOrgSid}
     />
   );
 }

@@ -21,7 +21,7 @@ type SessionOrgPayload = {
 
 /**
  * Header control: Personal vs organisation.
- * Switching persists selection and navigates to `/{ORG}/…` or personal paths.
+ * URL is the source of truth; changing the select navigates and persists.
  */
 export function OrgSelector() {
   const router = useRouter();
@@ -34,6 +34,7 @@ export function OrgSelector() {
   const [value, setValue] = useState(pathOrg ?? "");
 
   useEffect(() => {
+    // Always mirror the URL (Personal when unprefixed).
     setValue(pathOrg ?? "");
   }, [pathOrg]);
 
@@ -44,7 +45,6 @@ export function OrgSelector() {
         (auth.signedIn && auth.handleVerified) || auth.toolsUnlocked || Boolean(auth.orgSid),
       );
       setOrgs(auth.orgs ?? []);
-      if (!pathOrg) setValue(auth.orgSid ?? "");
       setReady(true);
       return;
     }
@@ -55,7 +55,6 @@ export function OrgSelector() {
         if (cancelled || !body) return;
         setVerified(Boolean(body.user?.handleVerified));
         setOrgs(body.user?.orgs ?? []);
-        if (!pathOrg) setValue(body.user?.selectedOrgSid ?? "");
         setReady(true);
       })
       .catch(() => {
@@ -64,7 +63,7 @@ export function OrgSelector() {
     return () => {
       cancelled = true;
     };
-  }, [pathOrg]);
+  }, []);
 
   if (!ready || !verified) return null;
 

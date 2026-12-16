@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { OrgSearch } from "@/components/org-search";
+import { OrgToolLinks } from "@/components/org-tool-links";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -20,13 +21,16 @@ export function OrgView({
 }) {
   const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   const selected = account?.selectedOrgSid ?? orgSid;
+  const selectedOrg = account?.orgs?.find(
+    (org) => selected && org.sid.toUpperCase() === selected.toUpperCase(),
+  );
 
   return (
     <div className="app-shell">
       <SiteNav active="org" />
       <PageHeader
         title="Organisation"
-        description="Personal tools stay unprefixed. Org view lives under /{ORG}/mine, /{ORG}/storage, and the rest — membership required."
+        description="Search and manage orgs here. Org view tools live under /{ORG}/… — pick an org in the header or below."
       />
 
       {authError ? (
@@ -75,22 +79,64 @@ export function OrgView({
           >
             <OrgSearch />
           </Panel>
+
+          {selected ? (
+            <Panel
+              headingId="org-selected-heading"
+              title={selectedOrg?.name ?? selected}
+              description={`Active org ${selected}. Open tools under /${selected}/… or the org hub.`}
+              narrow
+            >
+              <dl className="account-facts" data-testid="org-selected-details">
+                <div>
+                  <dt>SID</dt>
+                  <dd>
+                    <strong className="account-org-sid">{selected}</strong>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Your rank</dt>
+                  <dd>{selectedOrg?.rank ?? account.orgRank ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>App status</dt>
+                  <dd>
+                    {account.selectedOrgInitialized ? (
+                      <span className="badge badge-accent">
+                        Set up
+                        {account.selectedOrgMemberCount != null
+                          ? ` · ${account.selectedOrgMemberCount} members`
+                          : ""}
+                      </span>
+                    ) : (
+                      <span className="badge">Not set up</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <div className="form-actions">
+                <Link
+                  href={orgPath(selected, "org")}
+                  className="btn-primary"
+                  data-testid="org-open-hub"
+                >
+                  Open org hub
+                </Link>
+              </div>
+              <OrgToolLinks orgSid={selected} orgName={selectedOrg?.name} />
+            </Panel>
+          ) : null}
+
           <Panel
             headingId="org-heading"
-            title="Active organisation"
+            title="Select and initialize"
             description={
               demo
                 ? "Pick Personal or an RSI organisation. Initialize an org to load members and ranks in this browser."
-                : "Selecting an org opens /{ORG}/home. Personal mode needs no org."
+                : "Selecting an org opens its hub at /{ORG}. Personal mode needs no org."
             }
             narrow
           >
-            {selected ? (
-              <p className="form-hint" data-testid="org-view-link">
-                Org tools:{" "}
-                <Link href={orgPath(selected, "home")}>{orgPath(selected, "home")}</Link>
-              </p>
-            ) : null}
             <HandleSection
               account={account}
               orgSid={selected}

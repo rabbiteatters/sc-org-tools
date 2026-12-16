@@ -13,7 +13,11 @@ import { listCrewmates } from "@/lib/reputations";
 import { listStockItems } from "@/lib/stock";
 import { craftedItemNames, lootItemNames } from "@/lib/storage-items";
 
-export async function StorageToolPage() {
+export async function StorageToolPage({
+  viewOrgSid = null,
+}: {
+  viewOrgSid?: string | null;
+}) {
   const [
     entries,
     inventory,
@@ -62,6 +66,7 @@ export async function StorageToolPage() {
       oreQuality={oreQuality}
       locations={locationsPayload.locations}
       baseLocation={baseLocation}
+      viewOrgSid={viewOrgSid}
     />
   );
 }

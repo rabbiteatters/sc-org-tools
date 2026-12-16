@@ -19,6 +19,7 @@ type CraftViewProps = {
   localBlueprints: Blueprint[];
   minables: MinablesPayload;
   entries: MiningEntry[];
+  viewOrgSid?: string | null;
 };
 
 export function CraftView({
@@ -28,6 +29,7 @@ export function CraftView({
   localBlueprints,
   minables,
   entries,
+  viewOrgSid = null,
 }: CraftViewProps) {
   const stockByMaterial = stockByMaterialBand(entries);
   const availableByMaterial = Object.fromEntries(
@@ -78,6 +80,7 @@ export function CraftView({
             <CraftPlanner
               catalog={catalog}
               availableByMaterial={availableByMaterial}
+              selectedOrgSid={viewOrgSid}
             />
           </Panel>
 

@@ -49,11 +49,14 @@ export function personalPath(tool: ToolKey): string {
   return `/${TOOL_SEGMENTS[tool]}`;
 }
 
-/** Org-scoped tool path: `/{ORG}/mine`, etc. Org hub stays at `/org`. */
+/**
+ * Org-scoped tool path: `/{ORG}/mine`, etc.
+ * `org` tool → `/{ORG}` hub (management search stays at `/org` when personal).
+ */
 export function orgPath(orgSid: string, tool: ToolKey): string {
   const sid = normalizeOrgSid(orgSid);
   if (!sid) return personalPath(tool);
-  if (tool === "org") return `/org`;
+  if (tool === "org") return `/${sid}`;
   return `/${sid}/${TOOL_SEGMENTS[tool]}`;
 }
 
@@ -70,7 +73,8 @@ export function toolPaths(orgSid?: string | null) {
     craft: path("craft"),
     catalog: path("catalog"),
     rep: path("rep"),
-    org: "/org",
+    /** Personal: `/org` search/manage. Org view: `/{ORG}` hub. */
+    org: sid ? `/${sid}` : "/org",
     profile: "/profile",
     account: "/profile",
     preview: path("mining"),
@@ -101,15 +105,16 @@ export const TOOL_NAV = toolNav(null);
 export type ToolNavKey = (typeof TOOL_NAV)[number]["key"] | "profile" | "account";
 
 /**
- * Read org SID from a pathname like `/TESTORG/mine`.
+ * Read org SID from a pathname like `/TESTORG/mine` or hub `/TESTORG`.
  * Returns null for personal routes and reserved segments.
  */
 export function orgSidFromPathname(pathname: string | null | undefined): string | null {
   if (!pathname) return null;
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length < 2) return null;
+  if (parts.length === 0) return null;
   const first = parts[0];
   if (RESERVED_PATH_SEGMENTS.has(first.toLowerCase())) return null;
+  if (parts.length === 1) return normalizeOrgSid(first);
   return normalizeOrgSid(first);
 }
 
@@ -133,12 +138,27 @@ export function switchViewPath(
   pathname: string | null | undefined,
   nextOrgSid: string | null,
 ): string {
-  const tool = toolKeyFromPathname(pathname) ?? "home";
-  if (tool === "org" || tool === "catalog") {
-    // Org hub and catalog stay unprefixed; catalog can also be org-scoped.
-  }
-  if (nextOrgSid) return orgPath(nextOrgSid, tool === "org" ? "home" : tool);
-  return personalPath(tool === "org" ? "home" : tool);
+  const parts = (pathname ?? "").split("/").filter(Boolean);
+  // Bare `/{ORG}` hub (single non-reserved segment).
+  const onOrgHub =
+    parts.length === 1 && !RESERVED_PATH_SEGMENTS.has(parts[0].toLowerCase());
+  const tool = onOrgHub ? ("org" as const) : (toolKeyFromPathname(pathname) ?? "home");
+  if (nextOrgSid) return orgPath(nextOrgSid, tool);
+  // Leaving org hub → personal org search page.
+  if (tool === "org") return personalPath("org");
+  return personalPath(tool);
+}
+
+/**
+ * Org SID from a bare hub path `/{ORG}` (no tool segment).
+ * Distinct from orgSidFromPathname, which needs `/{ORG}/tool`.
+ */
+export function orgSidFromHubPath(pathname: string | null | undefined): string | null {
+  if (!pathname) return null;
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length !== 1) return null;
+  if (RESERVED_PATH_SEGMENTS.has(parts[0].toLowerCase())) return null;
+  return normalizeOrgSid(parts[0]);
 }
 
 /** Old URLs → new paths (live server redirects + static preview client redirects). */

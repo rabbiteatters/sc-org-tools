@@ -8,7 +8,7 @@ import { materialInventory, minableInventory } from "@/lib/holdings";
 import { getBaseLocation } from "@/lib/settings";
 import { listStockItems } from "@/lib/stock";
 
-export async function MineToolPage() {
+export async function MineToolPage({ viewOrgSid = null }: { viewOrgSid?: string | null }) {
   const [entries, fullInventory, stock, minables, oreQuality, locationsPayload, baseLocation] =
     await Promise.all([
       listMiningEntries(),
@@ -30,6 +30,7 @@ export async function MineToolPage() {
       oreQuality={oreQuality}
       locations={locationsPayload.locations}
       baseLocation={baseLocation}
+      viewOrgSid={viewOrgSid}
     />
   );
 }
