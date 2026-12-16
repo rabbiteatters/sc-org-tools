@@ -60,8 +60,9 @@ export async function selectOrgAction(formData: FormData): Promise<ActionResult>
   return withAccount((row) => selectOrg(row, String(formData.get("orgSid") ?? "")));
 }
 
-export async function initOrgAction(): Promise<ActionResult> {
-  return withAccount((row) => initSelectedOrg(row));
+export async function initOrgAction(formData?: FormData): Promise<ActionResult> {
+  const sid = formData ? String(formData.get("orgSid") ?? "") : "";
+  return withAccount((row) => initSelectedOrg(row, sid || null));
 }
 
 export async function saveRankPermissionsAction(formData: FormData): Promise<ActionResult> {

@@ -4386,6 +4386,27 @@ a {
   opacity: 0.85;
 }
 
+.account-org-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.account-org-link {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.account-org-link:hover .account-org-name {
+  color: var(--accent);
+}
+
 .account-org-name {
   display: flex;
   flex-wrap: wrap;
@@ -4393,6 +4414,112 @@ a {
   gap: var(--space-2);
   font-weight: 600;
   color: var(--text);
+}
+
+.account-handle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.account-identity-main {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.account-unlink-inline {
+  margin-left: 0;
+  padding-inline: 0.55rem;
+  font-size: var(--text-sm);
+}
+
+.org-hub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.org-hub-logo {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.org-hub-blurb {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.org-hub-blurb p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.org-hub-init {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.org-hub-rank-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-hub-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+
+.org-hub-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.org-hub-member-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.org-hub-member-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.org-hub-member-name a:hover {
+  color: var(--accent);
+}
+
+.org-hub-member-rank {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 .account-org-muted .account-org-name {

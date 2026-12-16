@@ -100,3 +100,69 @@ ${orgs
   .join("\n")}
 </div></body></html>`;
 }
+
+/**
+ * Public `/orgs/{SID}` profile page.
+ * opts: { sid, name, memberCount, model, commitment, focus[], intro, history, manifesto, charter }
+ */
+export function orgPageHtml(opts = {}) {
+  const sid = opts.sid ?? "TESTORG";
+  const name = opts.name ?? "Test Organization";
+  const count = opts.memberCount ?? 3;
+  const model = opts.model ?? "Organization";
+  const commitment = opts.commitment ?? "Casual";
+  const focus = opts.focus ?? ["Social"];
+  const intro = opts.intro ?? `${name} welcomes test pilots.`;
+  const history = opts.history ?? `${name} history blurb.`;
+  const manifesto = opts.manifesto ?? `${name} manifesto blurb.`;
+  const charter = opts.charter ?? `${name} charter blurb.`;
+  const focusHtml = focus
+    .map(
+      (label, index) =>
+        `<li class="${index === 0 ? "primary" : "secondary"} tooltip-wrap"><img src="/x.png" alt="${esc(label)}" /></li>`,
+    )
+    .join("");
+  return `<!doctype html><html><body>
+<div id="contentbody" class="public profile">
+<div id="organization" class="public">
+  <div class="wrapper"><div class="content-wrapper">
+    <div class="heading ">
+      <div class="inner">
+        <div class="logo noshadow">
+          <img src="/media/logo/${esc(sid)}.png" />
+          <span class="count">${count} members</span>
+        </div>
+        <h1>${esc(name)} / <span class="symbol">${esc(sid)}</span></h1>
+        <ul class="tags clearfix">
+          <li class="model">${esc(model)}</li>
+          <li class="commitment">${esc(commitment)}</li>
+        </ul>
+        <ul class="focus clearfix">${focusHtml}</ul>
+      </div>
+      <hr />
+    </div>
+    <div class="content join-us clearfix">
+      <div class="body markitup-text"><p>${esc(intro)}</p></div>
+      <hr />
+    </div>
+    <div class="content block description">
+      <div class="content-tab-wrapper">
+        <div class="content-tab active" id="tab-history">
+          <h2 class="tab-title">History</h2>
+          <div class="markitup-text"><p>${esc(history)}</p></div>
+        </div>
+        <div class="content-tab" id="tab-manifesto">
+          <h2 class="tab-title">Manifesto</h2>
+          <div class="markitup-text"><p>${esc(manifesto)}</p></div>
+        </div>
+        <div class="content-tab" id="tab-charter">
+          <h2 class="tab-title">Charter</h2>
+          <div class="markitup-text"><p>${esc(charter)}</p></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+</div>
+</body></html>`;
+}

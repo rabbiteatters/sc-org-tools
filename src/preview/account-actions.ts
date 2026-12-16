@@ -115,17 +115,21 @@ export async function selectOrgAction(formData: FormData): Promise<ActionResult>
   };
 }
 
-export async function initOrgAction(): Promise<ActionResult> {
+export async function initOrgAction(formData?: FormData): Promise<ActionResult> {
   const current = getLandingAuth();
   if (!current.signedIn) return { ok: false, error: "Sign in with Discord first." };
   if (!current.handleVerified || !current.rsiHandle) {
     return { ok: false, error: "Verify your RSI handle first." };
   }
-  const sid = current.orgSid?.trim().toUpperCase();
+  const fromForm = formData ? String(formData.get("orgSid") ?? "").trim().toUpperCase() : "";
+  const sid = fromForm || current.orgSid?.trim().toUpperCase() || "";
   if (!sid) return { ok: false, error: "Select an organisation first." };
   const hit = current.orgs.find((org) => org.sid.toUpperCase() === sid);
   if (!hit) {
     return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  }
+  if (current.orgSid?.toUpperCase() !== sid) {
+    setLandingOrgSid(sid);
   }
   // Preview: seed from the signed-in handle plus placeholder ranks from the list.
   return fromLanding(

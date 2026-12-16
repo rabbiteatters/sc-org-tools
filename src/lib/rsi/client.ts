@@ -4,10 +4,13 @@ import {
   SID_PATTERN,
   looksBlocked,
   parseOrgMembers,
+  parseOrgPage,
   parseOrganizations,
   parseProfile,
   type RsiMainOrg,
+  type RsiOrgMember,
   type RsiOrgMembership,
+  type RsiOrgPage,
   type RsiProfile,
 } from "./parse";
 
@@ -55,6 +58,11 @@ type Cached<T> = { value: RsiResult<T>; expires: number };
 const profileCache = new Map<string, Cached<RsiProfile>>();
 const memberCache = new Map<string, Cached<MemberLookup>>();
 const organizationsCache = new Map<string, Cached<RsiOrgMembership[]>>();
+const orgPageCache = new Map<string, Cached<RsiOrgPage>>();
+const orgRosterPreviewCache = new Map<
+  string,
+  Cached<{ members: RsiOrgMember[]; totalRows: number | null }>
+>();
 
 function remember<T>(
   cache: Map<string, Cached<T>>,
@@ -215,6 +223,66 @@ const ALL_MEMBERS_TTL_MS = MEMBER_TTL_MS;
 const allMembersCache = new Map<string, Cached<ReturnType<typeof parseOrgMembers>>>();
 
 /**
+ * Public organisation profile page (`/orgs/{SID}`): name, count, intro, tabs.
+ */
+export async function fetchOrgPage(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiOrgPage>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = orgPageCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const response = await rsiRequest(`/orgs/${encodeURIComponent(key)}`);
+  if (!response.ok) {
+    const result = fail<RsiOrgPage>(response.failure);
+    remember(orgPageCache, key, result);
+    return result;
+  }
+  const page = parseOrgPage(response.text);
+  if (!page.sid && !page.name) {
+    const result = fail<RsiOrgPage>("not_found");
+    remember(orgPageCache, key, result);
+    return result;
+  }
+  if (!page.sid) page.sid = key;
+  const result: RsiResult<RsiOrgPage> = { ok: true, value: page };
+  remember(orgPageCache, key, result);
+  return result;
+}
+
+/**
+ * First page of the public member roster (for hub previews — not the full scrape).
+ */
+export async function fetchOrgMembersPreview(
+  sid: string,
+  options: { fresh?: boolean; pagesize?: number } = {},
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = orgRosterPreviewCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const page = await fetchOrgMembersPage(sid, {
+    search: "",
+    page: 1,
+    pagesize: options.pagesize ?? 32,
+  });
+  if (!page.ok) return fail(page.failure);
+  const result: RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }> = {
+    ok: true,
+    value: page.value,
+  };
+  orgRosterPreviewCache.set(key, {
+    value: result,
+    expires: Date.now() + MEMBER_TTL_MS,
+  });
+  if (orgRosterPreviewCache.size > 100) {
+    orgRosterPreviewCache.delete(orgRosterPreviewCache.keys().next().value as string);
+  }
+  return result;
+}
+
+/**
  * Full public member roster for an org (paginated RSI getOrgMembers).
  * Used when initializing an org in the app.
  */
@@ -358,5 +426,7 @@ export function clearRsiCache(): void {
   profileCache.clear();
   memberCache.clear();
   organizationsCache.clear();
+  orgPageCache.clear();
+  orgRosterPreviewCache.clear();
   allMembersCache.clear();
 }

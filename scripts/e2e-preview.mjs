@@ -536,7 +536,7 @@ try {
     throw new Error("Nav should show the RSI handle as the account name");
   }
   await page.getByTestId("account-menu").click();
-  await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Profile", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account identity should be the RSI handle");
@@ -561,8 +561,8 @@ try {
   if (lastChecked === "never") {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
-  await page.getByTestId("org-select").waitFor();
-  await page.getByTestId("org-select").selectOption("TESTORG");
+  await page.getByTestId("set-default-org-TESTORG").waitFor();
+  await page.getByTestId("set-default-org-TESTORG").click();
   await page.getByTestId("init-org").click();
   await page.getByText(/Initialized TESTORG/i).waitFor();
   await page.getByTestId("org-initialized-badge").waitFor();

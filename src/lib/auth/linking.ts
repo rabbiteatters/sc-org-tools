@@ -351,33 +351,46 @@ export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkRe
   };
 }
 
-export async function initSelectedOrg(row: AccountRow): Promise<LinkResult> {
+export async function initSelectedOrg(
+  row: AccountRow,
+  sidRaw?: string | null,
+): Promise<LinkResult> {
   if (!row.handle_verified_at || !row.rsi_handle) {
     return { ok: false, error: "Verify your RSI handle first." };
   }
-  const sid = row.selected_org_sid?.trim().toUpperCase() || configuredOrgSid();
+  const sid =
+    sidRaw?.trim().toUpperCase() ||
+    row.selected_org_sid?.trim().toUpperCase() ||
+    configuredOrgSid();
   if (!sid) {
     return { ok: false, error: "Select an organisation first." };
   }
-  if (!row.selected_org_sid) {
-    await sql(
-      `update member_accounts set selected_org_sid = $2, updated_at = now()
-       where discord_id = $1`,
-      [row.discord_id, sid],
-    );
-  }
-  if (!row.org_member) {
-    return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  if (!SID_PATTERN.test(sid)) {
+    return { ok: false, error: "Enter a valid organisation SID." };
   }
   const limited = throttle(row);
   if (limited) return limited;
 
   const orgs = await fetchCitizenOrganizations(row.rsi_handle);
-  const name =
-    orgs.ok
-      ? orgs.value.find((org) => org.sid?.toUpperCase() === sid)?.name ?? null
-      : null;
-  const result = await initializeOrg(sid, name);
+  if (!orgs.ok) return { ok: false, error: orgs.message };
+  const hit = orgs.value.find(
+    (org) => org.sid && org.sid.toUpperCase() === sid && !org.hidden,
+  );
+  if (!hit) {
+    return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  }
+
+  if (row.selected_org_sid?.toUpperCase() !== sid) {
+    await sql(
+      `update member_accounts
+       set selected_org_sid = $2, org_member = true, org_status = 'member',
+           org_rank = $3, org_checked_at = now(), updated_at = now()
+       where discord_id = $1`,
+      [row.discord_id, sid, hit.rank],
+    );
+  }
+
+  const result = await initializeOrg(sid, hit.name);
   return result.ok
     ? { ok: true, notice: result.notice }
     : { ok: false, error: result.error };

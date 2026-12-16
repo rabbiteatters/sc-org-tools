@@ -198,6 +198,90 @@ export function parseOrgMembers(html: string): RsiOrgMember[] {
   return members;
 }
 
+/** Public organisation profile page (`/orgs/{SID}`). */
+export type RsiOrgPage = {
+  sid: string | null;
+  name: string | null;
+  memberCount: number | null;
+  model: string | null;
+  commitment: string | null;
+  focus: string[];
+  logoUrl: string | null;
+  /** Short intro under Description. */
+  introText: string | null;
+  historyText: string | null;
+  manifestoText: string | null;
+  charterText: string | null;
+};
+
+function absoluteRsiUrl(src: string | null | undefined): string | null {
+  const raw = src?.trim();
+  if (!raw) return null;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (raw.startsWith("/")) return `https://robertsspaceindustries.com${raw}`;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return null;
+}
+
+function tabText(html: string, tabId: string): string | null {
+  const block = html.match(
+    new RegExp(
+      `<div class="content-tab[^"]*" id="${tabId}">[\\s\\S]*?<div class="markitup-text">([\\s\\S]*?)<\\/div>`,
+      "i",
+    ),
+  );
+  const text = block ? htmlToText(block[1]) : "";
+  return text || null;
+}
+
+/** Parses `/orgs/{SID}` public organisation profile markup. */
+export function parseOrgPage(html: string): RsiOrgPage {
+  const orgStart = html.search(/<div id="organization"/i);
+  const orgBlock = orgStart >= 0 ? html.slice(orgStart) : html;
+  const heading = orgBlock.match(/<div class="heading[^"]*">([\s\S]*?)<hr\s*\/?>/i)?.[1] ?? orgBlock;
+  const title = heading.match(/<h1>([\s\S]*?)<\/h1>/i);
+  const symbol = title?.[1]?.match(/<span class="symbol">([\s\S]*?)<\/span>/i);
+  const sid = symbol ? htmlToText(symbol[1]).toUpperCase() || null : null;
+  let name: string | null = null;
+  if (title) {
+    const raw = htmlToText(title[1].replace(/<span class="symbol">[\s\S]*?<\/span>/i, ""));
+    name = raw.replace(/\s*\/\s*$/, "").trim() || null;
+  }
+  const countRaw = heading.match(/<span class="count">([\s\S]*?)<\/span>/i);
+  const countDigits = countRaw ? htmlToText(countRaw[1]).replace(/[^\d]/g, "") : "";
+  const memberCount = countDigits ? Number(countDigits) : null;
+  const model = heading.match(/<li class="model">([\s\S]*?)<\/li>/i);
+  const commitment = heading.match(/<li class="commitment">([\s\S]*?)<\/li>/i);
+  const focus: string[] = [];
+  for (const focusItem of heading.matchAll(
+    /<li class="(?:primary|secondary)[^"]*"[\s\S]*?<img[^>]+alt=["']([^"']+)["']/gi,
+  )) {
+    const label = focusItem[1]?.trim();
+    if (label) focus.push(label);
+  }
+  const logo = heading.match(
+    /<div class="logo[^"]*">[\s\S]*?<img[^>]+src=["']([^"']+)["']/i,
+  );
+  const intro =
+    orgBlock.match(
+      /<div class="content join-us[\s\S]*?<div class="body markitup-text">([\s\S]*?)<\/div>/i,
+    ) ??
+    orgBlock.match(/<div class="body markitup-text">([\s\S]*?)<\/div>/i);
+  return {
+    sid,
+    name,
+    memberCount: Number.isFinite(memberCount) ? memberCount : null,
+    model: model ? htmlToText(model[1]) || null : null,
+    commitment: commitment ? htmlToText(commitment[1]) || null : null,
+    focus,
+    logoUrl: absoluteRsiUrl(logo?.[1]),
+    introText: intro ? htmlToText(intro[1]) || null : null,
+    historyText: tabText(orgBlock, "tab-history"),
+    manifestoText: tabText(orgBlock, "tab-manifesto"),
+    charterText: tabText(orgBlock, "tab-charter"),
+  };
+}
+
 /** Cloudflare and similar challenge pages come back as HTML with a 200/403/503. */
 export function looksBlocked(html: string): boolean {
   return /cf-browser-verification|cf-challenge|Just a moment\.\.\.|Attention Required! \| Cloudflare|id="challenge-form"/i.test(

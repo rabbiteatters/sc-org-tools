@@ -132,8 +132,8 @@ export function OrgView({
             title="Select and initialize"
             description={
               demo
-                ? "Pick Personal or an RSI organisation. Initialize an org to load members and ranks in this browser."
-                : "Selecting an org opens its hub at /{ORG}. Personal mode needs no org."
+                ? "Set a default org or open a hub. Initialize loads members and ranks in this browser."
+                : "Set a default org for the header, or open /{ORG} from the list. Personal mode needs no org."
             }
             narrow
           >

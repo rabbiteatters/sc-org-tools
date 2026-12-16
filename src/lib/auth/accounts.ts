@@ -118,6 +118,25 @@ export function activeOrgSid(row: Pick<AccountRow, "selected_org_sid">): string 
   return row.selected_org_sid?.trim().toUpperCase() || null;
 }
 
+/**
+ * Which of these RSI handles already have a verified account in this app
+ * (case-insensitive). Returns lowercased handles.
+ */
+export async function verifiedRsiHandles(handles: string[]): Promise<Set<string>> {
+  const unique = [
+    ...new Set(handles.map((handle) => handle.trim().toLowerCase()).filter(Boolean)),
+  ];
+  if (!unique.length) return new Set();
+  const placeholders = unique.map((_, index) => `$${index + 1}`).join(", ");
+  const rows = await sql<{ rsi_handle: string }>(
+    `select rsi_handle from member_accounts
+     where handle_verified_at is not null
+       and lower(rsi_handle) in (${placeholders})`,
+    unique,
+  );
+  return new Set(rows.map((row) => row.rsi_handle.toLowerCase()));
+}
+
 export function toView(row: AccountRow): AccountView {
   const pending = !row.handle_verified_at && row.rsi_handle && row.verification_code;
   return {

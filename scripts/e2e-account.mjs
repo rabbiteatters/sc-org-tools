@@ -269,11 +269,22 @@ try {
     }
 
     await page.goto(`${site}/profile`, { waitUntil: "load" });
-    await page.getByTestId("org-select").selectOption("TESTORG");
+    await page.getByTestId("set-default-org-TESTORG").click();
+    await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
     await page.getByTestId("init-org").click();
     await flash(page, /Initialized TESTORG/);
     await page.getByTestId("org-initialized-badge").waitFor();
-    step("handle verified, org selected, and initialized");
+    await page.goto(`${site}/TESTORG`, { waitUntil: "load" });
+    await page.getByTestId("org-hub").waitFor();
+    await page.getByTestId("org-hub-intro").waitFor();
+    await page.getByTestId("org-hub-members").waitFor();
+    assert(
+      (await page.getByTestId("org-hub-member-Pilot_One").getAttribute("data-app-verified")) ===
+        "true",
+      "Hub marks verified app accounts on the member list",
+    );
+    await page.getByTestId("org-hub-member-verified-Pilot_One").waitFor();
+    step("handle verified, org selected, initialized, hub verified badge");
 
     const form = await openVentureCoreDetail(page);
     assert((await page.getByTestId("holding-access-note").count()) === 0, "Verified member sees no lock");

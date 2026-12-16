@@ -12,6 +12,7 @@ import {
   HANDLE_PATTERN,
   looksBlocked,
   parseOrgMembers,
+  parseOrgPage,
   parseOrganizations,
   parseProfile,
 } from "../src/lib/rsi/parse.ts";
@@ -20,7 +21,12 @@ import {
   defaultPermissionsForRank,
   isLeaderRankName,
 } from "../src/lib/auth/org-permissions.ts";
-import { membersHtml, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs";
+import {
+  membersHtml,
+  orgPageHtml,
+  organizationsHtml,
+  profileHtml,
+} from "./rsi-fixtures.mjs";
 
 // Profile: public main org, bio with entities and markup.
 {
@@ -68,6 +74,35 @@ assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
   assert.equal(orgs[1].main, false);
   assert.equal(orgs[1].sid, "TEST");
   assert.equal(orgs[2].name, "The Corporation");
+}
+
+// Public organisation profile page.
+{
+  const page = parseOrgPage(
+    orgPageHtml({
+      sid: "TESTORG",
+      name: "Test Organization",
+      memberCount: 42,
+      model: "Organization",
+      commitment: "Regular",
+      focus: ["Social", "Security"],
+      intro: "Welcome aboard.",
+      history: "Founded for tests.",
+      manifesto: "Fly safe.",
+      charter: "Be excellent.",
+    }),
+  );
+  assert.equal(page.sid, "TESTORG");
+  assert.equal(page.name, "Test Organization");
+  assert.equal(page.memberCount, 42);
+  assert.equal(page.model, "Organization");
+  assert.equal(page.commitment, "Regular");
+  assert.deepEqual(page.focus, ["Social", "Security"]);
+  assert.match(page.introText, /Welcome aboard/);
+  assert.match(page.historyText, /Founded for tests/);
+  assert.match(page.manifestoText, /Fly safe/);
+  assert.match(page.charterText, /Be excellent/);
+  assert.match(page.logoUrl, /TESTORG\.png/);
 }
 
 // Org member list: redacted rows are blank and flagged hidden.
