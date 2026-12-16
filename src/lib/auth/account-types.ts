@@ -43,7 +43,7 @@ export type AccountView = {
   selectedOrgSid?: string | null;
   /** Selected/active org has been initialized in this app. */
   selectedOrgInitialized?: boolean;
-  /** Leader may edit per-rank permissions for the selected org. */
+  /** Highest two ranks (or app owner) may edit org-manage config for the selected org. */
   canManageRanks?: boolean;
   /** Rank permission rows when the selected org is initialized. */
   rankPermissions?: RankPermissionRow[];

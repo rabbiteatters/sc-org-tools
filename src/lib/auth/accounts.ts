@@ -19,8 +19,9 @@ import type {
   OrgStatus,
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
+import { isAppOwner } from "./app-owner";
 import {
-  canManageRanks,
+  canEditOrgManageConfig,
   getAppOrg,
   getRankPermissions,
   listInitializedSids,
@@ -327,14 +328,19 @@ export async function getAccountState(): Promise<AccountState> {
   account.rsiAvatarUrl = rsiAvatarUrl;
 
   const selected = account.selectedOrgSid ?? null;
+  const owner = isAppOwner(account.discordId);
   if (selected) {
     const appOrg = await getAppOrg(selected);
     account.selectedOrgInitialized = Boolean(appOrg);
     account.selectedOrgMemberCount = appOrg?.memberCount ?? null;
-    if (appOrg && account.orgMember) {
-      const perms = await permissionsForRank(selected, account.orgRank);
-      account.canManageRanks = canManageRanks(account.orgRank, perms);
-      if (account.canManageRanks) {
+    if (account.orgMember || owner) {
+      account.canManageRanks = await canEditOrgManageConfig(
+        account.discordId,
+        selected,
+        account.orgRank,
+        { orgMember: account.orgMember || owner },
+      );
+      if (account.canManageRanks && appOrg) {
         account.rankPermissions = await getRankPermissions(selected);
       }
     } else {
@@ -367,6 +373,7 @@ export async function accessFor(row: AccountRow | null): Promise<HoldingAccess> 
       reason: "Sign in with Discord and verify your RSI handle to hold or share storage.",
     };
   }
+  if (isAppOwner(row.discord_id)) return OPEN_ACCESS;
   if (!row.handle_verified_at) {
     return {
       canManage: false,

@@ -1,5 +1,8 @@
 import { SID_PATTERN } from "@/lib/rsi/parse";
-import type { RankPermissionRow } from "@/lib/auth/org-permissions";
+import {
+  isTopTwoOrgRank,
+  type RankPermissionRow,
+} from "@/lib/auth/org-permissions";
 import {
   claimLandingHandle,
   getLandingAuth,
@@ -127,6 +130,16 @@ export async function initOrgAction(formData?: FormData): Promise<ActionResult> 
   const hit = current.orgs.find((org) => org.sid.toUpperCase() === sid);
   if (!hit) {
     return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  }
+  const existing = current.appOrgs?.[sid];
+  if (existing) {
+    const rankNames = existing.rankPermissions.map((row) => row.rank);
+    if (!isTopTwoOrgRank(hit.rank, rankNames)) {
+      return {
+        ok: false,
+        error: "Only the highest two ranks (or the app owner) can change org configuration.",
+      };
+    }
   }
   if (current.orgSid?.toUpperCase() !== sid) {
     setLandingOrgSid(sid);

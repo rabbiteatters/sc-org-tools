@@ -5,9 +5,10 @@
  * with Discord, membership stays separate (server ORG_SID / RSI org list).
  */
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
+import { APP_OWNER_DISCORD_ID } from "@/lib/auth/app-owner";
 import {
   defaultPermissionsForRank,
-  isLeaderRankName,
+  isTopTwoOrgRank,
   type RankPermissionRow,
 } from "@/lib/auth/org-permissions";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
@@ -327,6 +328,19 @@ export function saveLandingRankPermissions(
   if (!appOrg) {
     return { ok: false, error: "Initialize the org before editing ranks.", state: current };
   }
+  const check = orgCheckFromList(current.orgs, sid);
+  if (
+    !isTopTwoOrgRank(
+      check.orgRank,
+      appOrg.rankPermissions.map((row) => row.rank),
+    )
+  ) {
+    return {
+      ok: false,
+      error: "Only the highest two ranks (or the app owner) can edit rank permissions.",
+      state: current,
+    };
+  }
   if (!ranks.some((row) => row.canManageRanks)) {
     return {
       ok: false,
@@ -420,14 +434,22 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
   const selected = auth.orgSid;
   const appOrg = selected ? appOrgs[selected.toUpperCase()] : undefined;
   const rankPermissions = appOrg?.rankPermissions ?? [];
-  const canManage =
-    Boolean(appOrg) &&
-    check.orgMember &&
-    (rankPermissions.find((row) => row.rank === check.orgRank)?.canManageRanks ||
-      isLeaderRankName(check.orgRank));
+  const discordId = "local-demo";
+  const owner = discordId === APP_OWNER_DISCORD_ID;
+  const canManage = Boolean(
+    selected &&
+      (owner ||
+        (check.orgMember &&
+          (appOrg
+            ? isTopTwoOrgRank(
+                check.orgRank,
+                rankPermissions.map((row) => row.rank),
+              )
+            : true))),
+  );
 
   const account: AccountView = {
-    discordId: "local-demo",
+    discordId,
     username: auth.username.toLowerCase().replace(/\s+/g, "-"),
     globalName: auth.username,
     avatarUrl: null,

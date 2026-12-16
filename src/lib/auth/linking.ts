@@ -17,11 +17,11 @@ import {
   newVerificationCode,
   type AccountRow,
 } from "./accounts";
+import { isAppOwner } from "./app-owner";
 import {
-  canManageRanks,
+  canEditOrgManageConfig,
   getAppOrg,
   initializeOrg,
-  permissionsForRank,
   saveRankPermissions as persistRankPermissions,
 } from "./orgs";
 import type { RankPermissionRow } from "./org-permissions";
@@ -355,7 +355,8 @@ export async function initSelectedOrg(
   row: AccountRow,
   sidRaw?: string | null,
 ): Promise<LinkResult> {
-  if (!row.handle_verified_at || !row.rsi_handle) {
+  const owner = isAppOwner(row.discord_id);
+  if (!owner && (!row.handle_verified_at || !row.rsi_handle)) {
     return { ok: false, error: "Verify your RSI handle first." };
   }
   const sid =
@@ -371,26 +372,55 @@ export async function initSelectedOrg(
   const limited = throttle(row);
   if (limited) return limited;
 
-  const orgs = await fetchCitizenOrganizations(row.rsi_handle);
-  if (!orgs.ok) return { ok: false, error: orgs.message };
-  const hit = orgs.value.find(
-    (org) => org.sid && org.sid.toUpperCase() === sid && !org.hidden,
-  );
-  if (!hit) {
-    return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  let orgName: string | null = null;
+  let memberRank: string | null = row.org_rank;
+  let isMember = Boolean(row.org_member);
+
+  if (row.rsi_handle) {
+    const orgs = await fetchCitizenOrganizations(row.rsi_handle);
+    if (!orgs.ok) return { ok: false, error: orgs.message };
+    const hit = orgs.value.find(
+      (org) => org.sid && org.sid.toUpperCase() === sid && !org.hidden,
+    );
+    if (!hit && !owner) {
+      return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+    }
+    if (hit) {
+      orgName = hit.name;
+      memberRank = hit.rank;
+      isMember = true;
+      if (row.selected_org_sid?.toUpperCase() !== sid) {
+        await sql(
+          `update member_accounts
+           set selected_org_sid = $2, org_member = true, org_status = 'member',
+               org_rank = $3, org_checked_at = now(), updated_at = now()
+           where discord_id = $1`,
+          [row.discord_id, sid, hit.rank],
+        );
+      }
+    }
   }
 
-  if (row.selected_org_sid?.toUpperCase() !== sid) {
+  const allowed = await canEditOrgManageConfig(row.discord_id, sid, memberRank, {
+    orgMember: isMember || owner,
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      error: "Only the highest two ranks (or the app owner) can change org configuration.",
+    };
+  }
+
+  if (owner && row.selected_org_sid?.toUpperCase() !== sid) {
     await sql(
       `update member_accounts
-       set selected_org_sid = $2, org_member = true, org_status = 'member',
-           org_rank = $3, org_checked_at = now(), updated_at = now()
+       set selected_org_sid = $2, updated_at = now()
        where discord_id = $1`,
-      [row.discord_id, sid, hit.rank],
+      [row.discord_id, sid],
     );
   }
 
-  const result = await initializeOrg(sid, hit.name);
+  const result = await initializeOrg(sid, orgName);
   return result.ok
     ? { ok: true, notice: result.notice }
     : { ok: false, error: result.error };
@@ -402,12 +432,14 @@ export async function updateRankPermissions(
 ): Promise<LinkResult> {
   const sid = row.selected_org_sid?.trim().toUpperCase();
   if (!sid) return { ok: false, error: "Select an organisation first." };
-  if (!row.org_member) {
-    return { ok: false, error: "Only org members can change rank permissions." };
-  }
-  const perms = await permissionsForRank(sid, row.org_rank);
-  if (!canManageRanks(row.org_rank, perms)) {
-    return { ok: false, error: "Only org leaders can edit rank permissions." };
+  const allowed = await canEditOrgManageConfig(row.discord_id, sid, row.org_rank, {
+    orgMember: row.org_member || isAppOwner(row.discord_id),
+  });
+  if (!allowed) {
+    return {
+      ok: false,
+      error: "Only the highest two ranks (or the app owner) can edit rank permissions.",
+    };
   }
   const result = await persistRankPermissions(sid, ranks);
   return result.ok

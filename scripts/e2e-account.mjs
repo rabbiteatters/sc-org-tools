@@ -288,20 +288,29 @@ try {
     await page.getByTestId("org-select").selectOption("TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
+    await page.goto(`${site}/org`, { waitUntil: "load" });
+    await page.getByTestId("org-search-back").waitFor();
+    await page.getByTestId("init-org").click();
+    await flash(page, /Initialized TESTORG/);
     await page.goto(`${site}/TESTORG`, { waitUntil: "load" });
     await page.getByTestId("org-hub").waitFor();
-    await page.getByTestId("org-hub-init").click();
-    await flash(page, /Initialized TESTORG/);
+    await page.getByTestId("org-hub-manage").waitFor();
+    await page.getByTestId("org-hub-rsi").waitFor();
+    assert(
+      (await page.getByTestId("org-hub-init").count()) === 0,
+      "Hub must not show Init (manage-only)",
+    );
     await page.getByTestId("org-hub-setup").waitFor();
     await page.getByTestId("org-hub-intro").waitFor();
     await page.getByTestId("org-hub-members").waitFor();
+    await page.getByTestId("org-hub-ranks").waitFor();
     assert(
       (await page.getByTestId("org-hub-member-Pilot_One").getAttribute("data-app-verified")) ===
         "true",
       "Hub marks verified app accounts on the member list",
     );
     await page.getByTestId("org-hub-member-verified-Pilot_One").waitFor();
-    step("handle verified, org selected, hub initialized, verified badge");
+    step("handle verified, org selected, manage initialized, hub verified badge");
 
     const form = await openVentureCoreDetail(page);
     assert((await page.getByTestId("holding-access-note").count()) === 0, "Verified member sees no lock");

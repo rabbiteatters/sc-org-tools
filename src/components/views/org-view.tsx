@@ -77,7 +77,9 @@ export function OrgView({
             description="Find by SID or name. Each result shows whether it is already set up in this app."
             narrow
           >
-            <OrgSearch />
+            <OrgSearch
+              backHref={selected ? orgPath(selected, "org") : paths.home}
+            />
           </Panel>
 
           {selected ? (

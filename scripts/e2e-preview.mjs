@@ -577,9 +577,9 @@ try {
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
   }
-  // Init belongs on the live org hub (`/{ORG}`), not the static profile preview.
+  // Init belongs on `/org` manage, not the static profile preview.
   if (await page.getByTestId("init-org").count()) {
-    throw new Error("User profile must not show org Init (hub-only)");
+    throw new Error("User profile must not show org Init (manage-only)");
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();

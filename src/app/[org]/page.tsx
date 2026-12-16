@@ -21,11 +21,6 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
   const membership = state.account?.orgs?.find(
     (org) => org.sid.toUpperCase() === gate.sid,
   );
-  const isMember = Boolean(
-    membership ||
-      (state.account?.orgMember &&
-        state.account.selectedOrgSid?.toUpperCase() === gate.sid),
-  );
 
   const rsiMembers = rosterResult.ok
     ? rosterResult.value.members.filter((member) => !member.hidden && member.nick)
@@ -54,7 +49,6 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
         initializedAt: appOrg?.initializedAt ?? null,
       }}
       membership={membership}
-      canInit={isMember && !appOrg && Boolean(state.account?.handleVerified)}
       rsiPage={rsiPageResult.ok ? rsiPageResult.value : null}
       rsiError={rsiPageResult.ok ? null : rsiPageResult.message}
       members={members}

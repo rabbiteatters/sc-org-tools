@@ -17,9 +17,12 @@ import {
   parseProfile,
 } from "../src/lib/rsi/parse.ts";
 import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
+import { APP_OWNER_DISCORD_ID, isAppOwner } from "../src/lib/auth/app-owner.ts";
 import {
   defaultPermissionsForRank,
   isLeaderRankName,
+  isTopTwoOrgRank,
+  sortRanksByHierarchy,
 } from "../src/lib/auth/org-permissions.ts";
 import {
   membersHtml,
@@ -159,6 +162,16 @@ assert.equal(isLeaderRankName("Director"), true);
 assert.equal(isLeaderRankName("Captain"), false);
 assert.equal(defaultPermissionsForRank("Director").canManageRanks, true);
 assert.equal(defaultPermissionsForRank("Member").canManageStorage, true);
+assert.deepEqual(sortRanksByHierarchy(["Member", "Captain", "Director"]), [
+  "Director",
+  "Captain",
+  "Member",
+]);
+assert.equal(isTopTwoOrgRank("Director", ["Member", "Captain", "Director"]), true);
+assert.equal(isTopTwoOrgRank("Captain", ["Member", "Captain", "Director"]), true);
+assert.equal(isTopTwoOrgRank("Member", ["Member", "Captain", "Director"]), false);
+assert.equal(isAppOwner(APP_OWNER_DISCORD_ID), true);
+assert.equal(isAppOwner("0"), false);
 
 // Migrations through 014 on PGlite (idempotent re-apply of auth/visibility).
 {

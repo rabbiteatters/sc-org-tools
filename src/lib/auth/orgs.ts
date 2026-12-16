@@ -1,9 +1,11 @@
 import { sql } from "@/lib/db";
 import { fetchAllOrgMembers } from "@/lib/rsi/client";
 import { SID_PATTERN } from "@/lib/rsi/parse";
+import { isAppOwner } from "./app-owner";
 import {
   defaultPermissionsForRank,
   isLeaderRankName,
+  isTopTwoOrgRank,
   type RankPermissionRow,
   type RankPermissions,
 } from "./org-permissions";
@@ -115,6 +117,29 @@ export function canManageRanks(
 ): boolean {
   if (permissions?.canManageRanks) return true;
   return isLeaderRankName(rank);
+}
+
+/**
+ * Who may change org-manage config (init / rank permissions).
+ * App owner always; once initialized, only the highest two ranks.
+ * Before init, any org member may bootstrap.
+ */
+export async function canEditOrgManageConfig(
+  discordId: string,
+  orgSid: string,
+  orgRank: string | null,
+  opts?: { orgMember?: boolean },
+): Promise<boolean> {
+  if (isAppOwner(discordId)) return true;
+  const upper = orgSid.trim().toUpperCase();
+  const rows = await getRankPermissions(upper);
+  if (rows.length === 0) {
+    return Boolean(opts?.orgMember);
+  }
+  return isTopTwoOrgRank(
+    orgRank,
+    rows.map((row) => row.rank),
+  );
 }
 
 /**

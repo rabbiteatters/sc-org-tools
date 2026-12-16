@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { searchOrgsAction } from "@/app/account-actions";
 import type { OrgSearchHit } from "@/lib/auth/org-access";
-import { orgPath } from "@/lib/app-paths";
+import { orgPath, paths } from "@/lib/app-paths";
 
-export function OrgSearch() {
+export function OrgSearch({ backHref = paths.home }: { backHref?: string }) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<OrgSearchHit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +33,11 @@ export function OrgSearch() {
 
   return (
     <div className="org-search" data-testid="org-search">
+      <div className="form-actions org-search-back">
+        <Link href={backHref} className="btn-ghost" data-testid="org-search-back">
+          Back
+        </Link>
+      </div>
       <label className="field">
         <span>Search organisations</span>
         <input

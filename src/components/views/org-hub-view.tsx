@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { InitOrgButton } from "@/components/init-org-button";
+import { OrgHubMembers } from "@/components/org-hub-members";
 import { OrgToolLinks } from "@/components/org-tool-links";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -29,7 +29,6 @@ export type OrgHubMemberRow = {
 export function OrgHubView({
   details,
   membership,
-  canInit = false,
   rsiPage = null,
   rsiError = null,
   members = [],
@@ -38,8 +37,6 @@ export function OrgHubView({
 }: {
   details: OrgHubDetails;
   membership?: AccountOrg | null;
-  /** Signed-in member of this org and app org not yet initialized. */
-  canInit?: boolean;
   rsiPage?: RsiOrgPage | null;
   rsiError?: string | null;
   members?: OrgHubMemberRow[];
@@ -142,88 +139,29 @@ export function OrgHubView({
           </div>
         ) : null}
 
-        {canInit ? <InitOrgButton orgSid={details.sid} /> : null}
-
         <div className="form-actions">
           <Link href={paths.org} className="btn-secondary" data-testid="org-hub-manage">
-            Manage / search orgs
-          </Link>
-          <Link href={paths.home} className="btn-ghost">
-            Personal home
+            Manage
           </Link>
           <a
             href={`https://robertsspaceindustries.com/orgs/${encodeURIComponent(details.sid)}`}
             className="btn-ghost"
             target="_blank"
             rel="noreferrer"
+            data-testid="org-hub-rsi"
           >
             View on RSI
           </a>
         </div>
       </Panel>
 
-      {ranks.length ? (
-        <Panel
-          headingId="org-hub-ranks"
-          title="Ranks"
-          description="Ranks seen on the public RSI roster (sample)."
-          narrow
-        >
-          <ul className="org-hub-rank-list" data-testid="org-hub-ranks">
-            {ranks.map((rank) => (
-              <li key={rank}>
-                <span className="badge">{rank}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      ) : null}
-
       <Panel
         headingId="org-hub-members"
         title="Members"
-        description={
-          membersTotal != null && membersTotal > members.length
-            ? `Showing ${members.length} of ${membersTotal.toLocaleString("en-GB")} public members from RSI.`
-            : "Public members from RSI. Green badge = verified account on this app."
-        }
+        description="Filter the public RSI roster by rank. Green badge = verified account on this app."
         narrow
       >
-        {members.length === 0 ? (
-          <p className="form-hint" data-testid="org-hub-members-empty">
-            No public members loaded yet.
-          </p>
-        ) : (
-          <ul className="org-hub-member-list" data-testid="org-hub-members">
-            {members.map((member) => (
-              <li
-                key={member.nick}
-                className="org-hub-member"
-                data-testid={`org-hub-member-${member.nick}`}
-                data-app-verified={member.appVerified ? "true" : "false"}
-              >
-                <span className="org-hub-member-name">
-                  <a
-                    href={`https://robertsspaceindustries.com/citizens/${encodeURIComponent(member.nick)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {member.nick}
-                  </a>
-                  {member.appVerified ? (
-                    <span
-                      className="badge badge-verified"
-                      data-testid={`org-hub-member-verified-${member.nick}`}
-                    >
-                      verified
-                    </span>
-                  ) : null}
-                </span>
-                <span className="org-hub-member-rank">{member.rank ?? "—"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <OrgHubMembers members={members} membersTotal={membersTotal} ranks={ranks} />
       </Panel>
 
       {(rsiPage?.historyText || rsiPage?.manifestoText || rsiPage?.charterText) && (

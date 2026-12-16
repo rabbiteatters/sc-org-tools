@@ -111,8 +111,8 @@ function RankPermissionsEditor({
     <div className="account-ranks" data-testid="rank-permissions">
       <h3 className="account-orgs-title">Rank permissions</h3>
       <p className="form-hint">
-        Leaders can decide what each RSI rank may do in this app. At least one rank must keep
-        “manage ranks”.
+        The org’s highest two ranks (and the app owner) can decide what each RSI rank may do in
+        this app. At least one rank must keep “manage ranks”.
       </p>
       <div className="account-rank-table-wrap">
         <table className="account-rank-table">
@@ -549,12 +549,12 @@ export function HandleSection({
       </dl>
 
       <div className="form-actions">
-        {orgSid && !selectedInitialized ? (
+        {orgSid && !selectedInitialized && account.canManageRanks ? (
           <button
             type="button"
             className="btn-primary"
             data-testid="init-org"
-            disabled={pending || !account.orgMember}
+            disabled={pending}
             onClick={() => {
               const data = new FormData();
               data.set("orgSid", orgSid);

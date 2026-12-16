@@ -1,5 +1,6 @@
 import { SID_PATTERN } from "@/lib/rsi/parse";
 import { normalizeOrgSid, RESERVED_PATH_SEGMENTS } from "@/lib/app-paths";
+import { isAppOwner } from "./app-owner";
 import { authEnabled } from "./config";
 import {
   currentAccount,
@@ -60,6 +61,10 @@ export async function accessOrgPath(
       reason: "Verify your RSI handle on Profile before opening an organisation.",
       code: "unverified",
     };
+  }
+
+  if (isAppOwner(account.discord_id)) {
+    return { ok: true, sid, appInitialized };
   }
 
   const refreshed = await refreshVerifiedOrgs(account);

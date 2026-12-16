@@ -30,6 +30,39 @@ export function isLeaderRankName(rank: string | null | undefined): boolean {
   return Boolean(rank && LEADER_RANK.test(rank.trim()));
 }
 
+export function isOfficerRankName(rank: string | null | undefined): boolean {
+  return Boolean(rank && OFFICER_RANK.test(rank.trim()));
+}
+
+/** Lower score = higher seniority (leaders, then officers, then everyone else). */
+export function rankHierarchyScore(rank: string): number {
+  const name = rank.trim();
+  if (LEADER_RANK.test(name)) return 0;
+  if (OFFICER_RANK.test(name)) return 1;
+  return 2;
+}
+
+/** Stable seniority order for an org’s rank list. */
+export function sortRanksByHierarchy(ranks: string[]): string[] {
+  return [...ranks].sort((a, b) => {
+    const score = rankHierarchyScore(a) - rankHierarchyScore(b);
+    if (score !== 0) return score;
+    return a.localeCompare(b);
+  });
+}
+
+/** True when `rank` is among the org’s highest two ranks. */
+export function isTopTwoOrgRank(
+  rank: string | null | undefined,
+  allRanks: string[],
+): boolean {
+  if (!rank?.trim() || allRanks.length === 0) return false;
+  const needle = rank.trim().toLowerCase();
+  return sortRanksByHierarchy(allRanks)
+    .slice(0, 2)
+    .some((name) => name.trim().toLowerCase() === needle);
+}
+
 /** Sensible defaults from the RSI rank title when an org is first initialized. */
 export function defaultPermissionsForRank(rank: string): RankPermissions {
   const name = rank.trim() || "Member";
