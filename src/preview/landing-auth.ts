@@ -5,7 +5,7 @@
  * with Discord, membership stays separate (server ORG_SID / RSI org list).
  */
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
-import { APP_OWNER_DISCORD_ID } from "@/lib/auth/app-owner";
+import { isAppOwner } from "@/lib/auth/app-owner";
 import {
   defaultPermissionsForRank,
   isTopTwoOrgRank,
@@ -435,7 +435,7 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
   const appOrg = selected ? appOrgs[selected.toUpperCase()] : undefined;
   const rankPermissions = appOrg?.rankPermissions ?? [];
   const discordId = "local-demo";
-  const owner = discordId === APP_OWNER_DISCORD_ID;
+  const owner = isAppOwner(discordId);
   const canManage = Boolean(
     selected &&
       (owner ||
