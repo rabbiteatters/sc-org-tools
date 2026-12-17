@@ -23,6 +23,7 @@ Inventory is shared: available = mined totals − craft usage.
 | Minables | [UEX commodities](https://api.uexcorp.uk/2.0/commodities) (`is_extractable`) |
 | Blueprints / Wikelo / missions | [Star Citizen Wiki API](https://api.star-citizen.wiki/) |
 | Reputation factions | Star Citizen Wiki `/api/factions?filter[has_reputation]=true` |
+| Live game / patch version | [SCMDB](https://scmdb.net/) `versions.json` (GitHub mirror first; full live build string), then [UEX `game_versions`](https://api.uexcorp.uk/2.0/game_versions) (short live/ptu), then bundled fallback. Wipe / home-location signals: curated table + major-version heuristic (no reliable public wipe API) |
 | Ore quality bands | [SCMDB](https://scmdb.net/) `mining_data` (CC BY-NC-ND 4.0), fetched at runtime and cached in memory, not redistributed; falls back to [Dumper's Repo](https://github.com/Sinedrone-Sentinel/dumpers_repo) `game-quality-bands.json` (Apache-2.0, extracted from the game DataForge), then to a bundled snapshot of the latter (game version 4.10.3-live.13220821, regenerate with `node scripts/gen-fallback-ore-quality.mjs`) |
 | Mission browse enrichment | [SCMDB](https://scmdb.net/) public data (CC BY-NC-ND 4.0), fetched at runtime, cached in memory, not redistributed |
 

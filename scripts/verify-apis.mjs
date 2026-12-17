@@ -63,4 +63,23 @@ console.log(
 );
 console.log(`  sample: ${factions.data[0].name}`);
 
+const uexVersions = await get("https://api.uexcorp.uk/2.0/game_versions");
+if (uexVersions.status !== "ok" || !uexVersions.data?.live) {
+  throw new Error("UEX game_versions response invalid");
+}
+console.log(
+  `UEX game_versions: live=${uexVersions.data.live} ptu=${uexVersions.data.ptu ?? "?"}`,
+);
+
+const scmdbVersions = await get(
+  "https://raw.githubusercontent.com/KrovaxCode/SCMDB_DATA/main/data/versions.json",
+);
+if (!Array.isArray(scmdbVersions) || scmdbVersions.length === 0) {
+  throw new Error("SCMDB versions.json empty");
+}
+const liveBuild = scmdbVersions.find((row) => /-live\./.test(row.version ?? ""));
+console.log(
+  `SCMDB versions: ${scmdbVersions.length} rows, live=${liveBuild?.version ?? "?"}`,
+);
+
 console.log("verify-apis: ok");
