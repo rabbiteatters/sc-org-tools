@@ -220,10 +220,10 @@ export function StorageView({
           </div>
         </Panel>
 
-        <footer className="site-footer">
+        <p className="site-footer-attribution">
           Storage = logged minus used in crafts. Add item opens a searchable catalog; minables use
           the Mining form (picked-up included).
-        </footer>
+        </p>
       </div>
 
       <AddItemDialog

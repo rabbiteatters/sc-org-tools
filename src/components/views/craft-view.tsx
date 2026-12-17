@@ -105,10 +105,10 @@ export function CraftView({
         </div>
       </div>
 
-      <footer className="site-footer">
+      <p className="site-footer-attribution">
         Inventory is shared with Mining. Data sources: UEX (minables) and Star
         Citizen Wiki (blueprints and Wikelo).
-      </footer>
+      </p>
     </div>
   );
 }
