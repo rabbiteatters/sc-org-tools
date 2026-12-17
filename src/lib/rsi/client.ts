@@ -464,7 +464,13 @@ type OrgHubCacheEntry = {
   expires: number;
 };
 
+/** Bump when hub roster scrape semantics change so stale partial caches are dropped. */
+const ORG_HUB_CACHE_VERSION = 2;
 const orgHubCache = new Map<string, OrgHubCacheEntry>();
+
+function orgHubCacheKey(sid: string): string {
+  return `${sid.toUpperCase()}:v${ORG_HUB_CACHE_VERSION}`;
+}
 
 export type OrgHubFetchResult = OrgHubBundle & {
   fetchedAt: number | null;
@@ -478,8 +484,10 @@ export type OrgHubFetchResult = OrgHubBundle & {
 async function scrapeOrgRoster(
   sid: string,
 ): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
-  // Larger page size → fewer RSI round-trips for the hub cache.
-  const pagesize = 100;
+  // RSI getOrgMembers pages at 32 (same as org init). Asking for a larger
+  // pagesize still returns ≤32, and treating that as a "short page" stopped
+  // the hub scrape after the first page — most members never loaded.
+  const pagesize = 32;
   const all: RsiOrgMember[] = [];
   let totalRows: number | null = null;
   let page = 1;
@@ -494,8 +502,7 @@ async function scrapeOrgRoster(
     if (result.value.members.length < pagesize) break;
     if (totalRows !== null && all.length >= totalRows) break;
     page += 1;
-    // Cap cold loads (~1500 members) so hub RSC stays responsive.
-    if (page > 15) break;
+    if (page > 100) break;
   }
   return { ok: true, value: { members: all, totalRows } };
 }
@@ -570,7 +577,7 @@ export async function fetchOrgHub(
     };
   }
 
-  const key = sid.toUpperCase();
+  const key = orgHubCacheKey(sid);
   const now = Date.now();
   const hit = orgHubCache.get(key);
 
@@ -581,7 +588,7 @@ export async function fetchOrgHub(
     }
   }
 
-  const bundle = await loadOrgHubBundle(key);
+  const bundle = await loadOrgHubBundle(sid.toUpperCase());
   const entry: OrgHubCacheEntry = {
     bundle,
     fetchedAt: Date.now(),
@@ -601,7 +608,7 @@ export function peekOrgHubCache(sid: string): {
   reloadAvailableAt: number | null;
 } | null {
   if (!SID_PATTERN.test(sid)) return null;
-  const hit = orgHubCache.get(sid.toUpperCase());
+  const hit = orgHubCache.get(orgHubCacheKey(sid));
   if (!hit || hit.expires <= Date.now()) {
     return { fetchedAt: null, canForceReload: true, reloadAvailableAt: null };
   }
