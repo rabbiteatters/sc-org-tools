@@ -21,7 +21,7 @@ function formatReloadWait(availableAt: number, now: number): string {
   return mins === 1 ? "1 minute" : `${mins} minutes`;
 }
 
-/** Shows hub cache age and a force-reload control (30‑minute cooldown). */
+/** Compact sync control for the org hub title row; timer hints live in the hover title. */
 export function OrgHubCacheControls({
   orgSid,
   fetchedAt,
@@ -58,6 +58,22 @@ export function OrgHubCacheControls({
   const nextAt =
     availableAt ?? (fetchedAt != null ? fetchedAt + ORG_HUB_TTL_MS : null);
 
+  const cachedLine =
+    fetchedAt != null
+      ? `Cached ${formatCachedAgo(fetchedAt, now)}.`
+      : "Not cached yet.";
+
+  const hoverHint = (() => {
+    if (pending) return "Syncing org info and members from RSI…";
+    if (adminBypass) {
+      return `${cachedLine} Server admin: sync anytime.`;
+    }
+    if (!cooldownDone && nextAt) {
+      return `${cachedLine} Sync available again in ${formatReloadWait(nextAt, now)}.`;
+    }
+    return `${cachedLine} Sync from RSI (at most once every 30 minutes).`;
+  })();
+
   function reload() {
     setMessage(null);
     startTransition(async () => {
@@ -69,50 +85,31 @@ export function OrgHubCacheControls({
         if (result.reloadAvailableAt) setAvailableAt(result.reloadAvailableAt);
         return;
       }
-      setMessage("Reloaded from RSI.");
+      setMessage("Synced from RSI.");
       setAvailableAt(result.adminBypass ? null : result.fetchedAt + ORG_HUB_TTL_MS);
       router.refresh();
     });
   }
 
   return (
-    <div className="org-hub-cache" data-testid="org-hub-cache">
-      <p className="form-hint org-hub-cache-meta" data-testid="org-hub-cache-meta">
-        {fetchedAt != null
-          ? `Org info & members cached ${formatCachedAgo(fetchedAt, now)}.`
-          : "Org info & members not cached yet."}{" "}
-        {adminBypass
-          ? "As server admin you can force reload anytime."
-          : "Force reload at most once every 30 minutes."}
-      </p>
-      <div className="org-hub-cache-actions">
-        <button
-          type="button"
-          className="btn-ghost"
-          data-testid="org-hub-reload"
-          disabled={pending || !cooldownDone}
-          title={
-            adminBypass
-              ? "Reload org info and members from RSI (admin bypass)"
-              : !cooldownDone && nextAt
-                ? `Available in ${formatReloadWait(nextAt, now)}`
-                : "Reload org info and members from RSI"
-          }
-          onClick={reload}
-        >
-          {pending ? "Reloading…" : "Reload from RSI"}
-        </button>
-        {!adminBypass && !cooldownDone && nextAt ? (
-          <span className="form-hint" data-testid="org-hub-reload-wait">
-            Available in {formatReloadWait(nextAt, now)}
-          </span>
-        ) : null}
-      </div>
-      {message ? (
-        <p className="form-hint" role="status" data-testid="org-hub-reload-status">
-          {message}
-        </p>
-      ) : null}
-    </div>
+    <span className="org-hub-sync" data-testid="org-hub-cache">
+      <button
+        type="button"
+        className="org-hub-sync-btn"
+        data-testid="org-hub-reload"
+        disabled={pending || !cooldownDone}
+        title={hoverHint}
+        aria-label={hoverHint}
+        onClick={reload}
+      >
+        <span className="org-hub-sync-icon" aria-hidden="true">
+          ↻
+        </span>
+        <span>{pending ? "Syncing…" : "Sync"}</span>
+      </button>
+      <span className="sr-only" role="status" data-testid="org-hub-reload-status">
+        {message ?? ""}
+      </span>
+    </span>
   );
 }

@@ -4501,7 +4501,7 @@ a {
 .org-hub-title-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
@@ -4737,19 +4737,42 @@ a {
   gap: var(--space-3);
 }
 
-.org-hub-cache {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
+.org-hub-sync {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
 }
 
-.org-hub-cache-actions {
-  display: flex;
-  flex-wrap: wrap;
+.org-hub-sync-btn {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.org-hub-sync-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.org-hub-sync-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.org-hub-sync-icon {
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .org-hub-members-toolbar {

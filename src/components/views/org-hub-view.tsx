@@ -79,6 +79,15 @@ export function OrgHubView({
               </span>
               <span className="org-hub-title-sid account-org-sid">{details.sid}</span>
             </h1>
+            {cache ? (
+              <OrgHubCacheControls
+                orgSid={details.sid}
+                fetchedAt={cache.fetchedAt}
+                canForceReload={cache.canForceReload || Boolean(cache.adminBypass)}
+                reloadAvailableAt={cache.adminBypass ? null : cache.reloadAvailableAt}
+                adminBypass={Boolean(cache.adminBypass)}
+              />
+            ) : null}
           </div>
           <div className="org-hub-aside-links">
             <a
@@ -163,16 +172,6 @@ export function OrgHubView({
         narrow
       >
         <div className="org-hub-profile-body">
-          {cache ? (
-            <OrgHubCacheControls
-              orgSid={details.sid}
-              fetchedAt={cache.fetchedAt}
-              canForceReload={cache.canForceReload || Boolean(cache.adminBypass)}
-              reloadAvailableAt={cache.adminBypass ? null : cache.reloadAvailableAt}
-              adminBypass={Boolean(cache.adminBypass)}
-            />
-          ) : null}
-
           {rsiError ? (
             <p className="form-hint" role="status" data-testid="org-hub-rsi-error">
               {rsiError}
