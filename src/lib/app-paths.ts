@@ -79,7 +79,10 @@ export function toolPaths(orgSid?: string | null) {
     craft: path("craft"),
     catalog: path("catalog"),
     rep: path("rep"),
-    /** Personal: `/org` search/manage. Org view: `/{ORG}` hub. */
+    /**
+     * Org tool path: `/{ORG}` hub when org-scoped (used by view switching).
+     * Site nav “Org” always uses `personalPath("org")` → `/org` search.
+     */
     org: sid ? `/${sid}` : "/org",
     profile: "/profile",
     account: "/profile",
@@ -102,7 +105,8 @@ export function toolNav(orgSid?: string | null) {
     { key: "craft" as const, href: p.craft, label: "Crafting" },
     { key: "catalog" as const, href: p.catalog, label: "Catalog" },
     { key: "rep" as const, href: p.rep, label: "Reputation" },
-    { key: "org" as const, href: p.org, label: "Org" },
+    // Always the org search home — never the current org hub.
+    { key: "org" as const, href: personalPath("org"), label: "Org" },
   ];
 }
 

@@ -186,6 +186,13 @@ export function OrgManageView({
       <PageHeader
         title={`Manage ${title}`}
         description={`Organisation settings for ${orgSid} only — ranks, home, and default refinery.`}
+        backHref={paths.org}
+        backTestId="org-manage-back"
+        actions={
+          <Link href={orgPath(orgSid, "org")} className="btn-ghost" data-testid="org-manage-back-hub">
+            Org hub
+          </Link>
+        }
       />
 
       <Panel headingId="org-manage-nav" title="This organisation" narrow>
@@ -218,14 +225,6 @@ export function OrgManageView({
             </dd>
           </div>
         </dl>
-        <div className="form-actions">
-          <Link href={orgPath(orgSid, "org")} className="btn-ghost" data-testid="org-manage-back-hub">
-            Back to hub
-          </Link>
-          <Link href={paths.org} className="btn-ghost" data-testid="org-manage-back-search">
-            Org search
-          </Link>
-        </div>
       </Panel>
 
       <Panel
