@@ -4807,6 +4807,13 @@ a {
   margin-bottom: var(--space-2);
 }
 
+.org-hub-members-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .org-hub-page-size {
   display: inline-flex;
   align-items: center;
