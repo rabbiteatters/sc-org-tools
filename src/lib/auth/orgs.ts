@@ -217,9 +217,9 @@ export function canManageRanks(
 }
 
 /**
- * Who may change org-manage config (init / rank permissions).
+ * Who may change org-manage config (rank permissions / locations).
  * App owner always; once initialized, only the highest two ranks.
- * Before init, any org member may bootstrap.
+ * Before init, any org member may bootstrap (same as canInitializeOrg).
  */
 export async function canEditOrgManageConfig(
   discordId: string,
@@ -237,6 +237,23 @@ export async function canEditOrgManageConfig(
     orgRank,
     rows.map((row) => row.rank),
   );
+}
+
+/**
+ * First-time org setup: any public member of that org (or the app owner).
+ * Re-init / sync after setup still uses canEditOrgManageConfig (top two).
+ */
+export async function canInitializeOrg(
+  discordId: string,
+  orgSid: string,
+  opts?: { orgMember?: boolean },
+): Promise<boolean> {
+  if (isAppOwner(discordId)) return true;
+  const upper = orgSid.trim().toUpperCase();
+  if (!SID_PATTERN.test(upper)) return false;
+  const existing = await getAppOrg(upper);
+  if (existing) return false;
+  return Boolean(opts?.orgMember);
 }
 
 /**

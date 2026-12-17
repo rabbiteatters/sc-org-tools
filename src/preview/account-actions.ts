@@ -137,10 +137,11 @@ export async function initOrgAction(formData?: FormData): Promise<ActionResult> 
     if (!isTopTwoOrgRank(hit.rank, rankNames)) {
       return {
         ok: false,
-        error: "Only the highest two ranks (or the app owner) can change org configuration.",
+        error: "Only the highest two ranks (or the app owner) can re-sync org configuration.",
       };
     }
   }
+  // First-time init: any member listed on the preview org list may bootstrap.
   if (current.orgSid?.toUpperCase() !== sid) {
     setLandingOrgSid(sid);
   }

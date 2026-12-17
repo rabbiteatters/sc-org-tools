@@ -2,6 +2,7 @@ import { OrgManageView } from "@/components/org-manage-view";
 import { getAccountState } from "@/lib/auth/accounts";
 import {
   canEditOrgManageConfig,
+  canInitializeOrg,
   getAppOrg,
   getManageRankPermissions,
   getRankPermissions,
@@ -28,11 +29,21 @@ export default async function OrgManagePage({ params }: { params: OrgRouteParams
     redirect(paths.landing);
   }
 
+  const membership = state.account.orgs?.find(
+    (org) => org.sid.toUpperCase() === gate.sid,
+  );
+  const isMember =
+    Boolean(membership) ||
+    (state.account.selectedOrgSid?.toUpperCase() === gate.sid &&
+      Boolean(state.account.orgMember));
+  const canInit = await canInitializeOrg(state.account.discordId, gate.sid, {
+    orgMember: isMember,
+  });
   const canEdit = await canEditOrgManageConfig(
     state.account.discordId,
     gate.sid,
-    state.account.orgRank,
-    { orgMember: state.account.orgMember || false },
+    membership?.rank ?? state.account.orgRank,
+    { orgMember: isMember },
   );
 
   const manageRanks = appOrg
@@ -50,10 +61,6 @@ export default async function OrgManagePage({ params }: { params: OrgRouteParams
     rankPermissions,
   };
 
-  const membership = state.account.orgs?.find(
-    (org) => org.sid.toUpperCase() === gate.sid,
-  );
-
   return (
     <OrgManageView
       orgSid={gate.sid}
@@ -64,6 +71,7 @@ export default async function OrgManagePage({ params }: { params: OrgRouteParams
       defaultRefineryLocation={appOrg?.defaultRefineryLocation ?? null}
       locations={locationsPayload.locations}
       canEdit={canEdit}
+      canInit={canInit}
       rankLevels={manageRanks.rankLevels}
     />
   );

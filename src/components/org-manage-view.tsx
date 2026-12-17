@@ -156,6 +156,7 @@ export function OrgManageView({
   defaultRefineryLocation,
   locations,
   canEdit,
+  canInit = false,
   rankLevels = {},
 }: {
   orgSid: string;
@@ -166,6 +167,8 @@ export function OrgManageView({
   defaultRefineryLocation: string | null;
   locations: LocationOption[];
   canEdit: boolean;
+  /** First-time setup — any public member of this org. */
+  canInit?: boolean;
   rankLevels?: Record<string, number>;
 }) {
   const { pending, message, run } = useManageAction();
@@ -233,7 +236,7 @@ export function OrgManageView({
         description="Initialize loads the public RSI roster and rank defaults for this org."
         narrow
       >
-        {!configured && canEdit ? (
+        {!configured && canInit ? (
           <button
             type="button"
             className="btn-primary"
@@ -248,7 +251,7 @@ export function OrgManageView({
             {pending ? "Working…" : `Initialize ${orgSid}`}
           </button>
         ) : !configured ? (
-          <p className="form-hint">Only the highest two ranks (or the app owner) can initialize.</p>
+          <p className="form-hint">Any public member of this organisation can initialize it.</p>
         ) : (
           <p className="form-hint" data-testid="org-manage-ready">
             {orgSid} is set up. Edit ranks and locations below.
