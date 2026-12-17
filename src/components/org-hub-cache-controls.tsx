@@ -27,11 +27,14 @@ export function OrgHubCacheControls({
   fetchedAt,
   canForceReload,
   reloadAvailableAt,
+  adminBypass = false,
 }: {
   orgSid: string;
   fetchedAt: number | null;
   canForceReload: boolean;
   reloadAvailableAt: number | null;
+  /** App owner may reload anytime (no cooldown). */
+  adminBypass?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -49,7 +52,9 @@ export function OrgHubCacheControls({
   }, []);
 
   const cooldownDone =
-    canForceReload || (availableAt != null ? now >= availableAt : fetchedAt == null);
+    adminBypass ||
+    canForceReload ||
+    (availableAt != null ? now >= availableAt : fetchedAt == null);
   const nextAt =
     availableAt ?? (fetchedAt != null ? fetchedAt + ORG_HUB_TTL_MS : null);
 
@@ -65,7 +70,7 @@ export function OrgHubCacheControls({
         return;
       }
       setMessage("Reloaded from RSI.");
-      setAvailableAt(result.fetchedAt + ORG_HUB_TTL_MS);
+      setAvailableAt(result.adminBypass ? null : result.fetchedAt + ORG_HUB_TTL_MS);
       router.refresh();
     });
   }
@@ -76,7 +81,9 @@ export function OrgHubCacheControls({
         {fetchedAt != null
           ? `Org info & members cached ${formatCachedAgo(fetchedAt, now)}.`
           : "Org info & members not cached yet."}{" "}
-        Force reload at most once every 30 minutes.
+        {adminBypass
+          ? "As server admin you can force reload anytime."
+          : "Force reload at most once every 30 minutes."}
       </p>
       <div className="org-hub-cache-actions">
         <button
@@ -85,15 +92,17 @@ export function OrgHubCacheControls({
           data-testid="org-hub-reload"
           disabled={pending || !cooldownDone}
           title={
-            !cooldownDone && nextAt
-              ? `Available in ${formatReloadWait(nextAt, now)}`
-              : "Reload org info and members from RSI"
+            adminBypass
+              ? "Reload org info and members from RSI (admin bypass)"
+              : !cooldownDone && nextAt
+                ? `Available in ${formatReloadWait(nextAt, now)}`
+                : "Reload org info and members from RSI"
           }
           onClick={reload}
         >
           {pending ? "Reloading…" : "Reload from RSI"}
         </button>
-        {!cooldownDone && nextAt ? (
+        {!adminBypass && !cooldownDone && nextAt ? (
           <span className="form-hint" data-testid="org-hub-reload-wait">
             Available in {formatReloadWait(nextAt, now)}
           </span>

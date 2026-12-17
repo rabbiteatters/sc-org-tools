@@ -32,6 +32,8 @@ export type OrgHubCacheMeta = {
   fetchedAt: number | null;
   canForceReload: boolean;
   reloadAvailableAt: number | null;
+  /** App owner may force-reload without the 30‑minute cooldown. */
+  adminBypass?: boolean;
 };
 
 export function OrgHubView({
@@ -165,8 +167,9 @@ export function OrgHubView({
             <OrgHubCacheControls
               orgSid={details.sid}
               fetchedAt={cache.fetchedAt}
-              canForceReload={cache.canForceReload}
-              reloadAvailableAt={cache.reloadAvailableAt}
+              canForceReload={cache.canForceReload || Boolean(cache.adminBypass)}
+              reloadAvailableAt={cache.adminBypass ? null : cache.reloadAvailableAt}
+              adminBypass={Boolean(cache.adminBypass)}
             />
           ) : null}
 

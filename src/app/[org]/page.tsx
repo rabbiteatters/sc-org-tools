@@ -1,5 +1,6 @@
 import { OrgHubView, mapHubMembers } from "@/components/views/org-hub-view";
 import { getAccountState, verifiedRsiHandles } from "@/lib/auth/accounts";
+import { isAppOwner } from "@/lib/auth/app-owner";
 import {
   rankLevelsFromMembers,
   sortRanksByLevel,
@@ -67,6 +68,7 @@ export default async function OrgIndexPage({ params }: { params: OrgRouteParams 
         fetchedAt: hub.fetchedAt,
         canForceReload: hub.canForceReload,
         reloadAvailableAt: hub.reloadAvailableAt,
+        adminBypass: isAppOwner(state.account?.discordId),
       }}
     />
   );

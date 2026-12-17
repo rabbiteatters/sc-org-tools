@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { normalizeOrgSid, orgPath } from "@/lib/app-paths";
+import { currentAccount } from "@/lib/auth/accounts";
+import { isAppOwner } from "@/lib/auth/app-owner";
 import { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 import { fetchOrgHub } from "@/lib/rsi/client";
 
 export type OrgHubReloadResult =
-  | { ok: true; fetchedAt: number }
+  | { ok: true; fetchedAt: number; adminBypass: boolean }
   | {
       ok: false;
       error: string;
@@ -15,13 +17,16 @@ export type OrgHubReloadResult =
 
 /**
  * Force-reload org hub info + member list from RSI.
- * Cooldown matches the hub cache TTL (30 minutes).
+ * Cooldown matches the hub cache TTL (30 minutes), except the app owner
+ * (server admin) may reload anytime.
  */
 export async function reloadOrgHubAction(formData: FormData): Promise<OrgHubReloadResult> {
   const sid = normalizeOrgSid(String(formData.get("orgSid") ?? ""));
   if (!sid) return { ok: false, error: "Unknown organisation." };
 
-  const hub = await fetchOrgHub(sid, { fresh: true });
+  const account = await currentAccount();
+  const adminBypass = isAppOwner(account?.discord_id);
+  const hub = await fetchOrgHub(sid, { fresh: true, bypassCooldown: adminBypass });
   if (hub.reloadBlocked) {
     const availableAt = hub.reloadAvailableAt ?? Date.now() + ORG_HUB_TTL_MS;
     const mins = Math.max(1, Math.ceil((availableAt - Date.now()) / 60_000));
@@ -33,5 +38,5 @@ export async function reloadOrgHubAction(formData: FormData): Promise<OrgHubRelo
   }
 
   revalidatePath(orgPath(sid, "org"));
-  return { ok: true, fetchedAt: hub.fetchedAt ?? Date.now() };
+  return { ok: true, fetchedAt: hub.fetchedAt ?? Date.now(), adminBypass };
 }

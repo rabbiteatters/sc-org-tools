@@ -556,11 +556,12 @@ function hubMeta(
 
 /**
  * Org hub snapshot: RSI org page + public member roster, cached for 30 minutes.
- * Pass `fresh: true` to force a reload — rejected until the cooldown elapses.
+ * Pass `fresh: true` to force a reload — rejected until the cooldown elapses,
+ * unless `bypassCooldown` (app owner / server admin).
  */
 export async function fetchOrgHub(
   sid: string,
-  options: { fresh?: boolean } = {},
+  options: { fresh?: boolean; bypassCooldown?: boolean } = {},
 ): Promise<OrgHubFetchResult> {
   if (!SID_PATTERN.test(sid)) {
     return {
@@ -583,7 +584,7 @@ export async function fetchOrgHub(
 
   if (hit && hit.expires > now) {
     if (!options.fresh) return hubMeta(hit, { fromCache: true });
-    if (now - hit.fetchedAt < ORG_HUB_TTL_MS) {
+    if (!options.bypassCooldown && now - hit.fetchedAt < ORG_HUB_TTL_MS) {
       return hubMeta(hit, { fromCache: true, reloadBlocked: true });
     }
   }
