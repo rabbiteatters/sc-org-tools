@@ -11,7 +11,127 @@ export type RankPermissions = {
 
 export type RankPermissionRow = RankPermissions & {
   rank: string;
+  /** RSI star level 0–5 when known from the org rank catalog or roster. */
+  rankLevel?: number | null;
 };
+
+/** Rank title + star level from RSI (members page catalog or roster). */
+export type OrgRankRef = {
+  name: string;
+  level: number;
+};
+
+/** Decode common HTML entities in RSI rank titles (no parse.ts import — smoke-safe). */
+function decodeRankName(name: string): string {
+  return name
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&eacute;/gi, "é")
+    .replace(/&Eacute;/g, "É")
+    .replace(/&egrave;/gi, "è")
+    .replace(/&agrave;/gi, "à")
+    .replace(/&acirc;/gi, "â")
+    .replace(/&ccedil;/gi, "ç")
+    .replace(/&uuml;/gi, "ü")
+    .replace(/&ouml;/gi, "ö")
+    .replace(/&auml;/gi, "ä")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#(\d+);/g, (_, code: string) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : _;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const n = Number.parseInt(hex, 16);
+      return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : _;
+    });
+}
+
+/** Lowercased rank key with HTML entities decoded (Affili&eacute; → affilié). */
+export function rankNameKey(name: string): string {
+  return decodeRankName(name)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Merge saved permission rows with the live RSI rank catalog so empty ranks
+ * appear and stars use RSI levels. Catalog order (high → low) is preserved.
+ */
+export function mergeRankPermissionRows(
+  saved: RankPermissionRow[],
+  catalog: OrgRankRef[],
+): { rows: RankPermissionRow[]; rankLevels: Record<string, number> } {
+  const savedBy = new Map(
+    saved.map((row) => [rankNameKey(row.rank), row] as const),
+  );
+  const rankLevels: Record<string, number> = {};
+
+  for (const row of saved) {
+    const key = rankNameKey(row.rank);
+    if (!key) continue;
+    if (typeof row.rankLevel === "number" && Number.isFinite(row.rankLevel)) {
+      rankLevels[key] = Math.max(0, Math.min(5, Math.round(row.rankLevel)));
+    }
+  }
+  for (const entry of catalog) {
+    const key = rankNameKey(entry.name);
+    if (!key || !Number.isFinite(entry.level)) continue;
+    rankLevels[key] = Math.max(0, Math.min(5, Math.round(entry.level)));
+  }
+
+  if (catalog.length === 0) {
+    const ordered = sortRanksByLevel(
+      saved.map((row) => row.rank),
+      rankLevels,
+    );
+    const byName = new Map(saved.map((row) => [rankNameKey(row.rank), row]));
+    return {
+      rows: ordered
+        .map((name) => byName.get(rankNameKey(name)))
+        .filter((row): row is RankPermissionRow => Boolean(row))
+        .map((row) => {
+          const key = rankNameKey(row.rank);
+          return {
+            ...row,
+            rank: decodeRankName(row.rank).trim(),
+            rankLevel: rankLevels[key] ?? row.rankLevel ?? null,
+          };
+        }),
+      rankLevels,
+    };
+  }
+
+  const rows: RankPermissionRow[] = [];
+  const used = new Set<string>();
+  for (const entry of catalog) {
+    const key = rankNameKey(entry.name);
+    if (!key || used.has(key)) continue;
+    used.add(key);
+    const existing = savedBy.get(key);
+    const level = rankLevels[key] ?? entry.level;
+    const name = decodeRankName(entry.name).trim();
+    if (existing) {
+      rows.push({ ...existing, rank: name, rankLevel: level });
+    } else {
+      rows.push({
+        rank: name,
+        rankLevel: level,
+        ...defaultPermissionsForRank(name),
+      });
+    }
+  }
+  for (const row of saved) {
+    const key = rankNameKey(row.rank);
+    if (!key || used.has(key)) continue;
+    used.add(key);
+    rows.push({
+      ...row,
+      rank: decodeRankName(row.rank).trim(),
+      rankLevel: rankLevels[key] ?? row.rankLevel ?? null,
+    });
+  }
+  return { rows, rankLevels };
+}
 
 const LEADER_RANK =
   /^(director|founder|leader|boss|admiral|owner|chairman|president|commander[- ]?in[- ]?chief)\b/i;
@@ -75,7 +195,7 @@ export function rankStarCount(
   rankLevels: Record<string, number> = {},
 ): number {
   if (!rank?.trim()) return 0;
-  const key = rank.trim().toLowerCase();
+  const key = rankNameKey(rank);
   if (Object.prototype.hasOwnProperty.call(rankLevels, key)) {
     const level = rankLevels[key];
     if (typeof level === "number" && Number.isFinite(level)) {

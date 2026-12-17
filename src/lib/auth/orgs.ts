@@ -1,12 +1,16 @@
 import { sql } from "@/lib/db";
-import { fetchAllOrgMembers } from "@/lib/rsi/client";
-import { SID_PATTERN } from "@/lib/rsi/parse";
+import { fetchAllOrgMembers, fetchOrgRankCatalog } from "@/lib/rsi/client";
+import { decodeEntities, SID_PATTERN } from "@/lib/rsi/parse";
 import { findRefinery } from "@/lib/refinery";
 import { isAppOwner } from "./app-owner";
 import {
   defaultPermissionsForRank,
   isLeaderRankName,
   isTopTwoOrgRank,
+  mergeRankPermissionRows,
+  rankLevelsFromMembers,
+  rankNameKey,
+  type OrgRankRef,
   type RankPermissionRow,
   type RankPermissions,
 } from "./org-permissions";
@@ -71,25 +75,108 @@ export async function getRankPermissions(sid: string): Promise<RankPermissionRow
   const upper = sid.trim().toUpperCase();
   const rows = await sql<{
     rank: string;
+    rank_level: number | null;
     can_manage_storage: boolean;
     can_manage_crafts: boolean;
     can_manage_rep: boolean;
     can_view_members: boolean;
     can_manage_ranks: boolean;
   }>(
-    `select rank, can_manage_storage, can_manage_crafts, can_manage_rep,
+    `select rank, rank_level, can_manage_storage, can_manage_crafts, can_manage_rep,
             can_view_members, can_manage_ranks
-     from app_org_rank_permissions where org_sid = $1 order by rank`,
+     from app_org_rank_permissions
+     where org_sid = $1
+     order by rank_level desc nulls last, rank`,
     [upper],
   );
   return rows.map((row) => ({
     rank: row.rank,
+    rankLevel:
+      typeof row.rank_level === "number" && Number.isFinite(row.rank_level)
+        ? Math.max(0, Math.min(5, Math.round(row.rank_level)))
+        : null,
     canManageStorage: row.can_manage_storage,
     canManageCrafts: row.can_manage_crafts,
     canManageRep: row.can_manage_rep,
     canViewMembers: row.can_view_members,
     canManageRanks: row.can_manage_ranks,
   }));
+}
+
+/**
+ * Live RSI rank catalog + saved permissions for the manage UI.
+ * Empty ranks appear even when no public members hold them.
+ */
+export async function getManageRankPermissions(sid: string): Promise<{
+  ranks: RankPermissionRow[];
+  rankLevels: Record<string, number>;
+}> {
+  const upper = sid.trim().toUpperCase();
+  const [saved, catalog] = await Promise.all([
+    getRankPermissions(upper),
+    fetchOrgRankCatalog(upper),
+  ]);
+  const refs: OrgRankRef[] = catalog.ok
+    ? catalog.value.map((rank) => ({ name: rank.name, level: rank.level }))
+    : [];
+  const merged = mergeRankPermissionRows(saved, refs);
+  // Persist newly discovered empty ranks so Sync isn't required to keep them.
+  if (refs.length) {
+    await seedRankPermissions(upper, refs);
+  }
+  return { ranks: merged.rows, rankLevels: merged.rankLevels };
+}
+
+async function seedRankPermissions(
+  sid: string,
+  ranks: OrgRankRef[],
+): Promise<void> {
+  const existing = await sql<{ rank: string }>(
+    `select rank from app_org_rank_permissions where org_sid = $1`,
+    [sid],
+  );
+  const existingByKey = new Map(
+    existing.map((row) => [rankNameKey(row.rank), row.rank] as const),
+  );
+
+  for (const entry of ranks) {
+    const rank = decodeEntities(entry.name).trim();
+    if (!rank) continue;
+    const level = Math.max(0, Math.min(5, Math.round(entry.level)));
+    const defaults = defaultPermissionsForRank(rank);
+    const key = rankNameKey(rank);
+    const priorName = existingByKey.get(key);
+    // Rename entity-encoded leftovers (Affili&eacute; → Affilié) before upsert.
+    if (priorName && priorName !== rank) {
+      await sql(
+        `update app_org_rank_permissions
+         set rank = $3, rank_level = $4
+         where org_sid = $1 and rank = $2`,
+        [sid, priorName, rank, level],
+      );
+      existingByKey.set(key, rank);
+      continue;
+    }
+    await sql(
+      `insert into app_org_rank_permissions (
+         org_sid, rank, rank_level, can_manage_storage, can_manage_crafts, can_manage_rep,
+         can_view_members, can_manage_ranks
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (org_sid, rank) do update set
+         rank_level = excluded.rank_level`,
+      [
+        sid,
+        rank,
+        level,
+        defaults.canManageStorage,
+        defaults.canManageCrafts,
+        defaults.canManageRep,
+        defaults.canViewMembers,
+        defaults.canManageRanks,
+      ],
+    );
+    existingByKey.set(key, rank);
+  }
 }
 
 export async function permissionsForRank(
@@ -212,33 +299,28 @@ export async function initializeOrg(
     }
   }
 
-  const ranks = [...new Set(visible.map((member) => member.rank?.trim() || "Member"))];
-  for (const rank of ranks) {
-    const defaults = defaultPermissionsForRank(rank);
-    await sql(
-      `insert into app_org_rank_permissions (
-         org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep,
-         can_view_members, can_manage_ranks
-       ) values ($1, $2, $3, $4, $5, $6, $7)
-       on conflict (org_sid, rank) do nothing`,
-      [
-        upper,
-        rank,
-        defaults.canManageStorage,
-        defaults.canManageCrafts,
-        defaults.canManageRep,
-        defaults.canViewMembers,
-        defaults.canManageRanks,
-      ],
-    );
+  const catalog = await fetchOrgRankCatalog(upper, { fresh: true });
+  let rankRefs: OrgRankRef[];
+  if (catalog.ok && catalog.value.length) {
+    rankRefs = catalog.value.map((rank) => ({ name: rank.name, level: rank.level }));
+  } else {
+    const levels = rankLevelsFromMembers(visible);
+    const names = [
+      ...new Set(visible.map((member) => member.rank?.trim() || "Member")),
+    ];
+    rankRefs = names.map((name) => ({
+      name,
+      level: levels[name.toLowerCase()] ?? 1,
+    }));
   }
+  await seedRankPermissions(upper, rankRefs);
 
   const org = await getAppOrg(upper);
   if (!org) return { ok: false, error: "Org init failed to persist." };
   return {
     ok: true,
     org,
-    notice: `Initialized ${upper}: ${visible.length} public member${visible.length === 1 ? "" : "s"}, ${ranks.length} rank${ranks.length === 1 ? "" : "s"}.`,
+    notice: `Initialized ${upper}: ${visible.length} public member${visible.length === 1 ? "" : "s"}, ${rankRefs.length} rank${rankRefs.length === 1 ? "" : "s"}.`,
   };
 }
 
@@ -271,12 +353,17 @@ export async function saveRankPermissions(
   for (const row of rows) {
     const rank = row.rank.trim();
     if (!rank) continue;
+    const level =
+      typeof row.rankLevel === "number" && Number.isFinite(row.rankLevel)
+        ? Math.max(0, Math.min(5, Math.round(row.rankLevel)))
+        : null;
     await sql(
       `insert into app_org_rank_permissions (
-         org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep,
+         org_sid, rank, rank_level, can_manage_storage, can_manage_crafts, can_manage_rep,
          can_view_members, can_manage_ranks
-       ) values ($1, $2, $3, $4, $5, $6, $7)
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (org_sid, rank) do update set
+         rank_level = coalesce(excluded.rank_level, app_org_rank_permissions.rank_level),
          can_manage_storage = excluded.can_manage_storage,
          can_manage_crafts = excluded.can_manage_crafts,
          can_manage_rep = excluded.can_manage_rep,
@@ -285,6 +372,7 @@ export async function saveRankPermissions(
       [
         upper,
         rank,
+        level,
         row.canManageStorage,
         row.canManageCrafts,
         row.canManageRep,

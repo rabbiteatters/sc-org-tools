@@ -6,14 +6,18 @@ import {
   looksBlocked,
   parseOrgMembers,
   parseOrgPage,
+  parseOrgRankCatalog,
   parseOrganizations,
   parseProfile,
   type RsiMainOrg,
   type RsiOrgMember,
   type RsiOrgMembership,
   type RsiOrgPage,
+  type RsiOrgRank,
   type RsiProfile,
 } from "./parse";
+
+export type { RsiOrgRank } from "./parse";
 
 export { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 
@@ -251,6 +255,40 @@ export async function fetchOrgPage(
   if (!page.sid) page.sid = key;
   const result: RsiResult<RsiOrgPage> = { ok: true, value: page };
   remember(orgPageCache, key, result);
+  return result;
+}
+
+const rankCatalogCache = new Map<string, Cached<RsiOrgRank[]>>();
+
+/**
+ * Public rank catalog from `/orgs/{SID}/members` (includes empty ranks).
+ * Star levels come from RSI filter indices (1 = five stars … 6 = zero).
+ */
+export async function fetchOrgRankCatalog(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiOrgRank[]>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = rankCatalogCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+
+  const response = await rsiRequest(`/orgs/${encodeURIComponent(key)}/members`);
+  if (!response.ok) {
+    const result = fail<RsiOrgRank[]>(response.failure);
+    remember(rankCatalogCache, key, result);
+    return result;
+  }
+  const ranks = parseOrgRankCatalog(response.text);
+  if (ranks.length === 0) {
+    // Page loaded but filter markup missing — treat as unavailable so callers
+    // can fall back to member-derived ranks instead of wiping the catalog.
+    const result = fail<RsiOrgRank[]>("unavailable");
+    remember(rankCatalogCache, key, result);
+    return result;
+  }
+  const result: RsiResult<RsiOrgRank[]> = { ok: true, value: ranks };
+  remember(rankCatalogCache, key, result);
   return result;
 }
 
