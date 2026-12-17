@@ -311,6 +311,39 @@ export async function fetchOrgMembersPreview(
   return result;
 }
 
+/** RSI getOrgMembers is fixed at 32 rows per page (pagesize>32 is ignored). */
+const ORG_MEMBERS_PAGE_SIZE = 32;
+/** Safety ceiling (~64k rows). Stop earlier via short/empty page or totalrows. */
+const ORG_MEMBERS_MAX_PAGES = 2000;
+
+async function scrapeAllOrgMemberPages(
+  sid: string,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  const all: RsiOrgMember[] = [];
+  let totalRows: number | null = null;
+  let page = 1;
+  for (;;) {
+    const result = await fetchOrgMembersPage(sid, {
+      search: "",
+      page,
+      pagesize: ORG_MEMBERS_PAGE_SIZE,
+    });
+    if (!result.ok) {
+      if (page === 1) return fail(result.failure);
+      break;
+    }
+    if (totalRows == null) totalRows = result.value.totalRows;
+    // Past the last page RSI still returns success with empty html.
+    if (result.value.members.length === 0) break;
+    all.push(...result.value.members);
+    if (result.value.members.length < ORG_MEMBERS_PAGE_SIZE) break;
+    if (totalRows !== null && all.length >= totalRows) break;
+    page += 1;
+    if (page > ORG_MEMBERS_MAX_PAGES) break;
+  }
+  return { ok: true, value: { members: all, totalRows } };
+}
+
 /**
  * Full public member roster for an org (paginated RSI getOrgMembers).
  * Used when initializing an org in the app.
@@ -324,23 +357,13 @@ export async function fetchAllOrgMembers(
   const hit = allMembersCache.get(key);
   if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
 
-  const pagesize = 32;
-  const all: ReturnType<typeof parseOrgMembers> = [];
-  let page = 1;
-  for (;;) {
-    const result = await fetchOrgMembersPage(sid, { search: "", page, pagesize });
-    if (!result.ok) {
-      if (page === 1) return fail(result.failure);
-      break;
-    }
-    all.push(...result.value.members);
-    if (result.value.members.length < pagesize) break;
-    if (result.value.totalRows !== null && all.length >= result.value.totalRows) break;
-    page += 1;
-    if (page > 100) break;
-  }
+  const scraped = await scrapeAllOrgMemberPages(key);
+  if (!scraped.ok) return scraped;
 
-  const value: RsiResult<ReturnType<typeof parseOrgMembers>> = { ok: true, value: all };
+  const value: RsiResult<ReturnType<typeof parseOrgMembers>> = {
+    ok: true,
+    value: scraped.value.members,
+  };
   allMembersCache.set(key, { value, expires: Date.now() + ALL_MEMBERS_TTL_MS });
   if (allMembersCache.size > 100) {
     allMembersCache.delete(allMembersCache.keys().next().value as string);
@@ -484,27 +507,8 @@ export type OrgHubFetchResult = OrgHubBundle & {
 async function scrapeOrgRoster(
   sid: string,
 ): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
-  // RSI getOrgMembers pages at 32 (same as org init). Asking for a larger
-  // pagesize still returns ≤32, and treating that as a "short page" stopped
-  // the hub scrape after the first page — most members never loaded.
-  const pagesize = 32;
-  const all: RsiOrgMember[] = [];
-  let totalRows: number | null = null;
-  let page = 1;
-  for (;;) {
-    const result = await fetchOrgMembersPage(sid, { search: "", page, pagesize });
-    if (!result.ok) {
-      if (page === 1) return fail(result.failure);
-      break;
-    }
-    if (totalRows == null) totalRows = result.value.totalRows;
-    all.push(...result.value.members);
-    if (result.value.members.length < pagesize) break;
-    if (totalRows !== null && all.length >= totalRows) break;
-    page += 1;
-    if (page > 100) break;
-  }
-  return { ok: true, value: { members: all, totalRows } };
+  // Same pagination as org init: RSI ignores pagesize>32; walk page=1..N.
+  return scrapeAllOrgMemberPages(sid);
 }
 
 async function loadOrgHubBundle(sid: string): Promise<OrgHubBundle> {
