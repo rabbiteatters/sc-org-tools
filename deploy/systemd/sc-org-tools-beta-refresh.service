@@ -1,0 +1,20 @@
+# Oneshot deploy for the beta slot. Triggered by sc-org-tools-beta-refresh.timer
+# or: sudo systemctl start sc-org-tools-beta-refresh
+#
+# Expects checkout at WorkingDirectory tracking origin/beta.
+
+[Unit]
+Description=Refresh SC Org Tools beta from origin/beta
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=YOUR_USER
+Group=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/sc-org-tools-beta
+Environment=HOME=/home/YOUR_USER
+# nvm users: set PATH so node/npm resolve, e.g.
+# Environment=PATH=/home/YOUR_USER/.nvm/versions/node/v22.17.0/bin:/usr/bin
+ExecStart=/home/YOUR_USER/sc-org-tools-beta/deploy/scripts/refresh-beta.sh
+Nice=10

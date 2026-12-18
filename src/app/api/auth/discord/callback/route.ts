@@ -16,6 +16,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   STATE_COOKIE,
 } from "@/lib/auth/session";
+import { channelUrl } from "@/lib/channel";
 import { takeToken } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -23,15 +24,20 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const config = authConfig();
   if (!config) {
-    return NextResponse.redirect(new URL("/profile?auth=not_configured", request.url));
+    return NextResponse.redirect(
+      channelUrl("/profile?auth=not_configured", new URL(request.url).origin),
+    );
   }
-  const back = (auth: string, next = "/home") => {
-    const url = new URL(next, config.origin);
-    if (auth) url.searchParams.set("auth", auth);
-    const response = NextResponse.redirect(url);
-    response.cookies.delete(STATE_COOKIE);
-    response.cookies.delete(NEXT_COOKIE);
+  const clearOauthCookies = (response: NextResponse) => {
+    const cleared = { ...cookieOptions(config.secureCookies, 0), maxAge: 0 };
+    response.cookies.set(STATE_COOKIE, "", cleared);
+    response.cookies.set(NEXT_COOKIE, "", cleared);
     return response;
+  };
+  const back = (auth: string, next = "/home") => {
+    const url = channelUrl(next, config.origin);
+    if (auth) url.searchParams.set("auth", auth);
+    return clearOauthCookies(NextResponse.redirect(url));
   };
 
   const params = request.nextUrl.searchParams;

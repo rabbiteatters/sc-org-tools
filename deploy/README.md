@@ -1,7 +1,14 @@
 # Live deploy (Cloudflare Tunnel → Oracle)
 
 Public site: **https://sc-org-tools.rabbiteatter.app**  
-Origin on the server: **http://127.0.0.1:3100** (not exposed on the public NIC)
+Beta (auto-published tip): **https://sc-org-tools.rabbiteatter.app/beta**  
+Tunnel target: **http://127.0.0.1:3100** → `deploy/proxy.mjs` (not exposed on the public NIC)
+
+| Slot | URL | Bind | Checkout | Git tip |
+| --- | --- | --- | --- | --- |
+| Proxy | tunnel → `:3100` | `127.0.0.1:3100` | (prod tree `deploy/proxy.mjs`) | — |
+| Prod | `/` | `127.0.0.1:3102` | `sc-org-tools` | `main` / approved |
+| Beta | `/beta` | `127.0.0.1:3101` | `sc-org-tools-beta` | **`beta` branch** |
 
 Hub link from `https://rabbiteatter.app` can point at that subdomain.
 
@@ -17,23 +24,51 @@ npm run build
 Run with systemd (see `deploy/systemd/sc-org-tools.service`) or:
 
 ```bash
-HOST=127.0.0.1 PORT=3100 npm run start
+HOST=127.0.0.1 PORT=3102 npm run start -- -H 127.0.0.1 -p 3102
+```
+
+Start the path proxy (Cloudflare keeps targeting `:3100`):
+
+```bash
+node deploy/proxy.mjs   # or sc-org-tools-proxy.service
 ```
 
 Confirm it only listens locally:
 
 ```bash
-ss -tlnp | grep 3100
-# expect 127.0.0.1:3100 — not 0.0.0.0:3100
+ss -tlnp | grep -E '3100|3101|3102'
+# expect 127.0.0.1 only — not 0.0.0.0
 ```
 
-Do **not** open 3100 in the Oracle security list / public firewall.
+Do **not** open these ports in the Oracle security list / public firewall.
+
+## 1b. Beta slot (`/beta`)
+
+Source of truth: GitHub branch **`beta`**. Push any test tip there (force-with-lease is fine); Oracle’s timer rebuilds within a few minutes.
+
+```bash
+# Separate checkout so prod can stay on main while beta tracks tips
+git clone <repo-url> /path/to/sc-org-tools-beta
+cd /path/to/sc-org-tools-beta
+git checkout -B beta origin/beta   # or publish-beta-tip.sh first
+cp deploy/env.beta.example .env.production.local   # fill secrets; same DATABASE_URL OK
+export NEXT_PUBLIC_BASE_PATH=/beta NEXT_PUBLIC_CHANNEL=beta
+npm ci && npm run build
+# systemd: sc-org-tools-beta.service + sc-org-tools-beta-refresh.timer
+```
+
+Publish a tip from a workstation/agent:
+
+```bash
+./deploy/scripts/publish-beta-tip.sh <commit-ish>
+```
 
 ## 2. Discord
 
-1. Developer Portal → OAuth2 → Redirects → add exactly:
-   `https://sc-org-tools.rabbiteatter.app/api/auth/discord/callback`
-2. Set the same URL in `DISCORD_REDIRECT_URI` on the server.
+1. Developer Portal → OAuth2 → Redirects → add **both**:
+   - `https://sc-org-tools.rabbiteatter.app/api/auth/discord/callback` (prod)
+   - `https://sc-org-tools.rabbiteatter.app/beta/api/auth/discord/callback` (beta)
+2. Set the matching URL in each slot’s `DISCORD_REDIRECT_URI`.
 
 ## 3. Cloudflare Tunnel
 
@@ -88,6 +123,13 @@ Without `DATABASE_URL`, production uses embedded PGlite on disk (`PGLITE_DATA_DI
 | File | Purpose |
 | --- | --- |
 | `env.production.example` | Production env template |
+| `env.beta.example` | Beta slot env template (`/beta` redirect URI) |
+| `proxy.mjs` | Path proxy `:3100` → prod `:3102` + beta `:3101` |
 | `cloudflared/config.yml.example` | File-based tunnel ingress |
-| `systemd/sc-org-tools.service` | Next.js on 127.0.0.1:3100 |
+| `systemd/sc-org-tools.service` | Prod Next.js on 127.0.0.1:3102 |
+| `systemd/sc-org-tools-beta.service` | Beta Next.js on 127.0.0.1:3101 |
+| `systemd/sc-org-tools-proxy.service` | Path proxy on 127.0.0.1:3100 |
+| `systemd/sc-org-tools-beta-refresh.{service,timer}` | Auto-pull `origin/beta` |
+| `scripts/refresh-beta.sh` | Rebuild+restart when `beta` tip moves |
+| `scripts/publish-beta-tip.sh` | Force-push a SHA to branch `beta` |
 | `systemd/cloudflared.service.example` | cloudflared using local config.yml |

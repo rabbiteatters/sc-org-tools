@@ -2,6 +2,7 @@
 export const RESERVED_PATH_SEGMENTS = new Set([
   "",
   "api",
+  "beta",
   "home",
   "mine",
   "storage",

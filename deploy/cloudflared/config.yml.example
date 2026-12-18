@@ -9,6 +9,8 @@ tunnel: TUNNEL_ID
 credentials-file: /home/YOUR_USER/.cloudflared/TUNNEL_ID.json
 
 ingress:
+  # Prefer the Node path proxy on :3100 (deploy/proxy.mjs) so /beta and
+  # prod share one tunnel hostname without Cloudflare path rules.
   - hostname: sc-org-tools.rabbiteatter.app
     service: http://127.0.0.1:3100
   # Required catch-all — do not point this at the app

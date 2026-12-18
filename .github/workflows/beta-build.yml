@@ -1,0 +1,35 @@
+name: Beta tip build
+
+# Guards the shared `beta` branch (source of truth for /beta on Oracle).
+# Deploy itself is the Oracle systemd timer (deploy/scripts/refresh-beta.sh),
+# not this workflow — agents/CI only need to force-push the tip to `beta`.
+on:
+  push:
+    branches:
+      - beta
+  workflow_dispatch:
+
+concurrency:
+  group: beta-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Build with /beta basePath
+        env:
+          NEXT_PUBLIC_BASE_PATH: /beta
+          NEXT_PUBLIC_CHANNEL: beta
+          # Build-time auth stubs — real secrets live only on Oracle.
+          DISCORD_CLIENT_ID: "0"
+          DISCORD_CLIENT_SECRET: "ci-placeholder"
+          DISCORD_REDIRECT_URI: https://sc-org-tools.rabbiteatter.app/beta/api/auth/discord/callback
+          SESSION_SECRET: "ci-session-secret-at-least-32-chars!!"
+        run: npx next build
