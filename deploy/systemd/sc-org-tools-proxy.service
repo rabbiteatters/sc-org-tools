@@ -22,6 +22,8 @@ Environment=PROXY_PORT=3100
 Environment=PROD_UPSTREAM=http://127.0.0.1:3102
 Environment=BETA_UPSTREAM=http://127.0.0.1:3101
 Environment=BETA_PREFIX=/beta
+# Fallback when inbound Host is loopback (Server Actions need the public host).
+Environment=PUBLIC_HOST=sc-org-tools.rabbiteatter.app
 # Prefer nvm node if present; edit ExecStart to the absolute node binary on the host.
 ExecStart=/usr/bin/node /home/YOUR_USER/sc-org-tools/deploy/proxy.mjs
 Restart=on-failure

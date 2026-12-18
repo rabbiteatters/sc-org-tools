@@ -30,8 +30,12 @@ HOST=127.0.0.1 PORT=3102 npm run start -- -H 127.0.0.1 -p 3102
 Start the path proxy (Cloudflare keeps targeting `:3100`):
 
 ```bash
-node deploy/proxy.mjs   # or sc-org-tools-proxy.service
+PUBLIC_HOST=sc-org-tools.rabbiteatter.app node deploy/proxy.mjs   # or sc-org-tools-proxy.service
 ```
+
+The proxy sets `X-Forwarded-Host` / `X-Forwarded-Proto` to the **public** hostname
+(not `127.0.0.1:310x`). Without that, Next.js Server Actions reject POSTs
+(`Invalid Server Actions request` / Origin vs x-forwarded-host mismatch).
 
 Confirm it only listens locally:
 

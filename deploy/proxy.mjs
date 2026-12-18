@@ -12,6 +12,8 @@
  *   PROD_UPSTREAM (default http://127.0.0.1:3102)
  *   BETA_UPSTREAM (default http://127.0.0.1:3101)
  *   BETA_PREFIX (default /beta)
+ *   PUBLIC_HOST (optional fallback when the inbound Host is loopback),
+ *     e.g. sc-org-tools.rabbiteatter.app
  */
 import http from "node:http";
 import { request as httpRequest } from "node:http";
@@ -23,10 +25,36 @@ const PORT = Number(process.env.PROXY_PORT || 3100);
 const PROD = process.env.PROD_UPSTREAM?.trim() || "http://127.0.0.1:3102";
 const BETA = process.env.BETA_UPSTREAM?.trim() || "http://127.0.0.1:3101";
 const PREFIX = (process.env.BETA_PREFIX?.trim() || "/beta").replace(/\/$/, "") || "/beta";
+const PUBLIC_HOST =
+  process.env.PUBLIC_HOST?.trim() || "sc-org-tools.rabbiteatter.app";
 
 function pickUpstream(pathname) {
   if (pathname === PREFIX || pathname.startsWith(`${PREFIX}/`)) return BETA;
   return PROD;
+}
+
+function headerValue(value) {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
+
+/** True when Host / X-Forwarded-Host is a local upstream bind, not the public site. */
+function isLoopbackHost(value) {
+  const host = headerValue(value).toLowerCase().split(":")[0];
+  return host === "127.0.0.1" || host === "localhost" || host === "::1";
+}
+
+/**
+ * Public hostname for Next.js (Server Actions CSRF compares Origin to
+ * X-Forwarded-Host). Prefer inbound X-Forwarded-Host / Host from Cloudflare;
+ * never forward the loopback upstream host as the public host.
+ */
+function publicForwardedHost(clientReq) {
+  const forwarded = headerValue(clientReq.headers["x-forwarded-host"]);
+  if (forwarded && !isLoopbackHost(forwarded)) return forwarded;
+  const host = headerValue(clientReq.headers.host);
+  if (host && !isLoopbackHost(host)) return host;
+  return PUBLIC_HOST;
 }
 
 function proxy(clientReq, clientRes) {
@@ -42,7 +70,14 @@ function proxy(clientReq, clientRes) {
 
   const isHttps = target.protocol === "https:";
   const lib = isHttps ? httpsRequest : httpRequest;
-  const headers = { ...clientReq.headers, host: target.host };
+  const headers = { ...clientReq.headers };
+  // Upstream connection Host is the loopback app; public identity goes in
+  // X-Forwarded-* so Next Server Actions match Origin (public hostname).
+  headers.host = target.host;
+  headers["x-forwarded-host"] = publicForwardedHost(clientReq);
+  if (!headerValue(headers["x-forwarded-proto"])) {
+    headers["x-forwarded-proto"] = "https";
+  }
   // Drop hop-by-hop headers that confuse Node's client.
   delete headers.connection;
   delete headers["proxy-connection"];
