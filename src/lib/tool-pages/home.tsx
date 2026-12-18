@@ -68,7 +68,7 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
         title={
           <>
             <span
-              className="badge badge-accent"
+              className="home-title-chip home-title-chip-accent"
               data-testid="home-scope-chip"
               data-scope={activeOrg ? "org" : "personal"}
             >
@@ -76,7 +76,7 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
             </span>
             <span data-testid="home-title-text">Home</span>
             {activeOrg ? (
-              <span className="badge" data-testid="home-org-name-chip">
+              <span className="home-title-chip" data-testid="home-org-name-chip">
                 {orgDisplayName}
               </span>
             ) : null}

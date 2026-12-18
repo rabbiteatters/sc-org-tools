@@ -18,7 +18,11 @@ export default function PreviewHomePage() {
       <PageHeader
         title={
           <>
-            <span className="badge badge-accent" data-testid="home-scope-chip" data-scope="personal">
+            <span
+              className="home-title-chip home-title-chip-accent"
+              data-testid="home-scope-chip"
+              data-scope="personal"
+            >
               Personal
             </span>
             <span data-testid="home-title-text">Home</span>

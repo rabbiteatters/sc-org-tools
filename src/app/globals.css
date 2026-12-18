@@ -582,6 +582,29 @@ a {
   margin: 0;
 }
 
+/* Title chips match surrounding h1 size/weight/line-height (not tiny badges). */
+.page-title-row .home-title-chip {
+  --tone: var(--tone-neutral);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12em 0.55em;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font: inherit;
+  font-size: 1em;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-transform: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.page-title-row .home-title-chip-accent {
+  --tone: var(--accent);
+}
+
 .page-description {
   max-width: 62ch;
   margin: var(--space-1) 0 0;

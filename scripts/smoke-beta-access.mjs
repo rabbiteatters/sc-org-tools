@@ -41,7 +41,7 @@ assert.match(newBetaInviteCode(), /^BETA-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 const home = readFileSync(resolve("src/lib/tool-pages/home.tsx"), "utf8");
 assert.match(home, /home-scope-chip/);
 assert.match(home, /home-org-name-chip/);
-assert.match(home, /badge badge-accent/);
+assert.match(home, /home-title-chip/);
 assert.match(home, /orgDisplayName/);
 assert.doesNotMatch(home, /Welcome back/);
 assert.doesNotMatch(home, /Personal view/);
