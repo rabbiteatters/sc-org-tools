@@ -19,6 +19,14 @@ assert.match(sql, /beta_invite_codes/);
 assert.match(sql, /beta_access_grants/);
 assert.match(sql, /max_redemptions/);
 
+assert.ok(
+  migrations.includes("020_beta_access_duration.sql"),
+  "migration 020_beta_access_duration.sql should exist",
+);
+const sql020 = readFileSync(resolve("migrations/020_beta_access_duration.sql"), "utf8");
+assert.match(sql020, /access_duration_seconds/);
+assert.match(sql020, /expires_at/);
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function normalizeBetaCode(raw) {
@@ -137,6 +145,22 @@ const ownerPanel = readFileSync(resolve("src/components/beta-access-panel.tsx"),
 assert.match(ownerPanel, /beta-copy-invite-link/);
 assert.match(ownerPanel, /betaInviteHref/);
 assert.match(ownerPanel, /Copy link/);
+assert.match(ownerPanel, /beta-create-duration/);
+assert.match(ownerPanel, /BETA_ACCESS_DURATION_PRESETS/);
+assert.match(ownerPanel, /formatAccessDuration/);
+assert.match(ownerPanel, /beta-access-duration/);
+
+const durationLib = readFileSync(
+  resolve("src/lib/auth/beta-access-duration.ts"),
+  "utf8",
+);
+assert.match(durationLib, /BETA_ACCESS_DURATION_PRESETS/);
+assert.match(durationLib, /formatAccessDuration/);
+
+const betaLib = readFileSync(resolve("src/lib/auth/beta-access.ts"), "utf8");
+assert.match(betaLib, /access_duration_seconds/);
+assert.match(betaLib, /expires_at/);
+assert.match(betaLib, /expires_at is null or expires_at > now/);
 
 const reserved = readFileSync(resolve("src/lib/app-paths.ts"), "utf8");
 assert.match(reserved, /"invite"/);

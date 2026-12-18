@@ -9,6 +9,10 @@ import {
   type BetaActionResult,
 } from "@/app/beta-actions";
 import { Panel } from "@/components/panel";
+import {
+  BETA_ACCESS_DURATION_PRESETS,
+  formatAccessDuration,
+} from "@/lib/auth/beta-access-duration";
 import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
 import { betaInviteHref } from "@/lib/auth/beta-invite-path";
 import { betaHref, isBetaChannel, prodHref } from "@/lib/channel";
@@ -181,7 +185,7 @@ export function BetaAccessOwnerPanel({
     <Panel
       headingId="beta-owner-heading"
       title="Beta invites"
-      description="Create codes or copy a shareable /beta/invite/… link. Revoke anytime."
+      description="Create codes or copy a shareable /beta/invite/… link. Set how long access lasts after redeem."
       narrow={narrow}
     >
       <div className="account-block" data-testid="beta-access-owner">
@@ -217,6 +221,24 @@ export function BetaAccessOwnerPanel({
               <option value="0">One-time</option>
             </select>
           </label>
+          <label className="field">
+            <span>Access duration</span>
+            <select
+              name="accessDuration"
+              defaultValue=""
+              data-testid="beta-create-duration"
+            >
+              {BETA_ACCESS_DURATION_PRESETS.map((preset) => (
+                <option key={preset.label} value={preset.value}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="form-hint" data-testid="beta-create-duration-hint">
+            Starts when the invite is redeemed. After it ends, beta is locked again until a new
+            invite is used.
+          </p>
           <div className="form-actions">
             <button
               type="submit"
@@ -270,6 +292,8 @@ export function BetaAccessOwnerPanel({
                           ? `Reusable · ${invite.redemptionCount} used`
                           : `${invite.redemptionCount}/${invite.maxRedemptions} used`}
                     {" · "}
+                    {formatAccessDuration(invite.accessDurationSeconds)} access
+                    {" · "}
                     {formatWhen(invite.createdAt)}
                   </div>
                   {!invite.revokedAt && !invite.exhausted ? (
@@ -314,7 +338,12 @@ export function BetaAccessOwnerPanel({
               <li key={grant.discordId} className="beta-code-row" data-testid="beta-grant-row">
                 <div>
                   <code>{grant.discordId}</code>
-                  <div className="form-hint">{formatWhen(grant.grantedAt)}</div>
+                  <div className="form-hint">
+                    Granted {formatWhen(grant.grantedAt)}
+                    {grant.expiresAt
+                      ? ` · expires ${formatWhen(grant.expiresAt)}`
+                      : " · no expiry"}
+                  </div>
                 </div>
                 <button
                   type="button"

@@ -9,6 +9,7 @@ import {
   revokeBetaAccess,
   revokeBetaInviteCode,
 } from "@/lib/auth/beta-access";
+import { formatAccessDuration } from "@/lib/auth/beta-access-duration";
 import { authEnabled } from "@/lib/auth/config";
 import { paths } from "@/lib/app-paths";
 
@@ -52,18 +53,32 @@ export async function createBetaCodeAction(formData: FormData): Promise<BetaActi
     const reusable = String(formData.get("reusable") ?? "1") !== "0";
     const custom = String(formData.get("code") ?? "").trim();
     const label = String(formData.get("label") ?? "").trim();
+    const durationRaw = String(formData.get("accessDuration") ?? "").trim();
+    let accessDurationSeconds: number | null = null;
+    if (durationRaw) {
+      const parsed = Number.parseInt(durationRaw, 10);
+      if (!Number.isFinite(parsed) || parsed < 60) {
+        return {
+          ok: false,
+          error: "Access duration must be at least 60 seconds, or permanent.",
+        };
+      }
+      accessDurationSeconds = parsed;
+    }
     const result = await createBetaInviteCode({
       createdBy: discordId,
       label: label || null,
       maxRedemptions: reusable ? null : 1,
+      accessDurationSeconds,
       code: custom || null,
     });
     if (!result.ok) return result;
+    const durationNote = `${formatAccessDuration(result.invite.accessDurationSeconds)} access`;
     return {
       ok: true,
       notice: reusable
-        ? `Reusable invite ${result.invite.code} created — copy the link below.`
-        : `One-time invite ${result.invite.code} created — copy the link below.`,
+        ? `Reusable invite ${result.invite.code} created (${durationNote}) — copy the link below.`
+        : `One-time invite ${result.invite.code} created (${durationNote}) — copy the link below.`,
       code: result.invite.code,
     };
   });
