@@ -3,7 +3,7 @@
  * Run: node scripts/smoke-beta-access.mjs
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const migrations = readdirSync(resolve("migrations"))
@@ -22,6 +22,10 @@ assert.match(sql, /max_redemptions/);
 assert.ok(
   migrations.includes("020_beta_access_duration.sql"),
   "migration 020_beta_access_duration.sql should exist",
+);
+assert.ok(
+  existsSync(resolve("scripts/smoke-beta-invite-persist.mjs")),
+  "smoke-beta-invite-persist.mjs should exist",
 );
 const sql020 = readFileSync(resolve("migrations/020_beta_access_duration.sql"), "utf8");
 assert.match(sql020, /access_duration_seconds/);
