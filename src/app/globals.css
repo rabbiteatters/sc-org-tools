@@ -694,8 +694,140 @@ a {
   margin: 0 0 var(--space-2);
 }
 
+.site-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
 .site-footer-creator {
   margin: 0;
+}
+
+.game-version-badge {
+  margin: 0;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.game-version-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.game-version-value {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.game-version-channel,
+.game-version-update {
+  color: var(--tone-warning);
+  font-weight: 600;
+}
+
+.patch-update-banner {
+  display: grid;
+  gap: var(--space-3);
+  width: min(var(--page-max), calc(100% - 2 * var(--gutter)));
+  margin: var(--space-3) auto 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--tone-warning) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone-warning) 10%, var(--surface));
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.patch-update-banner-title {
+  margin: 0 0 var(--space-2);
+}
+
+.patch-update-from {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.patch-update-signals {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-muted);
+}
+
+.patch-update-signals li + li {
+  margin-top: 0.15rem;
+}
+
+.patch-update-notes {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.patch-update-banner-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.patch-update-field {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 22rem;
+}
+
+.patch-update-field span,
+.patch-update-check {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.patch-update-field input,
+.patch-update-field select {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.patch-update-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.patch-update-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.patch-update-readonly {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.patch-lost-list {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.patch-lost-list-title {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+
+.patch-lost-list ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+  max-height: 12rem;
+  overflow: auto;
 }
 
 .site-footer-creator a {
