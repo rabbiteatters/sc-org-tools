@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit } from "next/font/google";
+import { AppUpdateToast } from "@/components/app-update-toast";
 import { BetaAccessGate } from "@/components/beta-access-gate";
 import { BetaBanner } from "@/components/beta-banner";
 import { GameVersionChrome } from "@/components/game-version-chrome";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <BetaBanner />
           <GameVersionChrome placement="banner" />
+          <AppUpdateToast />
           <div className="site-main">
             <BetaAccessGate>{children}</BetaAccessGate>
           </div>
