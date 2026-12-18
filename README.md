@@ -81,13 +81,13 @@ Never commit these values. Set them in your host's environment.
 
 ## Live deploy (Cloudflare Tunnel)
 
-For hosting behind Cloudflare on Oracle (e.g. `https://sc-org-tools.rabbiteatter.app` → `http://127.0.0.1:3100`), see **[`deploy/README.md`](deploy/README.md)** — env template, `cloudflared` config, and systemd units.
+For hosting behind Cloudflare on Oracle (e.g. `https://sc-org-tools.rabbiteatter.app` → proxy on `http://127.0.0.1:3100`, with prod on `:3102` and auto-published **`/beta`** on `:3101`), see **[`deploy/README.md`](deploy/README.md)** — env templates, path proxy, `cloudflared` config, and systemd units. The shared Git branch **`beta`** is the tip source of truth for `/beta`.
 
 ### Discord app setup
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create a New Application.
 2. Under OAuth2, copy the Client ID and reset/copy the Client Secret.
-3. Under OAuth2, Redirects, add the exact value of `DISCORD_REDIRECT_URI` (`/api/auth/discord/callback` on your host). For local dev use `http://127.0.0.1:3000/api/auth/discord/callback` and browse the app on `127.0.0.1`, not `localhost`, so the cookies match.
+3. Under OAuth2, Redirects, add the exact value of `DISCORD_REDIRECT_URI` (`/api/auth/discord/callback` on your host). For the beta slot also add `/beta/api/auth/discord/callback`. For local dev use `http://127.0.0.1:3000/api/auth/discord/callback` and browse the app on `127.0.0.1`, not `localhost`, so the cookies match.
 4. Scopes requested are `identify`, plus `guilds.members.read` when `DISCORD_GUILD_ID` is set. No bot is needed.
 5. Apply migration `010_create_member_accounts.sql` to your Postgres (`npm run migrate`, which `npm run build` also runs when `DATABASE_URL` is set). PGlite applies it automatically.
 

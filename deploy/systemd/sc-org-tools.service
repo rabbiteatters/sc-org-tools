@@ -17,12 +17,13 @@ Group=YOUR_USER
 WorkingDirectory=/home/YOUR_USER/sc-org-tools
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
-Environment=PORT=3100
+# Behind deploy/proxy.mjs (listens on 3100). Prod app binds 3102; beta binds 3101.
+Environment=PORT=3102
 EnvironmentFile=-/home/YOUR_USER/sc-org-tools/.env.production.local
-ExecStart=/usr/bin/npm run start
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3102
 Restart=on-failure
 RestartSec=5
-# Do not expose the port publicly; Cloudflare Tunnel reaches 127.0.0.1 only.
+# Do not expose the port publicly; Cloudflare Tunnel reaches the proxy on 127.0.0.1:3100.
 
 [Install]
 WantedBy=multi-user.target

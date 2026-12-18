@@ -6,6 +6,7 @@ import { selectOrgAction } from "@/app/account-actions";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import { orgSidFromPathname, switchViewPath } from "@/lib/app-paths";
 import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
+import { hrefPath } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 import { getLandingAuth, setLandingOrgSid } from "@/preview/landing-auth";
 
@@ -48,7 +49,7 @@ export function ViewModeToggle() {
     }
     let cancelled = false;
     function load() {
-      fetch("/api/auth/session", { cache: "no-store" })
+      fetch(hrefPath("/api/auth/session"), { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((body: SessionOrgPayload | null) => {
           if (cancelled || !body) return;

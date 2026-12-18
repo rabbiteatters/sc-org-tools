@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { EntryVisibility } from "@/lib/auth/visibility";
 import { orgSidFromPathname } from "@/lib/app-paths";
+import { hrefPath } from "@/lib/channel";
 
 type SessionPayload = {
   user: {
@@ -48,7 +49,7 @@ export function VisibilityFields({
       return;
     }
     let cancelled = false;
-    fetch("/api/auth/session", { cache: "no-store" })
+    fetch(hrefPath("/api/auth/session"), { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: SessionPayload | null) => {
         if (cancelled || !body?.user?.orgs) return;
