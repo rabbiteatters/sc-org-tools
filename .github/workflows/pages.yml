@@ -1,15 +1,11 @@
-name: Deploy preview to GitHub Pages
+name: Deploy GitHub Pages redirect to live
 
-# Builds the static preview (NEXT_PUBLIC_PREVIEW=1) so github.io tracks the
-# live stack tip until that stack lands on main. After main catches up, the
-# tip-branch trigger can be removed.
+# Publishes a tiny static site that redirects github.io → Oracle live.
 on:
   push:
     branches:
       - main
-      # SOT-44 / live tip until stack merges into main
       - cursor/github-pages-parity-f531
-      - cursor/game-version-wipe-f531
   workflow_dispatch:
 
 permissions:
@@ -26,18 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build:preview
-        env:
-          NEXT_PUBLIC_BASE_PATH: /sc-org-tools
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: pages-site
 
   deploy:
     needs: build

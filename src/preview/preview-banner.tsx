@@ -6,7 +6,6 @@ import { getLandingAuth } from "./landing-auth";
 import { resetPreviewState } from "./store";
 
 const REPO_URL = "https://github.com/rabbiteatters/sc-org-tools";
-const LIVE_URL = "https://sc-org-tools.rabbiteatter.app";
 
 export function PreviewBanner() {
   const [confirming, setConfirming] = useState(false);
@@ -31,10 +30,6 @@ export function PreviewBanner() {
             Guest org: <strong data-testid="preview-guest-org">{guestOrg}</strong>.
           </>
         ) : null}{" "}
-        <a href={LIVE_URL} target="_blank" rel="noreferrer">
-          Live app
-        </a>
-        {" · "}
         <a href={REPO_URL} target="_blank" rel="noreferrer">
           Source on GitHub
         </a>
