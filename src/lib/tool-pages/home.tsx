@@ -74,9 +74,12 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
             >
               {activeOrg ? "Org" : "Personal"}
             </span>
-            <span data-testid="home-title-text">
-              {activeOrg ? `Home (${orgDisplayName})` : "Home"}
-            </span>
+            <span data-testid="home-title-text">Home</span>
+            {activeOrg ? (
+              <span className="badge" data-testid="home-org-name-chip">
+                {orgDisplayName}
+              </span>
+            ) : null}
           </>
         }
         description={
