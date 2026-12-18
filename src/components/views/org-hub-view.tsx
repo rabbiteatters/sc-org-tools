@@ -4,6 +4,7 @@ import { OrgHubTabs } from "@/components/org-hub-tabs";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import { orgManagePath, paths } from "@/lib/app-paths";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { RsiOrgMember, RsiOrgPage } from "@/lib/rsi/parse";
@@ -72,12 +73,14 @@ export function OrgHubView({
             <Link href={paths.org} className="org-hub-back" data-testid="org-hub-back">
               Back
             </Link>
-            <h1 className="org-hub-title">
-              <span className="org-hub-title-name">{title}</span>
-              <span className="org-hub-title-sep" aria-hidden="true">
-                /
-              </span>
-              <span className="org-hub-title-sid account-org-sid">{details.sid}</span>
+            <h1 className="org-hub-title view-scope-title">
+              <ViewScopeTitle
+                title="Hub"
+                orgSid={details.sid}
+                orgName={title}
+                titleTestId="org-hub-title-name"
+                orgNameTestId="org-hub-title-sid"
+              />
             </h1>
             {cache ? (
               <OrgHubCacheControls

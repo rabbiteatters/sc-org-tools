@@ -13,6 +13,7 @@ import { Panel } from "@/components/panel";
 import { OrgHomeManagePanel } from "@/components/org-home-manage";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import type { AccountView } from "@/lib/auth/account-types";
 import type { OrgAnnouncement } from "@/lib/auth/org-announcements";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
@@ -197,7 +198,7 @@ export function OrgManageView({
     <div className="app-shell" data-testid="org-manage" data-org={orgSid}>
       <SiteNav active="org" />
       <PageHeader
-        title={`Manage ${title}`}
+        title={<ViewScopeTitle title="Manage" orgSid={orgSid} orgName={title} />}
         description={`Organisation settings for ${orgSid} only — ranks, locations, homepage, and announcements.`}
         backHref={paths.org}
         backTestId="org-manage-back"

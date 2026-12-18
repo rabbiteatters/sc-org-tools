@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import { TOOL_NAV } from "@/lib/app-paths";
 import { defaultHomeLayout, enabledWidgetIds } from "@/lib/home-widgets";
 
@@ -17,16 +18,12 @@ export default function PreviewHomePage() {
       <SiteNav active="home" />
       <PageHeader
         title={
-          <>
-            <span
-              className="home-title-chip home-title-chip-scope-personal"
-              data-testid="home-scope-chip"
-              data-scope="personal"
-            >
-              Personal
-            </span>
-            <span data-testid="home-title-text">Home</span>
-          </>
+          <ViewScopeTitle
+            title="Home"
+            titleTestId="home-title-text"
+            scopeTestId="home-scope-chip"
+            orgNameTestId="home-org-name-chip"
+          />
         }
       />
       <p className="form-hint" data-testid="home-layout-source">

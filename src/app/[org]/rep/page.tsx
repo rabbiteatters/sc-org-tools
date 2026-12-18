@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 export default async function OrgRepPage({ params }: { params: OrgRouteParams }) {
   const gate = await gateOrgRoute(params);
   if ("denied" in gate) return gate.denied;
-  return <RepToolPage />;
+  return <RepToolPage viewOrgSid={gate.sid} />;
 }

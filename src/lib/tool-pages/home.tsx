@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HomeCustomizeBlock } from "@/components/home-customize-controls";
 import { PageHeader } from "@/components/page-header";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import { getAccountState } from "@/lib/auth/accounts";
@@ -66,21 +67,14 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
       <SiteNav active="home" />
       <PageHeader
         title={
-          <>
-            <span
-              className={`home-title-chip home-title-chip-scope-${activeOrg ? "org" : "personal"}`}
-              data-testid="home-scope-chip"
-              data-scope={activeOrg ? "org" : "personal"}
-            >
-              {activeOrg ? "Org" : "Personal"}
-            </span>
-            <span data-testid="home-title-text">Home</span>
-            {activeOrg ? (
-              <span className="home-title-chip" data-testid="home-org-name-chip">
-                {orgDisplayName}
-              </span>
-            ) : null}
-          </>
+          <ViewScopeTitle
+            title="Home"
+            orgSid={activeOrg}
+            orgName={orgDisplayName}
+            titleTestId="home-title-text"
+            scopeTestId="home-scope-chip"
+            orgNameTestId="home-org-name-chip"
+          />
         }
         description={
           !account && state.enabled

@@ -41,8 +41,32 @@ assert.match(newBetaInviteCode(), /^BETA-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 const home = readFileSync(resolve("src/lib/tool-pages/home.tsx"), "utf8");
 assert.match(home, /home-scope-chip/);
 assert.match(home, /home-org-name-chip/);
-assert.match(home, /home-title-chip/);
+assert.match(home, /ViewScopeTitle/);
 assert.match(home, /orgDisplayName/);
+const globalsCss = readFileSync(resolve("src/app/globals.css"), "utf8");
+assert.match(globalsCss, /--home-chip-font-size/);
+assert.match(globalsCss, /--home-chip-height/);
+assert.match(globalsCss, /home-title-chip-name/);
+assert.match(globalsCss, /\.view-scope-title/);
+const scopeTitle = readFileSync(resolve("src/components/view-scope-title.tsx"), "utf8");
+assert.match(scopeTitle, /home-title-chip-scope-/);
+assert.match(scopeTitle, /home-title-chip-name/);
+for (const file of [
+  "src/components/views/mining-view.tsx",
+  "src/components/views/storage-view.tsx",
+  "src/components/views/craft-view.tsx",
+  "src/components/views/catalog-view.tsx",
+  "src/components/views/rep-view.tsx",
+  "src/components/views/org-view.tsx",
+  "src/components/views/org-hub-view.tsx",
+  "src/components/org-manage-view.tsx",
+]) {
+  assert.match(
+    readFileSync(resolve(file), "utf8"),
+    /ViewScopeTitle/,
+    `${file} should use ViewScopeTitle`,
+  );
+}
 assert.doesNotMatch(home, /Welcome back/);
 assert.doesNotMatch(home, /Personal view/);
 assert.doesNotMatch(home, /Personal Home/);

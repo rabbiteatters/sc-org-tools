@@ -8,6 +8,7 @@ import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import { StoragePanel } from "@/components/storage-panel";
 import type { InventoryRow } from "@/lib/inventory";
 import type { LocationOption } from "@/lib/location-types";
@@ -43,7 +44,7 @@ export function MiningView({
       <SiteNav active="mining" />
 
       <PageHeader
-        title="Mining"
+        title={<ViewScopeTitle title="Mining" orgSid={viewOrgSid} />}
         description="Log mining runs with several materials and qualities, mark ore refined and see org storage."
       />
 

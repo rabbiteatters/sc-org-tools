@@ -615,7 +615,16 @@ a {
   padding: var(--space-5) 0 var(--space-4);
 }
 
-.page-title-row {
+.page-title-row,
+.view-scope-title {
+  /* Shared chip metrics — Personal, Org, and org-name must match. */
+  --home-chip-font-size: var(--text-sm);
+  --home-chip-font-weight: 600;
+  --home-chip-line-height: 1.2;
+  --home-chip-letter-spacing: 0.02em;
+  --home-chip-pad-y: 0.2rem;
+  --home-chip-pad-x: 0.55rem;
+  --home-chip-height: 1.75rem;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -623,32 +632,59 @@ a {
   margin: 0;
 }
 
-/* Compact status chips (~nav/menu button scale) with clear badge chrome. */
-.page-title-row .home-title-chip {
-  --tone: var(--tone-neutral);
+/*
+ * Compact status chips (~nav/menu button scale).
+ * One size token set for scope + org-name — colour variants must not change metrics.
+ */
+.page-title-row .home-title-chip,
+.page-title-row .home-title-chip-scope-personal,
+.page-title-row .home-title-chip-scope-org,
+.page-title-row .home-title-chip-name,
+.page-title-row .home-title-chip-accent,
+.view-scope-title .home-title-chip,
+.view-scope-title .home-title-chip-scope-personal,
+.view-scope-title .home-title-chip-scope-org,
+.view-scope-title .home-title-chip-name,
+.view-scope-title .home-title-chip-accent {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 1.75rem;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
+  height: var(--home-chip-height);
+  min-height: var(--home-chip-height);
+  max-height: var(--home-chip-height);
+  padding: var(--home-chip-pad-y) var(--home-chip-pad-x);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--tone-neutral)) 45%, var(--border));
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tone) 14%, var(--surface-raised));
+  background: color-mix(
+    in srgb,
+    var(--tone, var(--tone-neutral)) 14%,
+    var(--surface-raised)
+  );
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
-  color: var(--tone);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
+  color: var(--tone, var(--tone-neutral));
+  /* Isolate from h1 metrics so every chip matches. */
+  font-family: var(--font);
+  font-size: var(--home-chip-font-size);
+  font-weight: var(--home-chip-font-weight);
+  letter-spacing: var(--home-chip-letter-spacing);
+  line-height: var(--home-chip-line-height);
   text-transform: none;
   white-space: nowrap;
   vertical-align: middle;
 }
 
-/* Personal = accent teal; Org = warning amber — easy to tell apart in dark UI. */
+.page-title-row .home-title-chip,
+.view-scope-title .home-title-chip {
+  --tone: var(--tone-neutral);
+}
+
+/* Personal = accent teal; Org = warning amber — colour only. */
 .page-title-row .home-title-chip-scope-personal,
-.page-title-row .home-title-chip[data-scope="personal"] {
+.page-title-row .home-title-chip[data-scope="personal"],
+.page-title-row .home-title-chip-accent,
+.view-scope-title .home-title-chip-scope-personal,
+.view-scope-title .home-title-chip[data-scope="personal"],
+.view-scope-title .home-title-chip-accent {
   --tone: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
@@ -656,19 +692,18 @@ a {
 }
 
 .page-title-row .home-title-chip-scope-org,
-.page-title-row .home-title-chip[data-scope="org"] {
+.page-title-row .home-title-chip[data-scope="org"],
+.view-scope-title .home-title-chip-scope-org,
+.view-scope-title .home-title-chip[data-scope="org"] {
   --tone: var(--tone-warning);
   border-color: color-mix(in srgb, var(--tone-warning) 50%, var(--border));
   background: color-mix(in srgb, var(--tone-warning) 16%, var(--surface-raised));
   color: var(--tone-warning);
 }
 
-/* Legacy alias used by older markup / preview. */
-.page-title-row .home-title-chip-accent {
-  --tone: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
-  color: var(--accent);
+.page-title-row .home-title-chip-name,
+.view-scope-title .home-title-chip-name {
+  --tone: var(--tone-neutral);
 }
 
 .page-description {

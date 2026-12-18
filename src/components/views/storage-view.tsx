@@ -10,6 +10,7 @@ import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import { StockItemsPanel } from "@/components/stock-items-panel";
 import { StoragePanel } from "@/components/storage-panel";
 import { OPEN_ACCESS, type HoldingAccess } from "@/lib/auth/account-types";
@@ -151,8 +152,8 @@ export function StorageView({
         <SiteNav active="storage" />
 
         <PageHeader
-          title="Org storage"
-          description="Items the org holds: mined materials, loot and crafted gear. Use Add item to browse the catalog — minables use the Mining entry layout."
+          title={<ViewScopeTitle title="Storage" orgSid={viewOrgSid} />}
+          description="Items held in this view: mined materials, loot and crafted gear. Use Add item to browse the catalog — minables use the Mining entry layout."
         />
 
         <HoldingAccessNotice />

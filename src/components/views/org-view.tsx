@@ -5,6 +5,7 @@ import { OrgSearch } from "@/components/org-search";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import type { AccountState } from "@/lib/auth/account-types";
 import { paths } from "@/lib/app-paths";
 
@@ -23,7 +24,7 @@ export function OrgView({
     <div className="app-shell">
       <SiteNav active="org" />
       <PageHeader
-        title="Organisation search"
+        title={<ViewScopeTitle title="Organisation search" />}
         description="Find orgs by SID or name. Open a hub, then Manage for that org’s settings only."
       />
 
