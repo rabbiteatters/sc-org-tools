@@ -19,6 +19,7 @@ import type {
 import { resolveRefineRecord } from "./refinery";
 import { getRefineryBonuses } from "./refinery-bonuses-live";
 import type { RefineryBonuses } from "./refinery-bonuses";
+import { currentVisibilityContext, visibilityWhere } from "./auth/visibility";
 
 export type {
   MiningEntry,
@@ -31,14 +32,22 @@ export type {
 export { MATERIAL_SUGGESTIONS } from "./mining-constants";
 
 const ENTRY_COLUMNS = `id, run_id, material_name, material_type, quantity, ore_quality, quality, source,
-            location, session_name, notes, holder_id, shared, mined_at, created_at, updated_at,
+            location, session_name, notes, holder_id, shared, owner_discord_id, visibility,
+            shared_org_sids, mined_at, created_at, updated_at,
             refinery_location, refine_method, refine_yield, refined_input_quantity, refined_at`;
 
 export async function listMiningEntries(): Promise<MiningEntry[]> {
+  const ctx = await currentVisibilityContext();
+  const filter = visibilityWhere("mining_entries", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+  });
   return sql<MiningEntry>(
     `select ${ENTRY_COLUMNS}
      from mining_entries
+     where ${filter.clause}
      order by mined_at desc, created_at desc, material_name asc`,
+    filter.params,
   );
 }
 
@@ -62,7 +71,7 @@ async function listRunLots(runId: string): Promise<MiningEntry[]> {
   );
 }
 
-const INSERT_FIELDS = 10;
+const INSERT_FIELDS = 13;
 
 async function insertLots(
   runId: string,
@@ -71,6 +80,9 @@ async function insertLots(
 ): Promise<void> {
   if (lots.length === 0) return;
   const minedAt = data.minedAt || new Date().toISOString();
+  const visibility = data.visibility === "shared" ? "shared" : "private";
+  const sharedOrgSids = visibility === "shared" ? (data.sharedOrgSids ?? []) : [];
+  const ownerDiscordId = data.ownerDiscordId ?? null;
   const params: unknown[] = [];
   const values = lots.map((lot, index) => {
     params.push(
@@ -84,6 +96,9 @@ async function insertLots(
       data.location ?? null,
       data.sessionName ?? null,
       data.notes ?? null,
+      ownerDiscordId,
+      visibility,
+      sharedOrgSids,
     );
     const at = index * (INSERT_FIELDS + 1);
     params.push(minedAt);
@@ -93,7 +108,7 @@ async function insertLots(
   await sql(
     `insert into mining_entries (
        id, run_id, material_name, material_type, quantity, ore_quality, source,
-       location, session_name, notes, mined_at
+       location, session_name, notes, owner_discord_id, visibility, shared_org_sids, mined_at
      ) values ${values.join(", ")}`,
     params,
   );
@@ -127,6 +142,9 @@ export async function updateMiningRun(
   for (const lot of data.lots) {
     if (!lot.id || !known.has(lot.id)) continue;
     kept.add(lot.id);
+    const visibility = data.visibility === "shared" ? "shared" : data.visibility === "private" ? "private" : null;
+    const sharedOrgSids =
+      visibility === "shared" ? (data.sharedOrgSids ?? []) : visibility === "private" ? [] : null;
     await sql(
       `update mining_entries set
          run_id = $2,
@@ -139,6 +157,8 @@ export async function updateMiningRun(
          session_name = $9,
          notes = $10,
          mined_at = $11::timestamptz,
+         visibility = coalesce($13, visibility),
+         shared_org_sids = coalesce($14, shared_org_sids),
          refinery_location = case when $12 then null else refinery_location end,
          refine_method = case when $12 then null else refine_method end,
          refine_yield = case when $12 then null else refine_yield end,
@@ -162,6 +182,8 @@ export async function updateMiningRun(
           material_name: lot.materialName,
           material_type: lot.materialType ?? null,
         }),
+        visibility,
+        sharedOrgSids,
       ],
     );
   }

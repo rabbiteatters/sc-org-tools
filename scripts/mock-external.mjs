@@ -4,7 +4,12 @@
  * what the "external" services say.
  */
 import http from "node:http";
-import { membersResponse, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs";
+import {
+  membersResponse,
+  orgPageHtml,
+  organizationsHtml,
+  profileHtml,
+} from "./rsi-fixtures.mjs";
 
 export function createMockState() {
   return {
@@ -118,6 +123,26 @@ export async function startMock(state, port = 0) {
         (m) => m.hidden || !search || m.nick.toLowerCase().includes(String(search).toLowerCase()),
       );
       return send(200, membersResponse(symbol, matches));
+    }
+    const orgPage = url.pathname.match(/^\/orgs\/([^/]+)\/?$/);
+    if (orgPage) {
+      const sid = decodeURIComponent(orgPage[1]).toUpperCase();
+      const members = state.orgMembers[sid];
+      if (!members) return send(404, "<html>404</html>", "text/html");
+      const visible = members.filter((m) => !m.hidden);
+      return send(
+        200,
+        orgPageHtml({
+          sid,
+          name: sid === "TESTORG" ? "Test Organization" : sid === "OTHERORG" ? "Other Org" : sid,
+          memberCount: visible.length,
+          intro: `${sid} public description.`,
+          history: `${sid} history.`,
+          manifesto: `${sid} manifesto.`,
+          charter: `${sid} charter.`,
+        }),
+        "text/html",
+      );
     }
     return send(404, { error: "not found" });
   });

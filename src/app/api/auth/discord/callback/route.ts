@@ -23,9 +23,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const config = authConfig();
   if (!config) {
-    return NextResponse.redirect(new URL("/account?auth=not_configured", request.url));
+    return NextResponse.redirect(new URL("/profile?auth=not_configured", request.url));
   }
-  const back = (auth: string, next = "/account") => {
+  const back = (auth: string, next = "/home") => {
     const url = new URL(next, config.origin);
     if (auth) url.searchParams.set("auth", auth);
     const response = NextResponse.redirect(url);
@@ -54,8 +54,8 @@ export async function GET(request: NextRequest) {
       if (!guild) return back("not_in_guild");
     }
     await upsertLogin(user, guild);
-    const rawNext = request.cookies.get(NEXT_COOKIE)?.value ?? "/account";
-    const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/account";
+    const rawNext = request.cookies.get(NEXT_COOKIE)?.value ?? "/home";
+    const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/home";
     const response = back("", next);
     response.cookies.set(
       SESSION_COOKIE,

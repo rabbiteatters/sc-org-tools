@@ -527,10 +527,10 @@ function StorageDetail({
             <button
               type="button"
               className="btn-primary"
-              data-testid="add-picked-up-material"
+              data-testid="add-item-material"
               onClick={() => onAddPickedUp(addName)}
             >
-              Add picked up
+              Add item
             </button>
           ) : (
             <a className="btn-primary" href={addEntryHref}>

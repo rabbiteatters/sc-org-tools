@@ -5,17 +5,34 @@
  * with Discord, membership stays separate (server ORG_SID / RSI org list).
  */
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
+import { isAppOwner } from "@/lib/auth/app-owner";
+import {
+  defaultPermissionsForRank,
+  isTopTwoOrgRank,
+  type RankPermissionRow,
+} from "@/lib/auth/org-permissions";
 import { HANDLE_PATTERN, SID_PATTERN } from "@/lib/rsi/parse";
 import { newVerificationCode } from "@/lib/verification-code";
 import { orgCacheIsFresh, orgCheckFromList } from "@/preview/org-cache";
 
 const STORAGE_KEY = "sc-org-preview-landing-auth-v1";
 
+export type PreviewAppOrg = {
+  sid: string;
+  name: string | null;
+  initializedAt: string;
+  membersSyncedAt: string;
+  members: { rsiHandle: string; rank: string | null; main: boolean; leftAt: string | null }[];
+  rankPermissions: RankPermissionRow[];
+};
+
 export type LandingAuthState = {
   signedIn: boolean;
   username: string;
-  /** Guest org when opening tools without Discord; optional after Discord sign-in. */
+  /** Guest org when opening tools without Discord; selected org after Discord sign-in. */
   orgSid: string | null;
+  /** Guest (or signed-in) may open tools in personal mode without an org. */
+  toolsUnlocked: boolean;
   rsiHandle: string | null;
   verificationCode: string | null;
   handleVerified: boolean;
@@ -25,12 +42,15 @@ export type LandingAuthState = {
   orgsHandle: string | null;
   orgsError: string | null;
   orgsFetchedAt: string | null;
+  /** Orgs initialized in this browser (members + rank permissions). */
+  appOrgs: Record<string, PreviewAppOrg>;
 };
 
 const EMPTY: LandingAuthState = {
   signedIn: false,
   username: "Demo Pilot",
   orgSid: null,
+  toolsUnlocked: false,
   rsiHandle: null,
   verificationCode: null,
   handleVerified: false,
@@ -38,15 +58,32 @@ const EMPTY: LandingAuthState = {
   orgsHandle: null,
   orgsError: null,
   orgsFetchedAt: null,
+  appOrgs: {},
 };
 
 export type LandingAuthResult =
   | { ok: true; notice: string; state: LandingAuthState }
   | { ok: false; error: string; state: LandingAuthState };
 
-/** Discord session, or a guest organisation name, unlocks the org tools. */
+/** Discord session, personal unlock, or a guest organisation name unlocks tools. */
 export function canOpenOrgTools(auth: LandingAuthState = getLandingAuth()): boolean {
-  return auth.signedIn || Boolean(auth.orgSid);
+  return auth.signedIn || auth.toolsUnlocked || Boolean(auth.orgSid);
+}
+
+/** Open tools in personal mode without Discord or an organisation. */
+export function unlockPersonalTools(): LandingAuthResult {
+  const current = read();
+  const state = write({
+    ...current,
+    toolsUnlocked: true,
+    // Keep any prior guest org; personal mode clears selection.
+    orgSid: null,
+  });
+  return {
+    ok: true,
+    notice: "Opening tools in personal mode.",
+    state,
+  };
 }
 
 /** Store an organisation name so tools can open without Discord. */
@@ -63,6 +100,7 @@ export function setGuestOrg(orgSidRaw: string): LandingAuthResult {
   const state = write({
     ...current,
     orgSid,
+    toolsUnlocked: true,
   });
   return {
     ok: true,
@@ -76,7 +114,13 @@ function read(): LandingAuthState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...EMPTY };
     const parsed = JSON.parse(raw) as Partial<LandingAuthState>;
-    return { ...EMPTY, ...parsed };
+    return {
+      ...EMPTY,
+      ...parsed,
+      toolsUnlocked: Boolean(parsed.toolsUnlocked) || Boolean(parsed.orgSid),
+      orgs: Array.isArray(parsed.orgs) ? parsed.orgs : [],
+      appOrgs: parsed.appOrgs && typeof parsed.appOrgs === "object" ? parsed.appOrgs : {},
+    };
   } catch {
     return { ...EMPTY };
   }
@@ -205,13 +249,113 @@ export function saveLandingOrgs(
 ): LandingAuthState {
   const current = read();
   const orgsHandle = (handle ?? current.rsiHandle)?.trim() || null;
+  let orgSid = current.orgSid;
+  // Drop selection when the user left that org on RSI.
+  if (orgSid && !error) {
+    const stillIn = orgs.some((org) => org.sid.toUpperCase() === orgSid!.toUpperCase());
+    if (!stillIn) orgSid = null;
+  }
   return write({
     ...current,
     orgs,
     orgsHandle,
     orgsError: error,
     orgsFetchedAt: new Date().toISOString(),
+    orgSid,
   });
+}
+
+/** Seed a local "initialized" org from a synthetic or proxied member roster. */
+export function initLandingOrg(
+  sidRaw: string,
+  members: { rsiHandle: string; rank: string | null; main?: boolean }[],
+  name: string | null = null,
+): LandingAuthResult {
+  const current = read();
+  const sid = sidRaw.trim().toUpperCase();
+  if (!SID_PATTERN.test(sid)) {
+    return { ok: false, error: "Enter a valid organisation SID.", state: current };
+  }
+  if (!current.handleVerified) {
+    return { ok: false, error: "Verify your RSI handle first.", state: current };
+  }
+  const visible = members.filter((member) => member.rsiHandle);
+  if (!visible.length) {
+    return {
+      ok: false,
+      error: `No public members available for ${sid}.`,
+      state: current,
+    };
+  }
+  const ranks = [...new Set(visible.map((member) => member.rank?.trim() || "Member"))];
+  const rankPermissions = ranks.map((rank) => ({
+    rank,
+    ...defaultPermissionsForRank(rank),
+  }));
+  const now = new Date().toISOString();
+  const appOrg: PreviewAppOrg = {
+    sid,
+    name,
+    initializedAt: now,
+    membersSyncedAt: now,
+    members: visible.map((member) => ({
+      rsiHandle: member.rsiHandle,
+      rank: member.rank,
+      main: Boolean(member.main),
+      leftAt: null,
+    })),
+    rankPermissions,
+  };
+  const state = write({
+    ...current,
+    orgSid: sid,
+    appOrgs: { ...current.appOrgs, [sid]: appOrg },
+  });
+  return {
+    ok: true,
+    notice: `Initialized ${sid}: ${visible.length} member${visible.length === 1 ? "" : "s"}, ${ranks.length} rank${ranks.length === 1 ? "" : "s"}.`,
+    state,
+  };
+}
+
+export function saveLandingRankPermissions(
+  sidRaw: string,
+  ranks: RankPermissionRow[],
+): LandingAuthResult {
+  const current = read();
+  const sid = sidRaw.trim().toUpperCase();
+  const appOrg = current.appOrgs[sid];
+  if (!appOrg) {
+    return { ok: false, error: "Initialize the org before editing ranks.", state: current };
+  }
+  const check = orgCheckFromList(current.orgs, sid);
+  if (
+    !isTopTwoOrgRank(
+      check.orgRank,
+      appOrg.rankPermissions.map((row) => row.rank),
+    )
+  ) {
+    return {
+      ok: false,
+      error: "Only the highest two ranks (or the app owner) can edit rank permissions.",
+      state: current,
+    };
+  }
+  if (!ranks.some((row) => row.canManageRanks)) {
+    return {
+      ok: false,
+      error: "At least one rank must keep “manage ranks”.",
+      state: current,
+    };
+  }
+  const state = write({
+    ...current,
+    appOrgs: {
+      ...current.appOrgs,
+      [sid]: { ...appOrg, rankPermissions: ranks },
+    },
+  });
+  return { ok: true, notice: `Saved rank permissions for ${sid}.`, state };
 }
 
 /** Mark orgs stale so the next account/landing load fetches RSI again. */
@@ -272,20 +416,40 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     auth.handleVerified &&
     auth.rsiHandle &&
     auth.orgsHandle?.toLowerCase() === auth.rsiHandle.toLowerCase();
+  const appOrgs = auth.appOrgs ?? {};
   const orgs: AccountOrg[] = cacheForHandle
     ? auth.orgs.map((org) => ({
         ...org,
         configured: Boolean(
-          auth.orgSid && org.sid.toUpperCase() === auth.orgSid.toUpperCase(),
+          (auth.orgSid && org.sid.toUpperCase() === auth.orgSid.toUpperCase()) ||
+            appOrgs[org.sid.toUpperCase()],
         ),
+        active: true,
       }))
     : [];
   const check = auth.handleVerified
     ? orgCheckFromList(orgs, auth.orgSid)
     : { orgMember: false, orgStatus: null, orgRank: null };
 
+  const selected = auth.orgSid;
+  const appOrg = selected ? appOrgs[selected.toUpperCase()] : undefined;
+  const rankPermissions = appOrg?.rankPermissions ?? [];
+  const discordId = "local-demo";
+  const owner = isAppOwner(discordId);
+  const canManage = Boolean(
+    selected &&
+      (owner ||
+        (check.orgMember &&
+          (appOrg
+            ? isTopTwoOrgRank(
+                check.orgRank,
+                rankPermissions.map((row) => row.rank),
+              )
+            : true))),
+  );
+
   const account: AccountView = {
-    discordId: "local-demo",
+    discordId,
     username: auth.username.toLowerCase().replace(/\s+/g, "-"),
     globalName: auth.username,
     avatarUrl: null,
@@ -301,6 +465,13 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     orgCheckedAt: cacheForHandle ? auth.orgsFetchedAt : null,
     orgStale: Boolean(cacheForHandle && auth.orgsFetchedAt && !orgCacheIsFresh(auth)),
     orgs,
+    selectedOrgSid: selected,
+    selectedOrgInitialized: Boolean(appOrg),
+    selectedOrgMemberCount: appOrg
+      ? appOrg.members.filter((member) => !member.leftAt).length
+      : null,
+    canManageRanks: Boolean(canManage),
+    rankPermissions: canManage ? rankPermissions : undefined,
   };
 
   return {

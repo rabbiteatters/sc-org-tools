@@ -34,6 +34,8 @@ import {
 } from "@/lib/material-form";
 import { QUALITY_MAX, findOre, type OreQualityPayload } from "@/lib/ore-quality-types";
 import { LotPickedUpQuality, LotQualityInput } from "@/components/quality-input";
+import { VisibilityFields } from "@/components/visibility-fields";
+import type { AccountOrg } from "@/lib/auth/account-types";
 
 type MiningFormProps = {
   /** Entry to edit; omitted to add a new one. */
@@ -46,6 +48,9 @@ type MiningFormProps = {
   minables: MinablesPayload;
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
+  /** Orgs the signed-in user can share entries with. */
+  orgs?: AccountOrg[];
+  selectedOrgSid?: string | null;
 };
 
 type Kind = "ore" | "gem";
@@ -146,6 +151,8 @@ export function MiningForm({
   minables,
   oreQuality,
   locations,
+  orgs = [],
+  selectedOrgSid = null,
 }: MiningFormProps) {
   const router = useRouter();
   const route = useMiningRoute();
@@ -427,6 +434,17 @@ export function MiningForm({
       return;
     }
     const lots = buildLots();
+    const form = formRef.current;
+    const visibility =
+      form?.querySelector<HTMLInputElement>('input[name="visibility"]:checked')?.value ===
+      "shared"
+        ? ("shared" as const)
+        : ("private" as const);
+    const sharedOrgSids = form
+      ? [...form.querySelectorAll<HTMLInputElement>('input[name="sharedOrgSids"]:checked')].map(
+          (input) => input.value,
+        )
+      : [];
     const input = {
       source,
       location,
@@ -434,6 +452,8 @@ export function MiningForm({
       notes,
       minedAt: minedAt ? new Date(minedAt).toISOString() : undefined,
       lots,
+      visibility,
+      sharedOrgSids,
     };
     startTransition(async () => {
       const result: ActionResult = run
@@ -675,6 +695,13 @@ export function MiningForm({
           placeholder="Ship, rock details, anything worth remembering…"
         />
       </label>
+
+      <VisibilityFields
+        orgs={orgs}
+        selectedOrgSid={selectedOrgSid}
+        defaultVisibility={selectedOrgSid ? "shared" : "private"}
+        defaultSharedOrgSids={selectedOrgSid ? [selectedOrgSid] : []}
+      />
 
       {error ? <p className="form-error">{error}</p> : null}
       {added != null ? (

@@ -33,7 +33,14 @@ export async function addMiningRunAction(
   input: MiningRunInput,
 ): Promise<ActionResult> {
   try {
-    await createMiningRun(input);
+    const { currentVisibilityContext } = await import("@/lib/auth/visibility");
+    const ctx = await currentVisibilityContext();
+    await createMiningRun({
+      ...input,
+      ownerDiscordId: input.ownerDiscordId ?? ctx.discordId,
+      visibility: input.visibility ?? ctx.defaultShare.visibility,
+      sharedOrgSids: input.sharedOrgSids ?? ctx.defaultShare.sharedOrgSids,
+    });
     refresh();
     return { ok: true };
   } catch (error) {
@@ -87,12 +94,23 @@ export async function undoRefineAction(
   return result;
 }
 
-/** Sets (or with null clears) the org base location, the default refinery. */
+/** Sets (or with null clears) default refinery: selected org when in org view, else personal. */
 export async function setBaseLocationAction(
   location: string | null,
 ): Promise<ActionResult> {
   try {
-    await setBaseLocation(location);
+    const { currentAccount } = await import("@/lib/auth/accounts");
+    const { updateOrgLocations } = await import("@/lib/auth/linking");
+    const row = await currentAccount();
+    const sid = row?.selected_org_sid?.trim().toUpperCase() || null;
+    if (row && sid) {
+      const result = await updateOrgLocations(row, sid, {
+        defaultRefineryLocation: location,
+      });
+      if (!result.ok) return { ok: false, error: result.error };
+    } else {
+      await setBaseLocation(location);
+    }
     refresh();
     return { ok: true };
   } catch (error) {

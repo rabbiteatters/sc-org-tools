@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 
+import { AddItemDialog } from "@/components/add-item-dialog";
 import { HoldingAccessNotice, HoldingAccessProvider } from "@/components/holding-access";
 import { CategoryBar } from "@/components/category-bar";
-import { DataSourceInfo } from "@/components/data-source-info";
-import { MiningForm } from "@/components/mining-form";
 import { MiningSearchProvider, useMiningSearch } from "@/components/mining-search";
 import { RefineSettingsProvider } from "@/components/refine-lot";
 import { PageHeader } from "@/components/page-header";
@@ -44,6 +43,7 @@ type StorageViewProps = {
   oreQuality: OreQualityPayload;
   locations: LocationOption[];
   baseLocation: string | null;
+  viewOrgSid?: string | null;
 };
 
 const SEARCH_HINT =
@@ -83,12 +83,18 @@ export function StorageView({
   oreQuality,
   locations,
   baseLocation,
+  viewOrgSid = null,
 }: StorageViewProps) {
-  const [pickedUp, setPickedUp] = useState<{ material: string | null; nonce: number } | null>(
-    null,
-  );
-  const openPickedUp = (material: string | null) =>
-    setPickedUp((current) => ({ material, nonce: (current?.nonce ?? 0) + 1 }));
+  const [addItemOpen, setAddItemOpen] = useState(false);
+  const [initialMinable, setInitialMinable] = useState<string | null>(null);
+  const openAddItem = (minable: string | null = null) => {
+    setInitialMinable(minable);
+    setAddItemOpen(true);
+  };
+  const closeAddItem = () => {
+    setAddItemOpen(false);
+    setInitialMinable(null);
+  };
   const [category, setCategory] = useState<CategorySelection>(NO_CATEGORIES);
   const [showEmpty, setShowEmpty] = useState(false);
   const holdings = useMemo(() => buildHoldings(entries, stock), [entries, stock]);
@@ -114,6 +120,23 @@ export function StorageView({
     return list;
   }, [materialNames, materials, lootNames, craftedNames, stock]);
 
+  /** Full catalog for the Add item popup (include empties). */
+  const catalogItems = useMemo<StorageItem[]>(() => {
+    const seen = new Set<string>();
+    const list: StorageItem[] = [];
+    const add = (name: string, kind: StorageItem["kind"]) => {
+      const key = itemKey(name, kind);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      list.push({ name: itemDisplayName(name, kind), kind });
+    };
+    for (const name of materialNames) add(name, "material");
+    for (const name of lootNames) add(name, "loot");
+    for (const name of craftedNames) add(name, "crafted");
+    for (const line of stock) add(line.item_name, line.category);
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [materialNames, lootNames, craftedNames, stock]);
+
   const stocked = useMemo(() => inStockItems(items, inventory), [items, inventory]);
   const listed = showEmpty ? items : stocked;
   const hiddenCount = items.length - stocked.length;
@@ -129,7 +152,7 @@ export function StorageView({
 
         <PageHeader
           title="Org storage"
-          description="Items the org has in storage: mined materials, loot and crafted gear. Members can hold stock and share it with the guild."
+          description="Items the org holds: mined materials, loot and crafted gear. Use Add item to browse the catalog — minables use the Mining entry layout."
         />
 
         <HoldingAccessNotice />
@@ -140,48 +163,24 @@ export function StorageView({
             <button
               type="button"
               className="btn-primary"
-              data-testid="add-picked-up"
-              aria-expanded={pickedUp != null}
-              onClick={() => (pickedUp ? setPickedUp(null) : openPickedUp(null))}
+              data-testid="add-item"
+              aria-haspopup="dialog"
+              aria-expanded={addItemOpen}
+              onClick={() => openAddItem(null)}
             >
-              Add picked up
+              Add item
             </button>
             <button
               type="button"
               className={showEmpty ? "form-filter-btn active" : "form-filter-btn"}
               aria-pressed={showEmpty}
               data-testid="show-empty"
-              title="Also list items nobody holds yet, so you can add stock to them"
+              title="Also list catalog items nobody holds yet"
               onClick={() => setShowEmpty((value) => !value)}
             >
               Show empty ({hiddenCount})
             </button>
           </div>
-
-          {pickedUp ? (
-            <section className="picked-up-panel" aria-labelledby="picked-up-heading" data-testid="picked-up-form">
-              <div className="picked-up-head">
-                <h3 id="picked-up-heading">Add picked up stock</h3>
-                <div className="picked-up-actions">
-                  <DataSourceInfo minables={minables} oreQuality={oreQuality} />
-                  <button type="button" className="btn-ghost" onClick={() => setPickedUp(null)}>
-                    Close
-                  </button>
-                </div>
-              </div>
-              <p className="help-text">
-                Ore or gems picked up rather than mined. Quality is fixed at 0 or 500.
-              </p>
-              <MiningForm
-                key={pickedUp.nonce}
-                source="picked_up"
-                initialMaterial={pickedUp.material}
-                minables={minables}
-                oreQuality={oreQuality}
-                locations={locations}
-              />
-            </section>
-          ) : null}
 
           <div className="storage-browser">
             <CategoryBar
@@ -194,7 +193,8 @@ export function StorageView({
             <div id="storage-results">
               {listed.length === 0 ? (
                 <p className="empty-state" data-testid="storage-empty">
-                  Nothing is in storage yet. Use Show empty to pick an item and add stock.
+                  Nothing is in storage yet. Use Add item to browse the catalog, or Show empty to
+                  stock a known item from the list.
                 </p>
               ) : inMaterials ? (
                 <StoragePanel
@@ -205,7 +205,7 @@ export function StorageView({
                   holdings={holdings}
                   crewmates={crewmates}
                   category={category}
-                  onAddPickedUp={openPickedUp}
+                  onAddPickedUp={(material) => openAddItem(material)}
                 />
               ) : (
                 <StockItemsPanel
@@ -221,9 +221,22 @@ export function StorageView({
         </Panel>
 
         <footer className="site-footer">
-          Storage = logged minus used in crafts. Items with none in stock are hidden; use Show empty to add stock to one.
+          Storage = logged minus used in crafts. Add item opens a searchable catalog; minables use
+          the Mining form (picked-up included).
         </footer>
       </div>
+
+      <AddItemDialog
+        open={addItemOpen}
+        onClose={closeAddItem}
+        items={catalogItems}
+        crewmates={crewmates}
+        minables={minables}
+        oreQuality={oreQuality}
+        locations={locations}
+        viewOrgSid={viewOrgSid}
+        initialMinable={initialMinable}
+      />
       </RefineSettingsProvider>
       </HoldingAccessProvider>
     </MiningSearchProvider>

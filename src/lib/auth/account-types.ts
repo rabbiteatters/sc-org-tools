@@ -1,5 +1,7 @@
 /** Client-safe shapes for the account page, the nav menu and storage gating. */
 
+import type { RankPermissionRow } from "./org-permissions";
+
 export type OrgStatus =
   | "member"
   | "not_member"
@@ -11,8 +13,12 @@ export type AccountOrg = {
   name: string | null;
   rank: string | null;
   main: boolean;
-  /** This SID is configured for this app deployment. */
+  /** This SID is configured for this app deployment or initialized in-app. */
   configured: boolean;
+  /** Present on the last successful RSI org-list refresh. */
+  active?: boolean;
+  /** Public RSI org logo when fetched from `/orgs/{SID}`. */
+  logoUrl?: string | null;
 };
 
 export type AccountView = {
@@ -20,6 +26,8 @@ export type AccountView = {
   username: string;
   globalName: string | null;
   avatarUrl: string | null;
+  /** Public RSI citizen thumbnail when the handle is verified. */
+  rsiAvatarUrl?: string | null;
   guildMember: boolean;
   rsiHandle: string | null;
   handleVerified: boolean;
@@ -33,6 +41,22 @@ export type AccountView = {
   orgStale: boolean;
   /** Orgs from the public RSI organizations page (when known). */
   orgs?: AccountOrg[];
+  /** User-selected active org SID (persisted on the account). */
+  selectedOrgSid?: string | null;
+  /** Selected/active org has been initialized in this app. */
+  selectedOrgInitialized?: boolean;
+  /** Highest two ranks (or app owner) may edit org-manage config for the selected org. */
+  canManageRanks?: boolean;
+  /** Rank permission rows when the selected org is initialized. */
+  rankPermissions?: RankPermissionRow[];
+  /** Member count when the selected org is initialized. */
+  selectedOrgMemberCount?: number | null;
+  /** Most recent Discord login (this session’s login time). */
+  lastLoginAt?: string | null;
+  /** Login before the current one — used for “welcome back” copy. */
+  previousLoginAt?: string | null;
+  /** Temporary (password) account vs Discord-linked permanent account. */
+  accountKind?: "discord" | "temporary";
 };
 
 export type AccountState = {
@@ -73,6 +97,31 @@ export const DEMO_ACCOUNT: AccountView = {
   orgRank: "Member",
   orgCheckedAt: "2026-01-01T00:00:00.000Z",
   orgStale: false,
+  lastLoginAt: "2026-01-15T12:00:00.000Z",
+  previousLoginAt: "2026-01-01T00:00:00.000Z",
+  accountKind: "discord",
+  selectedOrgSid: "DEMO",
+  selectedOrgInitialized: true,
+  canManageRanks: false,
+  selectedOrgMemberCount: 3,
+  rankPermissions: [
+    {
+      rank: "Director",
+      canManageStorage: true,
+      canManageCrafts: true,
+      canManageRep: true,
+      canViewMembers: true,
+      canManageRanks: true,
+    },
+    {
+      rank: "Member",
+      canManageStorage: true,
+      canManageCrafts: true,
+      canManageRep: true,
+      canViewMembers: true,
+      canManageRanks: false,
+    },
+  ],
   orgs: [
     {
       sid: "DEMO",
@@ -80,6 +129,7 @@ export const DEMO_ACCOUNT: AccountView = {
       rank: "Member",
       main: true,
       configured: true,
+      active: true,
     },
     {
       sid: "TEST",
@@ -87,6 +137,7 @@ export const DEMO_ACCOUNT: AccountView = {
       rank: "Cadet",
       main: false,
       configured: false,
+      active: true,
     },
     {
       sid: "CORP",
@@ -94,6 +145,7 @@ export const DEMO_ACCOUNT: AccountView = {
       rank: "Junior Associate",
       main: false,
       configured: false,
+      active: true,
     },
   ],
 };

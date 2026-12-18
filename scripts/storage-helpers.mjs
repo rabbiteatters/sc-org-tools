@@ -8,7 +8,13 @@ const menuFor = (page, group) =>
 
 export async function openMenu(page, group) {
   const chip = categoryChip(page, group);
-  if ((await chip.getAttribute("aria-expanded")) !== "true") await chip.click();
+  // Sub-menus open on hover; caret click is the touch fallback.
+  if ((await chip.getAttribute("aria-expanded")) !== "true") {
+    await chip.hover();
+    if ((await chip.getAttribute("aria-expanded")) !== "true") {
+      await categoryBar(page).getByTestId(`category-caret-${group}`).click();
+    }
+  }
   await menuFor(page, group).waitFor();
   return menuFor(page, group);
 }

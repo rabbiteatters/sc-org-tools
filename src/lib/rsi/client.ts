@@ -1,15 +1,21 @@
+import { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 import { takeToken } from "@/lib/rate-limit";
 import {
   HANDLE_PATTERN,
   SID_PATTERN,
   looksBlocked,
   parseOrgMembers,
+  parseOrgPage,
   parseOrganizations,
   parseProfile,
   type RsiMainOrg,
+  type RsiOrgMember,
   type RsiOrgMembership,
+  type RsiOrgPage,
   type RsiProfile,
 } from "./parse";
+
+export { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 
 const TIMEOUT_MS = 10_000;
 const PROFILE_TTL_MS = 5 * 60_000;
@@ -55,6 +61,11 @@ type Cached<T> = { value: RsiResult<T>; expires: number };
 const profileCache = new Map<string, Cached<RsiProfile>>();
 const memberCache = new Map<string, Cached<MemberLookup>>();
 const organizationsCache = new Map<string, Cached<RsiOrgMembership[]>>();
+const orgPageCache = new Map<string, Cached<RsiOrgPage>>();
+const orgRosterPreviewCache = new Map<
+  string,
+  Cached<{ members: RsiOrgMember[]; totalRows: number | null }>
+>();
 
 function remember<T>(
   cache: Map<string, Cached<T>>,
@@ -139,6 +150,52 @@ export async function fetchProfile(
 
 type MemberLookup = { found: boolean; rank: string | null };
 
+type OrgMembersPage = {
+  members: ReturnType<typeof parseOrgMembers>;
+  totalRows: number | null;
+};
+
+async function fetchOrgMembersPage(
+  sid: string,
+  options: { search?: string; page?: number; pagesize?: number },
+): Promise<RsiResult<OrgMembersPage>> {
+  const page = options.page ?? 1;
+  const pagesize = options.pagesize ?? 32;
+  const response = await rsiRequest("/api/orgs/getOrgMembers", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      symbol: sid,
+      search: options.search ?? "",
+      pagesize,
+      page,
+    }),
+  });
+  if (!response.ok) return fail(response.failure);
+  let body: {
+    success?: number;
+    data?: { html?: string; totalrows?: number } | null;
+  };
+  try {
+    body = JSON.parse(response.text);
+  } catch {
+    return fail("unavailable");
+  }
+  if (body.success !== 1 || !body.data || typeof body.data.html !== "string") {
+    return fail("unavailable");
+  }
+  return {
+    ok: true,
+    value: {
+      members: parseOrgMembers(body.data.html),
+      totalRows:
+        typeof body.data.totalrows === "number" && Number.isFinite(body.data.totalrows)
+          ? body.data.totalrows
+          : null,
+    },
+  };
+}
+
 /**
  * Looks the handle up in the organisation's public member list. Members who
  * redacted their membership are listed as blank rows, so they never match.
@@ -151,22 +208,9 @@ async function fetchOrgMember(
   const key = `${sid.toLowerCase()}:${handle.toLowerCase()}`;
   const hit = memberCache.get(key);
   if (!fresh && hit && hit.expires > Date.now()) return hit.value;
-  const response = await rsiRequest("/api/orgs/getOrgMembers", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ symbol: sid, search: handle, pagesize: 32, page: 1 }),
-  });
-  if (!response.ok) return fail(response.failure);
-  let body: { success?: number; data?: { html?: string } | null };
-  try {
-    body = JSON.parse(response.text);
-  } catch {
-    return fail("unavailable");
-  }
-  if (body.success !== 1 || !body.data || typeof body.data.html !== "string") {
-    return fail("unavailable");
-  }
-  const match = parseOrgMembers(body.data.html).find(
+  const page = await fetchOrgMembersPage(sid, { search: handle, page: 1, pagesize: 32 });
+  if (!page.ok) return fail(page.failure);
+  const match = page.value.members.find(
     (member) => !member.hidden && member.nick.toLowerCase() === handle.toLowerCase(),
   );
   const result: RsiResult<MemberLookup> = {
@@ -176,6 +220,155 @@ async function fetchOrgMember(
   memberCache.set(key, { value: result, expires: Date.now() + MEMBER_TTL_MS });
   if (memberCache.size > 500) memberCache.delete(memberCache.keys().next().value as string);
   return result;
+}
+
+const ALL_MEMBERS_TTL_MS = MEMBER_TTL_MS;
+const allMembersCache = new Map<string, Cached<ReturnType<typeof parseOrgMembers>>>();
+
+/**
+ * Public organisation profile page (`/orgs/{SID}`): name, count, intro, tabs.
+ */
+export async function fetchOrgPage(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiOrgPage>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = orgPageCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const response = await rsiRequest(`/orgs/${encodeURIComponent(key)}`);
+  if (!response.ok) {
+    const result = fail<RsiOrgPage>(response.failure);
+    remember(orgPageCache, key, result);
+    return result;
+  }
+  const page = parseOrgPage(response.text);
+  if (!page.sid && !page.name) {
+    const result = fail<RsiOrgPage>("not_found");
+    remember(orgPageCache, key, result);
+    return result;
+  }
+  if (!page.sid) page.sid = key;
+  const result: RsiResult<RsiOrgPage> = { ok: true, value: page };
+  remember(orgPageCache, key, result);
+  return result;
+}
+
+/**
+ * Best-effort RSI org logos for a set of SIDs (uses the org-page cache).
+ * Missing / failed lookups are omitted — callers should fall back to initials.
+ */
+export async function fetchOrgLogoMap(
+  sids: string[],
+): Promise<Record<string, string>> {
+  const unique = [
+    ...new Set(
+      sids
+        .map((sid) => sid.trim().toUpperCase())
+        .filter((sid) => SID_PATTERN.test(sid)),
+    ),
+  ];
+  if (!unique.length) return {};
+
+  const logos: Record<string, string> = {};
+  await Promise.all(
+    unique.map(async (sid) => {
+      const page = await fetchOrgPage(sid);
+      if (page.ok && page.value.logoUrl) logos[sid] = page.value.logoUrl;
+    }),
+  );
+  return logos;
+}
+
+/**
+ * First page of the public member roster (for hub previews — not the full scrape).
+ */
+export async function fetchOrgMembersPreview(
+  sid: string,
+  options: { fresh?: boolean; pagesize?: number } = {},
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = orgRosterPreviewCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+  const page = await fetchOrgMembersPage(sid, {
+    search: "",
+    page: 1,
+    pagesize: options.pagesize ?? 32,
+  });
+  if (!page.ok) return fail(page.failure);
+  const result: RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }> = {
+    ok: true,
+    value: page.value,
+  };
+  orgRosterPreviewCache.set(key, {
+    value: result,
+    expires: Date.now() + MEMBER_TTL_MS,
+  });
+  if (orgRosterPreviewCache.size > 100) {
+    orgRosterPreviewCache.delete(orgRosterPreviewCache.keys().next().value as string);
+  }
+  return result;
+}
+
+/** RSI getOrgMembers is fixed at 32 rows per page (pagesize>32 is ignored). */
+const ORG_MEMBERS_PAGE_SIZE = 32;
+/** Safety ceiling (~64k rows). Stop earlier via short/empty page or totalrows. */
+const ORG_MEMBERS_MAX_PAGES = 2000;
+
+async function scrapeAllOrgMemberPages(
+  sid: string,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  const all: RsiOrgMember[] = [];
+  let totalRows: number | null = null;
+  let page = 1;
+  for (;;) {
+    const result = await fetchOrgMembersPage(sid, {
+      search: "",
+      page,
+      pagesize: ORG_MEMBERS_PAGE_SIZE,
+    });
+    if (!result.ok) {
+      if (page === 1) return fail(result.failure);
+      break;
+    }
+    if (totalRows == null) totalRows = result.value.totalRows;
+    // Past the last page RSI still returns success with empty html.
+    if (result.value.members.length === 0) break;
+    all.push(...result.value.members);
+    if (result.value.members.length < ORG_MEMBERS_PAGE_SIZE) break;
+    if (totalRows !== null && all.length >= totalRows) break;
+    page += 1;
+    if (page > ORG_MEMBERS_MAX_PAGES) break;
+  }
+  return { ok: true, value: { members: all, totalRows } };
+}
+
+/**
+ * Full public member roster for an org (paginated RSI getOrgMembers).
+ * Used when initializing an org in the app.
+ */
+export async function fetchAllOrgMembers(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<ReturnType<typeof parseOrgMembers>>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = allMembersCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+
+  const scraped = await scrapeAllOrgMemberPages(key);
+  if (!scraped.ok) return scraped;
+
+  const value: RsiResult<ReturnType<typeof parseOrgMembers>> = {
+    ok: true,
+    value: scraped.value.members,
+  };
+  allMembersCache.set(key, { value, expires: Date.now() + ALL_MEMBERS_TTL_MS });
+  if (allMembersCache.size > 100) {
+    allMembersCache.delete(allMembersCache.keys().next().value as string);
+  }
+  return value;
 }
 
 export type OrgCheck =
@@ -277,9 +470,169 @@ export function bioHasCode(bio: string | null, code: string): boolean {
   return squash(bio).includes(squash(code));
 }
 
+/** Cadence for successful RSI profile / org-list cache entries. */
+export const RSI_SUCCESS_TTL_MS = PROFILE_TTL_MS;
+
+type OrgHubBundle = {
+  page: RsiOrgPage | null;
+  pageError: string | null;
+  members: RsiOrgMember[];
+  totalRows: number | null;
+  rosterError: string | null;
+};
+
+type OrgHubCacheEntry = {
+  bundle: OrgHubBundle;
+  fetchedAt: number;
+  expires: number;
+};
+
+/** Bump when hub roster scrape semantics change so stale partial caches are dropped. */
+const ORG_HUB_CACHE_VERSION = 2;
+const orgHubCache = new Map<string, OrgHubCacheEntry>();
+
+function orgHubCacheKey(sid: string): string {
+  return `${sid.toUpperCase()}:v${ORG_HUB_CACHE_VERSION}`;
+}
+
+export type OrgHubFetchResult = OrgHubBundle & {
+  fetchedAt: number | null;
+  fromCache: boolean;
+  canForceReload: boolean;
+  reloadAvailableAt: number | null;
+  /** True when `fresh` was requested before the 30‑minute cooldown elapsed. */
+  reloadBlocked: boolean;
+};
+
+async function scrapeOrgRoster(
+  sid: string,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  // Same pagination as org init: RSI ignores pagesize>32; walk page=1..N.
+  return scrapeAllOrgMemberPages(sid);
+}
+
+async function loadOrgHubBundle(sid: string): Promise<OrgHubBundle> {
+  const [pageResult, rosterResult] = await Promise.all([
+    fetchOrgPage(sid, { fresh: true }),
+    scrapeOrgRoster(sid),
+  ]);
+  return {
+    page: pageResult.ok ? pageResult.value : null,
+    pageError: pageResult.ok ? null : pageResult.message,
+    members: rosterResult.ok ? rosterResult.value.members : [],
+    totalRows: rosterResult.ok
+      ? (rosterResult.value.totalRows ?? rosterResult.value.members.length)
+      : null,
+    rosterError: rosterResult.ok ? null : rosterResult.message,
+  };
+}
+
+function hubMeta(
+  entry: OrgHubCacheEntry | null,
+  options: { fromCache: boolean; reloadBlocked?: boolean },
+): OrgHubFetchResult {
+  const now = Date.now();
+  if (!entry) {
+    return {
+      page: null,
+      pageError: null,
+      members: [],
+      totalRows: null,
+      rosterError: null,
+      fetchedAt: null,
+      fromCache: false,
+      canForceReload: true,
+      reloadAvailableAt: null,
+      reloadBlocked: false,
+    };
+  }
+  const reloadAvailableAt = entry.fetchedAt + ORG_HUB_TTL_MS;
+  const canForceReload = now >= reloadAvailableAt;
+  return {
+    ...entry.bundle,
+    fetchedAt: entry.fetchedAt,
+    fromCache: options.fromCache,
+    canForceReload,
+    reloadAvailableAt: canForceReload ? null : reloadAvailableAt,
+    reloadBlocked: Boolean(options.reloadBlocked),
+  };
+}
+
+/**
+ * Org hub snapshot: RSI org page + public member roster, cached for 30 minutes.
+ * Pass `fresh: true` to force a reload — rejected until the cooldown elapses,
+ * unless `bypassCooldown` (app owner / server admin).
+ */
+export async function fetchOrgHub(
+  sid: string,
+  options: { fresh?: boolean; bypassCooldown?: boolean } = {},
+): Promise<OrgHubFetchResult> {
+  if (!SID_PATTERN.test(sid)) {
+    return {
+      page: null,
+      pageError: RSI_FAILURE_MESSAGES.not_found,
+      members: [],
+      totalRows: null,
+      rosterError: RSI_FAILURE_MESSAGES.not_found,
+      fetchedAt: null,
+      fromCache: false,
+      canForceReload: true,
+      reloadAvailableAt: null,
+      reloadBlocked: false,
+    };
+  }
+
+  const key = orgHubCacheKey(sid);
+  const now = Date.now();
+  const hit = orgHubCache.get(key);
+
+  if (hit && hit.expires > now) {
+    if (!options.fresh) return hubMeta(hit, { fromCache: true });
+    if (!options.bypassCooldown && now - hit.fetchedAt < ORG_HUB_TTL_MS) {
+      return hubMeta(hit, { fromCache: true, reloadBlocked: true });
+    }
+  }
+
+  const bundle = await loadOrgHubBundle(sid.toUpperCase());
+  const entry: OrgHubCacheEntry = {
+    bundle,
+    fetchedAt: Date.now(),
+    expires: Date.now() + ORG_HUB_TTL_MS,
+  };
+  orgHubCache.set(key, entry);
+  if (orgHubCache.size > 100) {
+    orgHubCache.delete(orgHubCache.keys().next().value as string);
+  }
+  return hubMeta(entry, { fromCache: false });
+}
+
+/** Peek hub cache timing without fetching (for UI cooldown). */
+export function peekOrgHubCache(sid: string): {
+  fetchedAt: number | null;
+  canForceReload: boolean;
+  reloadAvailableAt: number | null;
+} | null {
+  if (!SID_PATTERN.test(sid)) return null;
+  const hit = orgHubCache.get(orgHubCacheKey(sid));
+  if (!hit || hit.expires <= Date.now()) {
+    return { fetchedAt: null, canForceReload: true, reloadAvailableAt: null };
+  }
+  const reloadAvailableAt = hit.fetchedAt + ORG_HUB_TTL_MS;
+  const canForceReload = Date.now() >= reloadAvailableAt;
+  return {
+    fetchedAt: hit.fetchedAt,
+    canForceReload,
+    reloadAvailableAt: canForceReload ? null : reloadAvailableAt,
+  };
+}
+
 /** Test hook: forget cached RSI responses. */
 export function clearRsiCache(): void {
   profileCache.clear();
   memberCache.clear();
   organizationsCache.clear();
+  orgPageCache.clear();
+  orgRosterPreviewCache.clear();
+  allMembersCache.clear();
+  orgHubCache.clear();
 }

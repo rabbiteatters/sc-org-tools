@@ -1,8 +1,14 @@
 import { SID_PATTERN } from "@/lib/rsi/parse";
 import {
+  isTopTwoOrgRank,
+  type RankPermissionRow,
+} from "@/lib/auth/org-permissions";
+import {
   claimLandingHandle,
   getLandingAuth,
+  initLandingOrg,
   invalidateLandingOrgs,
+  saveLandingRankPermissions,
   setLandingOrgSid,
   signOutLandingDemo,
   unlinkHandle,
@@ -79,10 +85,163 @@ export async function recheckOrgAction(formData?: FormData): Promise<ActionResul
   };
 }
 
+export async function selectOrgAction(formData: FormData): Promise<ActionResult> {
+  const current = getLandingAuth();
+  if (!current.signedIn) return { ok: false, error: "Sign in with Discord first." };
+  if (!current.handleVerified || !current.rsiHandle) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const sid = String(formData.get("orgSid") ?? "")
+    .trim()
+    .toUpperCase();
+  if (!sid) {
+    setLandingOrgSid(null);
+    return { ok: true, notice: "Switched to personal mode." };
+  }
+  if (!SID_PATTERN.test(sid)) {
+    return { ok: false, error: "Choose a valid organisation SID." };
+  }
+  const hit = current.orgs.find((org) => org.sid.toUpperCase() === sid);
+  if (!hit) {
+    return {
+      ok: false,
+      error: `${current.rsiHandle} is not listed in ${sid} on RSI.`,
+    };
+  }
+  setLandingOrgSid(sid);
+  const appOrg = current.appOrgs[sid];
+  return {
+    ok: true,
+    notice: appOrg
+      ? `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}.`
+      : `Org view: ${sid}${hit.rank ? ` · ${hit.rank}` : ""}. Initialize it to load members and ranks.`,
+  };
+}
+
+export async function initOrgAction(formData?: FormData): Promise<ActionResult> {
+  const current = getLandingAuth();
+  if (!current.signedIn) return { ok: false, error: "Sign in with Discord first." };
+  if (!current.handleVerified || !current.rsiHandle) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const fromForm = formData ? String(formData.get("orgSid") ?? "").trim().toUpperCase() : "";
+  const sid = fromForm || current.orgSid?.trim().toUpperCase() || "";
+  if (!sid) return { ok: false, error: "Select an organisation first." };
+  const hit = current.orgs.find((org) => org.sid.toUpperCase() === sid);
+  if (!hit) {
+    return { ok: false, error: `You must be a member of ${sid} to initialize it.` };
+  }
+  const existing = current.appOrgs?.[sid];
+  if (existing) {
+    const rankNames = existing.rankPermissions.map((row) => row.rank);
+    if (!isTopTwoOrgRank(hit.rank, rankNames)) {
+      return {
+        ok: false,
+        error: "Only the highest two ranks (or the app owner) can change org configuration.",
+      };
+    }
+  }
+  if (current.orgSid?.toUpperCase() !== sid) {
+    setLandingOrgSid(sid);
+  }
+  // Preview: seed from the signed-in handle plus placeholder ranks from the list.
+  return fromLanding(
+    initLandingOrg(
+      sid,
+      [
+        {
+          rsiHandle: current.rsiHandle,
+          rank: hit.rank ?? "Member",
+          main: hit.main,
+        },
+        // Include a Director so leader permissions UI can be exercised in preview.
+        { rsiHandle: "Org_Director", rank: "Director", main: true },
+        { rsiHandle: "Org_Officer", rank: "Officer", main: false },
+        { rsiHandle: "Org_Recruit", rank: "Recruit", main: false },
+      ],
+      hit.name,
+    ),
+  );
+}
+
+export async function saveRankPermissionsAction(formData: FormData): Promise<ActionResult> {
+  const current = getLandingAuth();
+  const sid = current.orgSid?.trim().toUpperCase();
+  if (!sid) return { ok: false, error: "Select an organisation first." };
+  let ranks: RankPermissionRow[] = [];
+  try {
+    ranks = JSON.parse(String(formData.get("ranks") ?? "")) as RankPermissionRow[];
+  } catch {
+    return { ok: false, error: "Invalid rank permissions payload." };
+  }
+  return fromLanding(saveLandingRankPermissions(sid, ranks));
+}
+
 export async function unlinkHandleAction(): Promise<ActionResult> {
   return fromLanding(unlinkHandle());
 }
 
 export async function logoutAction(): Promise<ActionResult> {
   return fromLanding(signOutLandingDemo());
+}
+
+export type OrgSearchActionResult =
+  | {
+      ok: true;
+      hits: {
+        sid: string;
+        name: string | null;
+        rank: string | null;
+        main: boolean;
+        member: boolean;
+        configured: boolean;
+        memberCount: number | null;
+      }[];
+    }
+  | { ok: false; error: string };
+
+export async function searchOrgsAction(query: string): Promise<OrgSearchActionResult> {
+  const current = getLandingAuth();
+  if (!current.signedIn || !current.handleVerified) {
+    return { ok: false, error: "Verify your RSI handle first." };
+  }
+  const q = query.trim().toLowerCase();
+  if (!q) return { ok: true, hits: [] };
+  const upper = q.toUpperCase();
+  const hits = current.orgs
+    .filter(
+      (org) =>
+        org.sid.toUpperCase().includes(upper) ||
+        (org.name ?? "").toLowerCase().includes(q),
+    )
+    .map((org) => {
+      const app = current.appOrgs[org.sid.toUpperCase()];
+      return {
+        sid: org.sid,
+        name: org.name,
+        rank: org.rank,
+        main: org.main,
+        member: true,
+        configured: Boolean(app),
+        memberCount: app
+          ? app.members.filter((member) => !member.leftAt).length
+          : null,
+      };
+    });
+  // Exact SID not in memberships: still report set-up status from local app orgs.
+  if (hits.length === 0 && SID_PATTERN.test(upper)) {
+    const app = current.appOrgs[upper];
+    hits.push({
+      sid: upper,
+      name: app?.name ?? null,
+      rank: null,
+      main: false,
+      member: false,
+      configured: Boolean(app),
+      memberCount: app
+        ? app.members.filter((member) => !member.leftAt).length
+        : null,
+    });
+  }
+  return { ok: true, hits };
 }

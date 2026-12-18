@@ -11,7 +11,7 @@ const STATE_MAX_AGE_SECONDS = 600;
 /** Only same-site paths: never redirect off to a caller-supplied URL. */
 function safeNext(value: string | null): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return "/account";
+    return "/home";
   }
   return value;
 }
@@ -19,7 +19,7 @@ function safeNext(value: string | null): string {
 export async function GET(request: Request) {
   const config = authConfig();
   if (!config) {
-    return NextResponse.redirect(new URL("/account?auth=not_configured", request.url));
+    return NextResponse.redirect(new URL("/profile?auth=not_configured", request.url));
   }
   const state = randomBytes(24).toString("base64url");
   const next = safeNext(new URL(request.url).searchParams.get("next"));

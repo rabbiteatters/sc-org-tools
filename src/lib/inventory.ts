@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { currentVisibilityContext, visibilityWhere } from "./auth/visibility";
 
 export type InventoryRow = {
   material_name: string;
@@ -8,17 +9,37 @@ export type InventoryRow = {
 };
 
 export async function listInventory(): Promise<InventoryRow[]> {
+  const ctx = await currentVisibilityContext();
+  const mining = visibilityWhere("m", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+    }, 1);
+  const stock = visibilityWhere("s", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+  }, mining.next);
+  const craftStart = stock.next;
+  // Craft usage is visible when the parent craft_completions row is.
+  const craftVis = visibilityWhere("c", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+  }, craftStart);
+
   return sql<InventoryRow>(
     `with moves as (
-       select lower(material_name) as material_key, material_name,
-              quantity::float as logged, 0::float as used
-       from mining_entries
+       select lower(m.material_name) as material_key, m.material_name,
+              m.quantity::float as logged, 0::float as used
+       from mining_entries m
+       where ${mining.clause}
        union all
-       select lower(item_name), item_name, quantity::float, 0::float
-       from stock_items
+       select lower(s.item_name), s.item_name, s.quantity::float, 0::float
+       from stock_items s
+       where ${stock.clause}
        union all
-       select lower(material_name), material_name, 0::float, quantity_used::float
-       from craft_material_usage
+       select lower(u.material_name), u.material_name, 0::float, u.quantity_used::float
+       from craft_material_usage u
+       join craft_completions c on c.id = u.craft_id
+       where ${craftVis.clause}
      )
      select min(material_name) as material_name,
             coalesce(sum(logged), 0)::float as mined_quantity,
@@ -27,6 +48,7 @@ export async function listInventory(): Promise<InventoryRow[]> {
      from moves
      group by material_key
      order by available_quantity desc, material_name asc`,
+    [...mining.params, ...stock.params, ...craftVis.params],
   );
 }
 

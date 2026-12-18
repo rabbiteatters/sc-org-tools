@@ -659,6 +659,128 @@
   gap: var(--space-2);
 }
 
+.entry-dialog-backdrop:has(.add-item-dialog) {
+  align-items: center;
+  padding: 1.25rem;
+}
+
+.add-item-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(48rem, 100%);
+  /* Fill the viewport so the list region gets real height under fixed filters. */
+  height: calc(100dvh - 2.5rem);
+  max-height: calc(100dvh - 2.5rem);
+  min-height: 0;
+  /* Clip to viewport; list/form scroll below fixed filters. */
+  overflow: hidden;
+}
+
+.add-item-dialog > .entry-dialog-head {
+  flex: none;
+  z-index: 3;
+  margin: calc(-1 * var(--space-4));
+  margin-bottom: 0;
+  padding: var(--space-4);
+  padding-bottom: var(--space-3);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Search + categories stay above the scroll region. */
+.add-item-browse-filters {
+  flex: none;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.add-item-dialog-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.add-item-browse-results,
+.add-item-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+
+.add-item-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.add-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+}
+
+.add-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.add-item-row:hover,
+.add-item-row:focus-visible {
+  background: var(--surface-hover, color-mix(in srgb, var(--accent) 12%, transparent));
+  outline: none;
+}
+
+.add-item-row-name {
+  font-weight: 600;
+}
+
+.add-item-custom {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface);
+}
+
+.add-item-quality-head {
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.add-item-quality-toggle-wrap {
+  display: grid;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.add-item-quality-toggle-wrap .stock-seg {
+  flex-wrap: wrap;
+}
+
 .entry-delete-summary {
   display: grid;
   gap: var(--space-2);

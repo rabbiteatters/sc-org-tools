@@ -23,6 +23,8 @@ type MiningViewProps = {
   locations: LocationOption[];
   /** Org base location, the default refinery for refining. */
   baseLocation: string | null;
+  /** When set (org-prefixed route), new entries default to shared with this org. */
+  viewOrgSid?: string | null;
 };
 
 export function MiningView({
@@ -32,6 +34,7 @@ export function MiningView({
   oreQuality,
   locations,
   baseLocation,
+  viewOrgSid = null,
 }: MiningViewProps) {
   return (
     <MiningSearchProvider>
@@ -63,6 +66,7 @@ export function MiningView({
               minables={minables}
               oreQuality={oreQuality}
               locations={locations}
+              selectedOrgSid={viewOrgSid}
             />
           </Panel>
         }

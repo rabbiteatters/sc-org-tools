@@ -2,7 +2,7 @@ import { getAccountState } from "@/lib/auth/accounts";
 
 export const dynamic = "force-dynamic";
 
-/** Light session summary for the nav menu. No codes, no Discord tokens. */
+/** Light session summary for the nav menu and org selector. No codes, no Discord tokens. */
 export async function GET() {
   const state = await getAccountState();
   const account = state.account;
@@ -14,9 +14,12 @@ export async function GET() {
             // username kept for older clients; UI displays rsiHandle when set.
             username: account.rsiHandle ?? account.globalName ?? account.username,
             avatarUrl: account.avatarUrl,
+            rsiAvatarUrl: account.rsiAvatarUrl ?? null,
             rsiHandle: account.rsiHandle,
             handleVerified: account.handleVerified,
             orgMember: account.orgMember,
+            selectedOrgSid: account.selectedOrgSid ?? null,
+            orgs: account.orgs ?? [],
           }
         : null,
     },

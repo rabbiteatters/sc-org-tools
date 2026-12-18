@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter } from "@/lib/use-router";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { completeCraftAction } from "@/app/craft-actions";
 import { RecipeSelector } from "@/components/recipe-selector";
+import { VisibilityFields } from "@/components/visibility-fields";
 import type {
   Blueprint,
   BlueprintMaterial,
@@ -11,10 +12,15 @@ import type {
 } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import { MaterialBadges } from "@/components/form-split";
+import type { AccountOrg } from "@/lib/auth/account-types";
+import { orgSidFromPathname } from "@/lib/app-paths";
+import { useRouter } from "@/lib/use-router";
 
 type CraftPlannerProps = {
   catalog: CraftCatalogPayload;
   availableByMaterial: Record<string, number>;
+  orgs?: AccountOrg[];
+  selectedOrgSid?: string | null;
 };
 
 function formatQty(value: number): string {
@@ -24,8 +30,13 @@ function formatQty(value: number): string {
 export function CraftPlanner({
   catalog,
   availableByMaterial,
+  orgs = [],
+  selectedOrgSid: selectedOrgSidProp = null,
 }: CraftPlannerProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const viewOrg = orgSidFromPathname(pathname);
+  const selectedOrgSid = viewOrg ?? selectedOrgSidProp ?? null;
   const blueprints = catalog.recipes;
   const [blueprintId, setBlueprintId] = useState(blueprints[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
@@ -66,10 +77,10 @@ export function CraftPlanner({
     materials.length > 0 &&
     materials.every((m) => m.missing === 0);
 
-  function handleComplete() {
+  function handleComplete(form: HTMLFormElement) {
     if (!selected) return;
     setError(null);
-    const formData = new FormData();
+    const formData = new FormData(form);
     formData.set("blueprintId", selected.id);
     formData.set("quantity", String(quantity));
     formData.set("notes", notes);
@@ -93,7 +104,13 @@ export function CraftPlanner({
   }
 
   return (
-    <div className="craft-planner">
+    <form
+      className="craft-planner"
+      onSubmit={(event) => {
+        event.preventDefault();
+        handleComplete(event.currentTarget);
+      }}
+    >
       <p className={`catalog-status catalog-status-${catalog.source}`} role="status">
         Recipes: Star Citizen Wiki · {catalog.source} · {catalog.counts.wikelo}{" "}
         Wikelo · {catalog.counts.blueprints} blueprints ·{" "}
@@ -171,14 +188,15 @@ export function CraftPlanner({
         </table>
       </div>
 
+      <VisibilityFields orgs={orgs} selectedOrgSid={selectedOrgSid} />
+
       {error ? <p className="form-error">{error}</p> : null}
 
       <div className="form-actions">
         <button
-          type="button"
+          type="submit"
           className="btn-primary"
           disabled={!canCraft || pending}
-          onClick={handleComplete}
         >
           {pending ? "Recording…" : "Mark crafted / complete"}
         </button>
@@ -188,6 +206,6 @@ export function CraftPlanner({
           </p>
         ) : null}
       </div>
-    </div>
+    </form>
   );
 }

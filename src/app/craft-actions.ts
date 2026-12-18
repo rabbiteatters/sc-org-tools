@@ -21,7 +21,15 @@ export async function completeCraftAction(
     const blueprintId = String(formData.get("blueprintId") ?? "");
     const quantity = Number(formData.get("quantity"));
     const notes = String(formData.get("notes") ?? "");
-    await completeCraft({ blueprintId, quantity, notes });
+    const { visibilityFromForm } = await import("@/lib/auth/visibility");
+    const visibility = visibilityFromForm(formData);
+    await completeCraft({
+      blueprintId,
+      quantity,
+      notes,
+      visibility: visibility.visibility,
+      sharedOrgSids: visibility.sharedOrgSids,
+    });
     revalidatePath(paths.mining);
     revalidatePath(paths.craft);
     return { ok: true };

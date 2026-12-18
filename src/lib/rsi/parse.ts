@@ -20,6 +20,8 @@ export type RsiMainOrg = {
 export type RsiProfile = {
   handle: string | null;
   bio: string | null;
+  /** Citizen profile thumbnail URL from the public RSI page, when present. */
+  imageUrl: string | null;
   mainOrg: RsiMainOrg | null;
 };
 
@@ -36,10 +38,40 @@ export type RsiOrgMembership = {
 export type RsiOrgMember = {
   nick: string;
   rank: string | null;
+  /**
+   * RSI `rank.level` (0–5). Scraped from `.stars` width on the member card
+   * (`20%` per level) or legacy `.ranking-stars` pixel width (`14px` per level).
+   */
+  rankLevel: number | null;
   visibility: string;
   hidden: boolean;
   main: boolean;
 };
+
+/**
+ * Reads RSI rank.level from member-card star markup.
+ * Live pages use `<span class="stars" style="width: N%;">` (N = level × 20).
+ * Older templates used `ranking-stars` width in px (level × 14).
+ */
+export function parseRankStarLevel(fragment: string): number | null {
+  const percent = fragment.match(
+    /class="stars"[^>]*style="[^"]*width:\s*([\d.]+)\s*%/i,
+  );
+  if (percent) {
+    const level = Math.round(Number(percent[1]) / 20);
+    if (!Number.isFinite(level)) return null;
+    return Math.max(0, Math.min(5, level));
+  }
+  const pixels = fragment.match(
+    /ranking-stars[^>]*style="[^"]*width:\s*([\d.]+)\s*px/i,
+  );
+  if (pixels) {
+    const level = Math.round(Number(pixels[1]) / 14);
+    if (!Number.isFinite(level)) return null;
+    return Math.max(0, Math.min(5, level));
+  }
+  return null;
+}
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -120,11 +152,27 @@ function parseMainOrg(html: string): RsiMainOrg | null {
   };
 }
 
+function parseProfileImage(html: string): string | null {
+  const left =
+    html.match(/<div class="profile left-col">([\s\S]*?)<div class="main-org/i)?.[1] ??
+    html;
+  const thumb = left.match(
+    /<div class="thumb"[^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/i,
+  );
+  const src = thumb?.[1]?.trim();
+  if (!src) return null;
+  if (src.startsWith("//")) return `https:${src}`;
+  if (src.startsWith("/")) return `https://robertsspaceindustries.com${src}`;
+  if (/^https?:\/\//i.test(src)) return src;
+  return null;
+}
+
 export function parseProfile(html: string): RsiProfile {
   const info = html.match(/<div class="profile left-col">([\s\S]*?)<div class="main-org/i);
   return {
     handle: labelled(info ? info[1] : html, /Handle name/),
     bio: parseBio(html),
+    imageUrl: parseProfileImage(html),
     mainOrg: parseMainOrg(html),
   };
 }
@@ -172,12 +220,97 @@ export function parseOrgMembers(html: string): RsiOrgMember[] {
     members.push({
       nick: nick ? htmlToText(nick[1]) : "",
       rank: rank ? htmlToText(rank[1]) || null : null,
+      rankLevel: parseRankStarLevel(item),
       visibility,
       hidden: visibility !== "V",
       main: /\borg-main\b/.test(item.slice(0, 200)),
     });
   }
   return members;
+}
+
+/** Public organisation profile page (`/orgs/{SID}`). */
+export type RsiOrgPage = {
+  sid: string | null;
+  name: string | null;
+  memberCount: number | null;
+  model: string | null;
+  commitment: string | null;
+  focus: string[];
+  logoUrl: string | null;
+  /** Short intro under Description. */
+  introText: string | null;
+  historyText: string | null;
+  manifestoText: string | null;
+  charterText: string | null;
+};
+
+function absoluteRsiUrl(src: string | null | undefined): string | null {
+  const raw = src?.trim();
+  if (!raw) return null;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (raw.startsWith("/")) return `https://robertsspaceindustries.com${raw}`;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return null;
+}
+
+function tabText(html: string, tabId: string): string | null {
+  const block = html.match(
+    new RegExp(
+      `<div class="content-tab[^"]*" id="${tabId}">[\\s\\S]*?<div class="markitup-text">([\\s\\S]*?)<\\/div>`,
+      "i",
+    ),
+  );
+  const text = block ? htmlToText(block[1]) : "";
+  return text || null;
+}
+
+/** Parses `/orgs/{SID}` public organisation profile markup. */
+export function parseOrgPage(html: string): RsiOrgPage {
+  const orgStart = html.search(/<div id="organization"/i);
+  const orgBlock = orgStart >= 0 ? html.slice(orgStart) : html;
+  const heading = orgBlock.match(/<div class="heading[^"]*">([\s\S]*?)<hr\s*\/?>/i)?.[1] ?? orgBlock;
+  const title = heading.match(/<h1>([\s\S]*?)<\/h1>/i);
+  const symbol = title?.[1]?.match(/<span class="symbol">([\s\S]*?)<\/span>/i);
+  const sid = symbol ? htmlToText(symbol[1]).toUpperCase() || null : null;
+  let name: string | null = null;
+  if (title) {
+    const raw = htmlToText(title[1].replace(/<span class="symbol">[\s\S]*?<\/span>/i, ""));
+    name = raw.replace(/\s*\/\s*$/, "").trim() || null;
+  }
+  const countRaw = heading.match(/<span class="count">([\s\S]*?)<\/span>/i);
+  const countDigits = countRaw ? htmlToText(countRaw[1]).replace(/[^\d]/g, "") : "";
+  const memberCount = countDigits ? Number(countDigits) : null;
+  const model = heading.match(/<li class="model">([\s\S]*?)<\/li>/i);
+  const commitment = heading.match(/<li class="commitment">([\s\S]*?)<\/li>/i);
+  const focus: string[] = [];
+  for (const focusItem of heading.matchAll(
+    /<li class="(?:primary|secondary)[^"]*"[\s\S]*?<img[^>]+alt=["']([^"']+)["']/gi,
+  )) {
+    const label = focusItem[1]?.trim();
+    if (label) focus.push(label);
+  }
+  const logo = heading.match(
+    /<div class="logo[^"]*">[\s\S]*?<img[^>]+src=["']([^"']+)["']/i,
+  );
+  const intro =
+    orgBlock.match(
+      /<div class="content join-us[\s\S]*?<div class="body markitup-text">([\s\S]*?)<\/div>/i,
+    ) ??
+    orgBlock.match(/<div class="body markitup-text">([\s\S]*?)<\/div>/i);
+  return {
+    sid,
+    name,
+    memberCount: Number.isFinite(memberCount) ? memberCount : null,
+    model: model ? htmlToText(model[1]) || null : null,
+    commitment: commitment ? htmlToText(commitment[1]) || null : null,
+    focus,
+    logoUrl: absoluteRsiUrl(logo?.[1]),
+    introText: intro ? htmlToText(intro[1]) || null : null,
+    historyText: tabText(orgBlock, "tab-history"),
+    manifestoText: tabText(orgBlock, "tab-manifesto"),
+    charterText: tabText(orgBlock, "tab-charter"),
+  };
 }
 
 /** Cloudflare and similar challenge pages come back as HTML with a 200/403/503. */

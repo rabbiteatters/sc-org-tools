@@ -73,10 +73,14 @@ You do **not** need `config.yml` or a `<uuid>.json` for this path.
 
 `cert.pem` (from `tunnel login`) is **not** the same as the tunnel credentials JSON.
 
-## 4. Smoke test
+## 4. Database (accounts / RSI verification)
+
+Without `DATABASE_URL`, production uses embedded PGlite on disk (`PGLITE_DATA_DIR`, default `./data/pglite` under the app working directory). That keeps Discord-linked RSI handles across `systemctl restart`. Prefer Postgres + `DATABASE_URL` when you can. Ensure the service user can write the data directory.
+
+## 5. Smoke test
 
 - https://sc-org-tools.rabbiteatter.app loads  
-- Discord sign-in returns to that host  
+- Discord sign-in → claim/verify RSI handle → restart app → handle still on Profile / session  
 - `http://YOUR_PUBLIC_IP:3100` fails from the internet  
 
 ## Files in this folder

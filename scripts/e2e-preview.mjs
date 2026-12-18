@@ -90,17 +90,13 @@ try {
   await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
   await page.getByTestId("landing-preview-note").waitFor();
 
-  // Without Discord, opening tools requires an organisation name.
+  // Without Discord, Try preview opens personal mode (no org required).
   await page.getByTestId("landing-enter-preview").click();
-  await page.getByTestId("landing-guest-org").waitFor();
-  await page.getByTestId("landing-org-input").fill("CORP");
-  await page.getByTestId("landing-guest-open").click();
-  await page.waitForURL(/\/preview\/?$/);
-  await page.getByTestId("preview-guest-org").waitFor();
-  if (!/CORP/.test(await page.getByTestId("preview-guest-org").innerText())) {
-    throw new Error("Guest preview should show the organisation name");
+  await page.waitForURL(/\/home\/?$/);
+  if (await page.getByTestId("preview-guest-org").count()) {
+    throw new Error("Personal preview should not show a guest org badge");
   }
-  step("guest-org-to-preview");
+  step("guest-personal-to-home");
 
   // With Discord, verify is handle-only (no org field).
   await page.goto(`${site}/`, { waitUntil: "networkidle" });
@@ -125,11 +121,11 @@ try {
     throw new Error("Landing should show org count loaded from the verified handle");
   }
   await page.getByTestId("landing-enter-tools").click();
-  await page.waitForURL(/\/preview\/?$/);
+  await page.waitForURL(/\/home\/?$/);
   if (await page.getByTestId("preview-guest-org").count()) {
     throw new Error("Discord session should not show the guest org badge");
   }
-  step("landing-to-preview");
+  step("landing-to-home");
 
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
@@ -540,17 +536,21 @@ try {
     throw new Error("Nav should show the RSI handle as the account name");
   }
   await page.getByTestId("account-menu").click();
-  await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Profile", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account identity should be the RSI handle");
   }
-  const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
-  if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
-    throw new Error(`Account should show the landing login handle: ${demoHandle}`);
+  if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
+    throw new Error("Account should show the landing login handle");
   }
-  if (!/handle verified|org member|orgs loaded/i.test(await page.getByTestId("org-status").innerText())) {
-    throw new Error("Account should show verified status from landing verify");
+  const profileTag = page.getByTestId("account-identity").getByTestId("account-verify-tag");
+  const verifyTag = await profileTag.innerText();
+  if (!/verified/i.test(verifyTag) || /unverified/i.test(verifyTag)) {
+    throw new Error(`Account should show verified tag: ${verifyTag}`);
+  }
+  if (!(await profileTag.getAttribute("class"))?.includes("badge-verified")) {
+    throw new Error("Profile verified tag should use badge-verified");
   }
   await page.getByTestId("account-org-list").waitFor();
   await page.getByTestId("account-org-TESTORG").waitFor();
@@ -561,11 +561,22 @@ try {
   if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
     throw new Error("Orgs not set up for the app should be muted");
   }
+  const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
+  if (lastChecked === "never") {
+    throw new Error("Last checked must show a real timestamp when orgs are listed");
+  }
+  await page.getByTestId("org-select").selectOption("TESTORG");
+  await page.getByTestId("set-default-org").click();
+  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
+  }
+  // Init belongs on `/org` manage, not the static profile preview.
+  if (await page.getByTestId("init-org").count()) {
+    throw new Error("User profile must not show org Init (manage-only)");
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();

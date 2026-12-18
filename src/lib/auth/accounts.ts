@@ -7,7 +7,10 @@ import {
   configuredOrgSid,
   configuredOrgSids,
   fetchCitizenOrganizations,
+  fetchProfile,
+  RSI_SUCCESS_TTL_MS,
 } from "@/lib/rsi/client";
+import type { RsiOrgMembership } from "@/lib/rsi/parse";
 import type {
   AccountOrg,
   AccountState,
@@ -16,6 +19,14 @@ import type {
   OrgStatus,
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
+import { isAppOwner } from "./app-owner";
+import {
+  canEditOrgManageConfig,
+  getAppOrg,
+  getRankPermissions,
+  listInitializedSids,
+  permissionsForRank,
+} from "./orgs";
 
 export type AccountRow = {
   id: string;
@@ -33,12 +44,15 @@ export type AccountRow = {
   org_status: OrgStatus | null;
   org_checked_at: string | null;
   org_rank: string | null;
+  selected_org_sid: string | null;
+  last_login_at: string;
+  previous_login_at: string | null;
 };
 
 const COLUMNS = `id, discord_id, discord_username, discord_global_name, avatar,
   guild_member, discord_roles, rsi_handle, verification_code,
   verification_issued_at, handle_verified_at, org_member, org_status,
-  org_checked_at, org_rank`;
+  org_checked_at, org_rank, selected_org_sid, last_login_at, previous_login_at`;
 
 export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
@@ -71,6 +85,7 @@ export async function upsertLogin(
        avatar = excluded.avatar,
        guild_member = excluded.guild_member,
        discord_roles = excluded.discord_roles,
+       previous_login_at = member_accounts.last_login_at,
        last_login_at = now(),
        updated_at = now()
      returning ${COLUMNS}`,
@@ -92,6 +107,37 @@ export function isStale(checkedAt: string | null, now = Date.now()): boolean {
   return now - new Date(checkedAt).getTime() > orgCheckMaxAgeHours() * 3_600_000;
 }
 
+/** True when the RSI success-cache window has elapsed (periodic recheck). */
+export function needsOrgListRefresh(checkedAt: string | null, now = Date.now()): boolean {
+  if (!checkedAt) return true;
+  const age = now - new Date(checkedAt).getTime();
+  return Number.isNaN(age) || age < 0 || age >= RSI_SUCCESS_TTL_MS;
+}
+
+/** Selected org for org-view mode. Null means personal mode (no org required). */
+export function activeOrgSid(row: Pick<AccountRow, "selected_org_sid">): string | null {
+  return row.selected_org_sid?.trim().toUpperCase() || null;
+}
+
+/**
+ * Which of these RSI handles already have a verified account in this app
+ * (case-insensitive). Returns lowercased handles.
+ */
+export async function verifiedRsiHandles(handles: string[]): Promise<Set<string>> {
+  const unique = [
+    ...new Set(handles.map((handle) => handle.trim().toLowerCase()).filter(Boolean)),
+  ];
+  if (!unique.length) return new Set();
+  const placeholders = unique.map((_, index) => `$${index + 1}`).join(", ");
+  const rows = await sql<{ rsi_handle: string }>(
+    `select rsi_handle from member_accounts
+     where handle_verified_at is not null
+       and lower(rsi_handle) in (${placeholders})`,
+    unique,
+  );
+  return new Set(rows.map((row) => row.rsi_handle.toLowerCase()));
+}
+
 export function toView(row: AccountRow): AccountView {
   const pending = !row.handle_verified_at && row.rsi_handle && row.verification_code;
   return {
@@ -108,14 +154,91 @@ export function toView(row: AccountRow): AccountView {
     orgRank: row.org_rank,
     orgCheckedAt: row.org_checked_at,
     orgStale: isStale(row.org_checked_at),
+    selectedOrgSid: row.selected_org_sid,
+    lastLoginAt: row.last_login_at,
+    previousLoginAt: row.previous_login_at,
+    accountKind: "discord",
   };
 }
 
-async function orgsForHandle(handle: string): Promise<AccountOrg[]> {
-  const configured = new Set(configuredOrgSids());
-  const result = await fetchCitizenOrganizations(handle);
-  if (!result.ok) return [];
-  return result.value
+function membershipFromList(
+  orgs: RsiOrgMembership[],
+  sid: string | null,
+): { orgMember: boolean; orgStatus: OrgStatus | null; orgRank: string | null } {
+  if (!sid) {
+    if (!orgs.some((org) => org.sid)) {
+      return { orgMember: false, orgStatus: null, orgRank: null };
+    }
+    const main = orgs.find((org) => org.main && org.sid) ?? orgs.find((org) => org.sid);
+    return {
+      orgMember: true,
+      orgStatus: "member",
+      orgRank: main?.rank ?? null,
+    };
+  }
+  const hit = orgs.find(
+    (org) => org.sid && org.sid.toUpperCase() === sid.toUpperCase() && !org.hidden,
+  );
+  if (hit) {
+    return { orgMember: true, orgStatus: "member", orgRank: hit.rank };
+  }
+  const hidden = orgs.some((org) => org.hidden && org.main);
+  if (hidden) return { orgMember: false, orgStatus: "hidden", orgRank: null };
+  return { orgMember: false, orgStatus: "not_member", orgRank: null };
+}
+
+/**
+ * Persist a successful org-list fetch: stamp last-checked, refresh membership
+ * against the selected/configured SID, and clear selection if the user left.
+ */
+export async function applyOrgListCheck(
+  row: AccountRow,
+  orgs: RsiOrgMembership[],
+): Promise<AccountRow> {
+  const selected = row.selected_org_sid?.trim().toUpperCase() || null;
+  let nextSelected = selected;
+  // Stamp membership against the selected org when in org view; otherwise any
+  // public org membership (personal mode does not auto-select an org).
+  let activeSid = selected;
+
+  if (selected) {
+    const stillIn = orgs.some(
+      (org) => org.sid && org.sid.toUpperCase() === selected && !org.hidden,
+    );
+    if (!stillIn) {
+      nextSelected = null;
+      activeSid = null;
+    }
+  }
+
+  const check = membershipFromList(orgs, activeSid);
+  const rows = await sql<AccountRow>(
+    `update member_accounts
+     set org_member = $2,
+         org_status = $3,
+         org_rank = $4,
+         org_checked_at = now(),
+         selected_org_sid = $5,
+         updated_at = now()
+     where discord_id = $1
+     returning ${COLUMNS}`,
+    [
+      row.discord_id,
+      check.orgMember,
+      check.orgStatus,
+      check.orgRank,
+      nextSelected,
+    ],
+  );
+  return rows[0] ?? row;
+}
+
+async function mapAccountOrgs(
+  orgs: RsiOrgMembership[],
+): Promise<AccountOrg[]> {
+  const envConfigured = new Set(configuredOrgSids());
+  const initialized = await listInitializedSids();
+  return orgs
     .filter((org) => org.sid)
     .map((org) => {
       const sid = org.sid!.toUpperCase();
@@ -124,9 +247,46 @@ async function orgsForHandle(handle: string): Promise<AccountOrg[]> {
         name: org.name,
         rank: org.rank,
         main: org.main,
-        configured: configured.has(sid),
+        configured: envConfigured.has(sid) || initialized.has(sid),
+        active: true,
       };
     });
+}
+
+/**
+ * Load orgs for a verified handle, stamp last-checked on success, and drop
+ * selection when the user is no longer listed.
+ */
+export async function refreshVerifiedOrgs(
+  row: AccountRow,
+): Promise<{ row: AccountRow; orgs: AccountOrg[] }> {
+  const handle = row.rsi_handle;
+  if (!handle) return { row, orgs: [] };
+
+  const fresh = needsOrgListRefresh(row.org_checked_at);
+  const result = await fetchCitizenOrganizations(handle, { fresh });
+  if (!result.ok) {
+    // Keep prior stamp/status on transient failure; list empty for this render.
+    return { row, orgs: [] };
+  }
+
+  let nextRow = row;
+  if (fresh || !row.org_checked_at) {
+    nextRow = await applyOrgListCheck(row, result.value);
+  } else if (row.selected_org_sid) {
+    // Even on cache hit, drop selection if the cached list no longer includes it.
+    const stillIn = result.value.some(
+      (org) =>
+        org.sid &&
+        org.sid.toUpperCase() === row.selected_org_sid!.toUpperCase() &&
+        !org.hidden,
+    );
+    if (!stillIn) {
+      nextRow = await applyOrgListCheck(row, result.value);
+    }
+  }
+
+  return { row: nextRow, orgs: await mapAccountOrgs(result.value) };
 }
 
 export async function getAccountState(): Promise<AccountState> {
@@ -141,25 +301,71 @@ export async function getAccountState(): Promise<AccountState> {
       account: null,
     };
   }
-  const row = await currentAccount();
-  const account = row ? toView(row) : null;
-  if (account?.handleVerified && account.rsiHandle) {
-    account.orgs = await orgsForHandle(account.rsiHandle);
+  let row = await currentAccount();
+  if (!row) {
+    return {
+      enabled: true,
+      missing: [],
+      guildRequired: config.guildId !== null,
+      orgSid,
+      account: null,
+    };
   }
+
+  let orgs: AccountOrg[] = [];
+  let rsiAvatarUrl: string | null = null;
+  if (row.handle_verified_at && row.rsi_handle) {
+    const handle = row.rsi_handle;
+    const refreshed = await refreshVerifiedOrgs(row);
+    row = refreshed.row;
+    orgs = refreshed.orgs;
+    const profile = await fetchProfile(handle);
+    if (profile.ok) rsiAvatarUrl = profile.value.imageUrl;
+  }
+
+  const account = toView(row);
+  account.orgs = orgs;
+  account.rsiAvatarUrl = rsiAvatarUrl;
+
+  const selected = account.selectedOrgSid ?? null;
+  const owner = isAppOwner(account.discordId);
+  if (selected) {
+    const appOrg = await getAppOrg(selected);
+    account.selectedOrgInitialized = Boolean(appOrg);
+    account.selectedOrgMemberCount = appOrg?.memberCount ?? null;
+    if (account.orgMember || owner) {
+      account.canManageRanks = await canEditOrgManageConfig(
+        account.discordId,
+        selected,
+        account.orgRank,
+        { orgMember: account.orgMember || owner },
+      );
+      if (account.canManageRanks && appOrg) {
+        account.rankPermissions = await getRankPermissions(selected);
+      }
+    } else {
+      account.canManageRanks = false;
+    }
+  } else {
+    account.selectedOrgInitialized = false;
+    account.canManageRanks = false;
+  }
+
   return {
     enabled: true,
     missing: [],
     guildRequired: config.guildId !== null,
-    orgSid,
+    orgSid: selected ?? orgSid,
     account,
   };
 }
 
 /**
- * Storage sharing and holder features are for verified org members. Without
- * Discord login configured the app is open, as it was before.
+ * Holding controls: verified users manage personal data without an org.
+ * When an org is selected (org view), membership and rank permissions apply.
+ * Without Discord login configured the app is open, as it was before.
  */
-export function accessFor(row: AccountRow | null): HoldingAccess {
+export async function accessFor(row: AccountRow | null): Promise<HoldingAccess> {
   if (!authEnabled()) return OPEN_ACCESS;
   if (!row) {
     return {
@@ -167,23 +373,37 @@ export function accessFor(row: AccountRow | null): HoldingAccess {
       reason: "Sign in with Discord and verify your RSI handle to hold or share storage.",
     };
   }
+  if (isAppOwner(row.discord_id)) return OPEN_ACCESS;
   if (!row.handle_verified_at) {
     return {
       canManage: false,
-      reason: "Verify your RSI handle on the Account page to hold or share storage.",
+      reason: "Verify your RSI handle on your Profile to hold or share storage.",
     };
   }
-  if (configuredOrgSid()) {
-    if (!row.org_member) {
+  const sid = activeOrgSid(row);
+  // Personal mode — no org selected.
+  if (!sid) return OPEN_ACCESS;
+
+  if (!row.org_member) {
+    return {
+      canManage: false,
+      reason:
+        "Only verified org members can manage storage in org view. Switch to Personal or pick an org you belong to.",
+    };
+  }
+  if (isStale(row.org_checked_at)) {
+    return {
+      canManage: false,
+      reason: "Your org check is out of date. Re-check it on the Org page.",
+    };
+  }
+  const appOrg = await getAppOrg(sid);
+  if (appOrg) {
+    const perms = await permissionsForRank(sid, row.org_rank);
+    if (perms && !perms.canManageStorage) {
       return {
         canManage: false,
-        reason: "Only verified org members can hold or share storage. Check your org status on the Account page.",
-      };
-    }
-    if (isStale(row.org_checked_at)) {
-      return {
-        canManage: false,
-        reason: "Your org check is out of date. Re-check it on the Account page.",
+        reason: `Your rank (${row.org_rank ?? "unknown"}) cannot manage storage in ${sid}.`,
       };
     }
   }

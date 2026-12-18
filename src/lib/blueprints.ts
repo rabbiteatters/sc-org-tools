@@ -168,6 +168,9 @@ export async function completeCraft(input: {
   blueprintId: string;
   quantity: number;
   notes?: string;
+  visibility?: "private" | "shared";
+  sharedOrgSids?: string[];
+  ownerDiscordId?: string | null;
 }): Promise<CraftCompletion> {
   const plan = await planCraft(input.blueprintId, input.quantity);
   if (!plan.canCraft) {
@@ -178,18 +181,32 @@ export async function completeCraft(input: {
     throw new Error(`Not enough inventory: ${short}`);
   }
 
+  const { currentVisibilityContext } = await import("./auth/visibility");
+  const ctx = await currentVisibilityContext();
+  const visibility = input.visibility === "shared" ? "shared" : "private";
+  const sharedOrgSids =
+    visibility === "shared"
+      ? (input.sharedOrgSids ?? ctx.defaultShare.sharedOrgSids)
+      : [];
+  const ownerDiscordId = input.ownerDiscordId ?? ctx.discordId;
+
   const craftId = randomUUID();
   const rows = await sql<CraftCompletion>(
     `insert into craft_completions (
-       id, blueprint_id, blueprint_name, quantity, notes
-     ) values ($1, $2, $3, $4, $5)
-     returning id, blueprint_id, blueprint_name, quantity, notes, completed_at`,
+       id, blueprint_id, blueprint_name, quantity, notes,
+       owner_discord_id, visibility, shared_org_sids
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8)
+     returning id, blueprint_id, blueprint_name, quantity, notes, completed_at,
+               owner_discord_id, visibility, shared_org_sids`,
     [
       craftId,
       plan.blueprint.id,
       plan.blueprint.name,
       plan.quantity,
       input.notes?.trim() || null,
+      ownerDiscordId,
+      visibility,
+      sharedOrgSids,
     ],
   );
 
@@ -207,6 +224,9 @@ export async function completeCraft(input: {
         itemName: plan.blueprint.name,
         category: "crafted",
         quantity: plan.quantity,
+        visibility,
+        sharedOrgSids,
+        ownerDiscordId,
       },
       craftId,
     );
@@ -216,10 +236,21 @@ export async function completeCraft(input: {
 }
 
 export async function listCraftCompletions(): Promise<CraftCompletion[]> {
+  const { currentVisibilityContext, visibilityWhere } = await import(
+    "./auth/visibility"
+  );
+  const ctx = await currentVisibilityContext();
+  const filter = visibilityWhere("craft_completions", {
+    discordId: ctx.discordId,
+    orgSids: ctx.orgSids,
+  });
   return sql<CraftCompletion>(
-    `select id, blueprint_id, blueprint_name, quantity, notes, completed_at
+    `select id, blueprint_id, blueprint_name, quantity, notes, completed_at,
+            owner_discord_id, visibility, shared_org_sids
      from craft_completions
+     where ${filter.clause}
      order by completed_at desc`,
+    filter.params,
   );
 }
 

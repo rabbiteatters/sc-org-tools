@@ -1,3 +1,6 @@
-import { PreviewMiningPage } from "@/preview/pages";
+import { LegacyRedirect } from "@/components/legacy-redirect";
+import { paths } from "@/lib/app-paths";
 
-export default PreviewMiningPage;
+export default function LegacyPreviewRedirect() {
+  return <LegacyRedirect to={paths.mine} />;
+}

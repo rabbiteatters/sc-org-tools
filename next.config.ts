@@ -21,6 +21,15 @@ const previewConfig: NextConfig = {
   pageExtensions: ["preview.tsx", "preview.ts"],
 };
 
+const liveRedirects = [
+  { source: "/preview", destination: "/mine", permanent: false },
+  { source: "/preview/storage", destination: "/storage", permanent: false },
+  { source: "/preview/craft", destination: "/craft", permanent: false },
+  { source: "/preview/catalog", destination: "/catalog", permanent: false },
+  { source: "/preview/rep", destination: "/rep", permanent: false },
+  { source: "/account", destination: "/profile", permanent: false },
+];
+
 const nextConfig: NextConfig = {
   // User (and agents) open http://127.0.0.1:3000 — Next 16 blocks
   // cross-origin dev assets/HMR from that host unless allowlisted, which
@@ -47,7 +56,13 @@ const nextConfig: NextConfig = {
         }
       : {}),
   },
-  ...(preview ? previewConfig : {}),
+  ...(preview
+    ? previewConfig
+    : {
+        async redirects() {
+          return liveRedirects;
+        },
+      }),
 };
 
 export default nextConfig;
