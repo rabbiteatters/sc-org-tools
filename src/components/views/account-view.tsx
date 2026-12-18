@@ -19,6 +19,7 @@ import {
 } from "@/components/beta-access-panel";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
+import { ProfileOrgSelect } from "@/components/profile-org-select";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
@@ -264,7 +265,7 @@ function RsiHandleForm({
 }
 
 /**
- * Orgs panel for `/profile`: dropdown selection (like ViewOrgControl’s
+ * Orgs panel for `/profile`: custom dropdown (org name + stars + rank name;
  * `-None-` → personal), Set as default, Init for the selected unset org,
  * last check, Recheck. Rank editing stays on manage.
  */
@@ -300,37 +301,14 @@ function ProfileOrgsSection({
 
   return (
     <div className="account-block" data-testid="handle-verified">
-      <div className="profile-org-select-row" data-testid="account-org-list">
-        <label className="account-org-select-label">
-          <span className="sr-only">Organisation</span>
-          <select
-            className="account-org-select"
-            data-testid="org-select"
-            value={draftSid}
-            disabled={selectDisabled}
-            aria-label="Organisation"
-            onChange={(event) => setDraftSid(event.target.value)}
-          >
-            <option value="">-None-</option>
-            {orgs.map((org) => {
-              const selected = savedSid.toUpperCase() === org.sid.toUpperCase();
-              return (
-                <option
-                  key={org.sid}
-                  value={org.sid}
-                  data-testid={`account-org-${org.sid}`}
-                  data-configured={org.configured ? "true" : "false"}
-                  data-selected={selected ? "true" : "false"}
-                >
-                  {org.name ?? org.sid}
-                  {org.main ? " (main)" : ""}
-                  {org.rank ? ` · ${org.rank}` : ""}
-                  {org.configured ? "" : " · not set up"}
-                </option>
-              );
-            })}
-          </select>
-        </label>
+      <div className="profile-org-select-row">
+        <ProfileOrgSelect
+          value={draftSid}
+          orgs={orgs}
+          defaultSid={savedSid}
+          disabled={selectDisabled}
+          onChange={setDraftSid}
+        />
         <button
           type="button"
           className="btn-secondary"
@@ -389,15 +367,9 @@ function ProfileOrgsSection({
       {draftOrg ? (
         <dl className="account-facts profile-org-meta" data-testid="profile-org-selected">
           <div>
-            <dt>Selected</dt>
+            <dt>SID</dt>
             <dd>
               <span className="account-org-sid">{draftOrg.sid}</span>
-              {draftOrg.rank ? (
-                <>
-                  {" · "}
-                  <RankDisplay rank={draftOrg.rank} className="account-org-rank" />
-                </>
-              ) : null}
               {draftOrg.configured ? (
                 <span className="badge badge-accent">Set up</span>
               ) : (
@@ -782,7 +754,7 @@ export function AccountView({
             <Panel
               headingId="orgs-heading"
               title="Orgs"
-              description="Pick a default org for the header (-None- for personal). Open hub visits the selected organisation."
+              description="Pick a default org for the header (-None- for personal). Each option shows your rank stars and name."
               narrow
             >
               <ProfileOrgsSection

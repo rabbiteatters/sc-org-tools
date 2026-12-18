@@ -87,15 +87,29 @@ const browser = await chromium.launch();
 const errors = [];
 let failed = false;
 
-/** Profile Orgs are `<option>`s — attached but not "visible" until the select opens. */
+/** Profile Orgs use a custom listbox — open it before reading options. */
+async function openOrgSelect(page) {
+  const trigger = page.getByTestId("org-select");
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+}
+
 async function orgOption(page, sid) {
+  await openOrgSelect(page);
   const option = page.getByTestId(`account-org-${sid}`);
-  await option.waitFor({ state: "attached" });
+  await option.waitFor();
   return option;
 }
 
 async function orgOptionText(page, sid) {
-  return (await (await orgOption(page, sid)).textContent()) ?? "";
+  return (await (await orgOption(page, sid)).innerText()) ?? "";
+}
+
+async function selectProfileOrg(page, sid) {
+  await openOrgSelect(page);
+  await page.getByTestId(`account-org-${sid}`).click();
 }
 
 function assert(condition, message) {
@@ -274,10 +288,12 @@ try {
       (await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) === "false",
       "Orgs not set up for the app should be marked not set up",
     );
+    // Close listbox after option checks.
+    await page.keyboard.press("Escape");
     await assertLastChecked(page);
     await page.getByTestId("org-select").waitFor();
     assert(
-      (await page.getByTestId("org-select").inputValue()) === "",
+      (await page.getByTestId("org-select").getAttribute("data-value")) === "",
       "Personal mode is the default after verify",
     );
 
@@ -295,7 +311,7 @@ try {
     }
 
     await page.goto(`${site}/profile`, { waitUntil: "load" });
-    await page.getByTestId("org-select").selectOption("TESTORG");
+    await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
     await page.goto(`${site}/TESTORG/manage`, { waitUntil: "load" });
@@ -366,7 +382,7 @@ try {
     }
 
     await page.goto(`${site}/profile`, { waitUntil: "load" });
-    await page.getByTestId("org-select").selectOption("OTHERORG");
+    await selectProfileOrg(page, "OTHERORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: OTHERORG|Selected OTHERORG|OTHERORG/i);
     await page.getByTestId("recheck-org").click();
@@ -379,12 +395,13 @@ try {
       { sid: "TESTORG", name: "Test Org", rank: "Officer" },
     ];
     await recheck(page);
-    await page.getByTestId("org-select").selectOption("TESTORG");
+    await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     assert(
       /officer/i.test(await orgOptionText(page, "TESTORG")),
       "Affiliate appears in org dropdown with rank",
     );
+    await page.keyboard.press("Escape");
     step("affiliate found in the member list");
 
     state.rsiMode = "blocked";

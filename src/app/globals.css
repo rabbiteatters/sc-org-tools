@@ -5086,11 +5086,119 @@ a {
   gap: var(--space-2);
 }
 
-.profile-org-select-row .account-org-select {
-  min-width: min(100%, 16rem);
+/* Profile Orgs: custom listbox (name + stars + rank), not a native <select>. */
+.profile-org-dd {
+  position: relative;
+  min-width: min(100%, 18rem);
+  flex: 1 1 16rem;
+  max-width: 28rem;
 }
 
-/* Profile Orgs: dropdown is the selector; selected summary sits below. */
+.profile-org-dd-trigger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  min-height: 2.55rem;
+  padding: 0.45rem 2rem 0.45rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-org-dd-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.profile-org-dd-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.profile-org-dd-caret {
+  position: absolute;
+  top: 50%;
+  right: 0.65rem;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.profile-org-dd[data-open="true"] .profile-org-dd-caret {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.profile-org-dd-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  max-height: min(22rem, 60vh);
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+
+.profile-org-dd-option {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-org-dd-option:hover,
+.profile-org-dd-option[aria-selected="true"] {
+  background: var(--surface-hover);
+}
+
+.profile-org-dd-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.profile-org-dd-none {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.profile-org-dd-option-hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.profile-org-dd-rank {
+  color: var(--text-muted);
+}
+
+.profile-org-dd-option[aria-selected="true"] .profile-org-dd-rank,
+.profile-org-dd-trigger .profile-org-dd-rank {
+  color: var(--text);
+}
+
 .profile-org-meta {
   margin-top: var(--space-3);
 }
