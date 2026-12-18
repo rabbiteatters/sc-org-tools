@@ -56,9 +56,6 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
   const recent = recentEntries.slice(0, 5);
   const widgetIds = enabledWidgetIds(resolved.layout);
   const orgDisplayName = appOrg?.name?.trim() || activeOrg;
-  const homeTitle = activeOrg
-    ? `Org Home (${orgDisplayName})`
-    : "Personal Home";
 
   return (
     <div
@@ -68,7 +65,20 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
     >
       <SiteNav active="home" />
       <PageHeader
-        title={homeTitle}
+        title={
+          <>
+            <span
+              className="badge badge-accent"
+              data-testid="home-scope-chip"
+              data-scope={activeOrg ? "org" : "personal"}
+            >
+              {activeOrg ? "Org" : "Personal"}
+            </span>
+            <span data-testid="home-title-text">
+              {activeOrg ? `Home (${orgDisplayName})` : "Home"}
+            </span>
+          </>
+        }
         description={
           !account && state.enabled
             ? "Sign in to save layouts and holdings."

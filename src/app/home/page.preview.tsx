@@ -15,7 +15,16 @@ export default function PreviewHomePage() {
   return (
     <div className="app-shell" data-testid="home-page" data-home-scope="personal">
       <SiteNav active="home" />
-      <PageHeader title="Personal Home" />
+      <PageHeader
+        title={
+          <>
+            <span className="badge badge-accent" data-testid="home-scope-chip" data-scope="personal">
+              Personal
+            </span>
+            <span data-testid="home-title-text">Home</span>
+          </>
+        }
+      />
       <p className="form-hint" data-testid="home-layout-source">
         Layout: built-in default (preview)
       </p>

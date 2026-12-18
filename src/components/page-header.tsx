@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 type PageHeaderProps = {
-  title: string;
+  title: ReactNode;
   description?: string | null;
   actions?: ReactNode;
   /** Optional back link shown beside the title (hub / manage). */
@@ -19,6 +19,13 @@ export function PageHeader({
   backLabel = "Back",
   backTestId,
 }: PageHeaderProps) {
+  const heading =
+    typeof title === "string" || typeof title === "number" ? (
+      <h1>{title}</h1>
+    ) : (
+      <h1 className="page-title-row">{title}</h1>
+    );
+
   return (
     <header className="page-header">
       <div>
@@ -27,10 +34,10 @@ export function PageHeader({
             <Link href={backHref} className="org-hub-back" data-testid={backTestId}>
               {backLabel}
             </Link>
-            <h1>{title}</h1>
+            {heading}
           </div>
         ) : (
-          <h1>{title}</h1>
+          heading
         )}
         {description ? <p className="page-description">{description}</p> : null}
       </div>

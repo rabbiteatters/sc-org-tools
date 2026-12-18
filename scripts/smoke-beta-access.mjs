@@ -39,10 +39,13 @@ assert.equal(normalizeBetaCode("  beta-ab12-cd34  "), "BETA-AB12-CD34");
 assert.match(newBetaInviteCode(), /^BETA-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
 const home = readFileSync(resolve("src/lib/tool-pages/home.tsx"), "utf8");
-assert.match(home, /Personal Home/);
-assert.match(home, /Org Home/);
+assert.match(home, /home-scope-chip/);
+assert.match(home, /badge badge-accent/);
+assert.match(home, /Home \(\$\{orgDisplayName\}\)/);
 assert.doesNotMatch(home, /Welcome back/);
 assert.doesNotMatch(home, /Personal view/);
+assert.doesNotMatch(home, /Personal Home/);
+assert.doesNotMatch(home, /Org Home/);
 
 const channel = readFileSync(resolve("src/lib/channel.ts"), "utf8");
 assert.match(channel, /export function betaHref/);
