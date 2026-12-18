@@ -27,6 +27,7 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /beta
           NEXT_PUBLIC_CHANNEL: beta
+          NEXT_PUBLIC_BUILD_SHA: ${{ github.sha }}
           # Build-time auth stubs — real secrets live only on Oracle.
           DISCORD_CLIENT_ID: "0"
           DISCORD_CLIENT_SECRET: "ci-placeholder"

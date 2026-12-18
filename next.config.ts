@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
 
 /**
@@ -18,6 +19,29 @@ const basePath =
       ? rawBasePath.replace(/\/$/, "")
       : `/${rawBasePath.replace(/\/$/, "")}`
     : "";
+
+/** Short tip SHA stamped into the footer / beta banner at build time. */
+function resolveBuildSha(): string {
+  const fromEnv = (
+    process.env.NEXT_PUBLIC_BUILD_SHA ??
+    process.env.GITHUB_SHA ??
+    ""
+  ).trim();
+  if (fromEnv) return fromEnv.slice(0, 7);
+  try {
+    return execSync("git rev-parse --short HEAD", {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .trim()
+      .slice(0, 7);
+  } catch {
+    return "unknown";
+  }
+}
+
+const buildSha = resolveBuildSha();
+process.env.NEXT_PUBLIC_BUILD_SHA = buildSha;
 
 const previewConfig: NextConfig = {
   output: "export",
@@ -42,6 +66,9 @@ const nextConfig: NextConfig = {
   // cross-origin dev assets/HMR from that host unless allowlisted, which
   // prevents client hydration so ThemeProvider/toggle never run.
   allowedDevOrigins: ["127.0.0.1"],
+  env: {
+    NEXT_PUBLIC_BUILD_SHA: buildSha,
+  },
   serverExternalPackages: ["@electric-sql/pglite"],
   turbopack: {
     rules: {

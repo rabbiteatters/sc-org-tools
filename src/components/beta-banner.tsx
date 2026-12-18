@@ -1,3 +1,4 @@
+import { buildSha } from "@/lib/build-info";
 import { isBetaChannel } from "@/lib/channel";
 
 /** Prefills a new GitHub issue for beta feedback. */
@@ -25,12 +26,16 @@ const BETA_REPORT_ISSUE_URL =
  */
 export function BetaBanner() {
   if (!isBetaChannel()) return null;
+  const sha = buildSha();
 
   return (
     <div className="beta-banner" role="status" data-testid="beta-banner">
       <p>
-        <strong>Beta</strong> — test build. Prod stays at the site root. Expect
-        breakage; please report issues.
+        <strong>Beta</strong> — test build{" "}
+        <code className="beta-banner-build" data-testid="beta-banner-build">
+          {sha}
+        </code>
+        . Prod stays at the site root. Expect breakage; please report issues.
       </p>
       <a
         className="btn-ghost"

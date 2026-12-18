@@ -53,6 +53,15 @@ const channel = readFileSync(resolve("src/lib/channel.ts"), "utf8");
 assert.match(channel, /export function betaHref/);
 assert.match(channel, /export function prodHref/);
 
+const buildInfo = readFileSync(resolve("src/lib/build-info.ts"), "utf8");
+assert.match(buildInfo, /NEXT_PUBLIC_BUILD_SHA/);
+assert.match(buildInfo, /buildIdLabel/);
+const footer = readFileSync(resolve("src/components/site-footer.tsx"), "utf8");
+assert.match(footer, /BuildIdBadge/);
+const banner = readFileSync(resolve("src/components/beta-banner.tsx"), "utf8");
+assert.match(banner, /beta-banner-build/);
+assert.match(banner, /buildSha/);
+
 const viewOrg = readFileSync(resolve("src/components/view-org-control.tsx"), "utf8");
 assert.match(viewOrg, /-None-/);
 assert.match(viewOrg, /view-org-control/);

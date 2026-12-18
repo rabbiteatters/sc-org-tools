@@ -31,6 +31,8 @@ git clean -fd -e .env.production.local -e data -e node_modules -e .next
 
 export NEXT_PUBLIC_BASE_PATH=/beta
 export NEXT_PUBLIC_CHANNEL=beta
+# Stamp tip into footer / beta banner (also resolved in next.config if unset).
+export NEXT_PUBLIC_BUILD_SHA="$(git rev-parse --short HEAD)"
 # npm ci must run with NODE_ENV unset/development so devDependencies
 # (Tailwind, etc.) install; production mode omits them and next build fails.
 npm ci

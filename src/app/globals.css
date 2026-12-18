@@ -799,8 +799,34 @@ a {
   gap: var(--space-2) var(--space-4);
 }
 
+.site-footer-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
 .site-footer-creator {
   margin: 0;
+}
+
+.build-id-badge {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.build-id-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.build-id-value {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .game-version-badge {
@@ -2712,6 +2738,17 @@ a {
   color: var(--tone-warning);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.beta-banner-build {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone-warning) 18%, var(--surface-raised));
+  color: var(--tone-warning);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  font-weight: 600;
 }
 
 .beta-banner .btn-ghost {
