@@ -53,4 +53,13 @@ const channel = readFileSync(resolve("src/lib/channel.ts"), "utf8");
 assert.match(channel, /export function betaHref/);
 assert.match(channel, /export function prodHref/);
 
+const viewOrg = readFileSync(resolve("src/components/view-org-control.tsx"), "utf8");
+assert.match(viewOrg, /-None-/);
+assert.match(viewOrg, /view-org-control/);
+assert.match(viewOrg, /top-org-selector/);
+const siteNav = readFileSync(resolve("src/components/site-nav.tsx"), "utf8");
+assert.match(siteNav, /ViewOrgControl/);
+assert.doesNotMatch(siteNav, /ViewModeToggle/);
+assert.doesNotMatch(siteNav, /OrgSelector/);
+
 console.log("smoke-beta-access: ok");
