@@ -312,19 +312,6 @@ function ProfileOrgsSection({
           className="profile-org-toolbar"
           data-testid={draftOrg ? "profile-org-selected" : "profile-org-none"}
         >
-          <button
-            type="button"
-            className="btn-secondary"
-            data-testid="set-default-org"
-            disabled={pending || !dirty}
-            onClick={() => {
-              const data = new FormData();
-              data.set("orgSid", draftSid);
-              run(() => selectOrgAction(data));
-            }}
-          >
-            Set as default
-          </button>
           {draftNeedsInit && draftOrg ? (
             <button
               type="button"
@@ -349,6 +336,19 @@ function ProfileOrgsSection({
               Open hub
             </Link>
           ) : null}
+          <button
+            type="button"
+            className="btn-secondary"
+            data-testid="set-default-org"
+            disabled={pending || !dirty}
+            onClick={() => {
+              const data = new FormData();
+              data.set("orgSid", draftSid);
+              run(() => selectOrgAction(data));
+            }}
+          >
+            Set as default
+          </button>
         </div>
       </div>
 

@@ -6,6 +6,34 @@ import type { AccountOrg } from "@/lib/auth/account-types";
 
 const NONE_VALUE = "";
 
+function OrgLogo({
+  org,
+  className = "profile-org-dd-logo",
+}: {
+  org: Pick<AccountOrg, "sid" | "logoUrl">;
+  className?: string;
+}) {
+  if (org.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- RSI CDN logo; no next/image remote config
+      <img
+        className={className}
+        src={org.logoUrl}
+        alt=""
+        width={36}
+        height={36}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return (
+    <span className={`${className} profile-org-dd-logo-fallback`} aria-hidden="true">
+      {org.sid.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
 function OrgOptionBody({
   org,
   allRanks,
@@ -17,23 +45,26 @@ function OrgOptionBody({
 }) {
   return (
     <>
-      <span className="profile-org-dd-name">
-        {org.name ?? org.sid}
-        {org.main ? <span className="badge">Main</span> : null}
-        {isDefault ? <span className="badge badge-accent">Default</span> : null}
+      <OrgLogo org={org} />
+      <span className="profile-org-dd-body">
+        <span className="profile-org-dd-name">
+          {org.name ?? org.sid}
+          {org.main ? <span className="badge">Main</span> : null}
+          {isDefault ? <span className="badge badge-accent">Default</span> : null}
+        </span>
+        <RankDisplay
+          rank={org.rank}
+          allRanks={allRanks}
+          empty="—"
+          className="profile-org-dd-rank"
+        />
       </span>
-      <RankDisplay
-        rank={org.rank}
-        allRanks={allRanks}
-        empty="—"
-        className="profile-org-dd-rank"
-      />
     </>
   );
 }
 
 /**
- * Custom profile org dropdown: each option shows org name, star rank, and rank name.
+ * Custom profile org dropdown: each option shows org logo, name, star rank, and rank name.
  * `-None-` clears to personal (no org), matching ViewOrgControl.
  */
 export function ProfileOrgSelect({
@@ -111,12 +142,20 @@ export function ProfileOrgSelect({
             isDefault={selectedIsDefault}
           />
         ) : (
-          <span className="profile-org-dd-name">
-            <span className="profile-org-dd-none">-None-</span>
-            {noneIsDefault ? (
-              <span className="badge badge-accent">Default</span>
-            ) : null}
-          </span>
+          <>
+            <span className="profile-org-dd-logo profile-org-dd-logo-fallback" aria-hidden="true">
+              —
+            </span>
+            <span className="profile-org-dd-body">
+              <span className="profile-org-dd-name">
+                <span className="profile-org-dd-none">-None-</span>
+                {noneIsDefault ? (
+                  <span className="badge badge-accent">Default</span>
+                ) : null}
+              </span>
+              <span className="profile-org-dd-option-hint">Personal (no org)</span>
+            </span>
+          </>
         )}
         <span className="profile-org-dd-caret" aria-hidden="true">
           ▾
@@ -141,13 +180,18 @@ export function ProfileOrgSelect({
               aria-selected={value === NONE_VALUE}
               onClick={() => pick(NONE_VALUE)}
             >
-              <span className="profile-org-dd-name">
-                <span className="profile-org-dd-none">-None-</span>
-                {noneIsDefault ? (
-                  <span className="badge badge-accent">Default</span>
-                ) : null}
+              <span className="profile-org-dd-logo profile-org-dd-logo-fallback" aria-hidden="true">
+                —
               </span>
-              <span className="profile-org-dd-option-hint">Personal (no org)</span>
+              <span className="profile-org-dd-body">
+                <span className="profile-org-dd-name">
+                  <span className="profile-org-dd-none">-None-</span>
+                  {noneIsDefault ? (
+                    <span className="badge badge-accent">Default</span>
+                  ) : null}
+                </span>
+                <span className="profile-org-dd-option-hint">Personal (no org)</span>
+              </span>
             </button>
           </li>
           {orgs.map((org) => {
