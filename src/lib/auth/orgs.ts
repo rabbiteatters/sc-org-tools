@@ -25,6 +25,8 @@ export type AppOrg = {
   homeLocation: string | null;
   /** Default refinery for refining when a lot is not at a refinery. */
   defaultRefineryLocation: string | null;
+  /** Org default homepage widget layout (json). */
+  homeLayout: unknown | null;
 };
 
 export type AppOrgMember = {
@@ -33,6 +35,22 @@ export type AppOrgMember = {
   main: boolean;
   leftAt: string | null;
 };
+
+/** Rank for a verified RSI handle in an initialized org roster (null if absent). */
+export async function getAppOrgMemberRank(
+  orgSid: string,
+  rsiHandle: string | null | undefined,
+): Promise<string | null> {
+  const sid = orgSid.trim().toUpperCase();
+  const handle = rsiHandle?.trim();
+  if (!SID_PATTERN.test(sid) || !handle) return null;
+  const rows = await sql<{ rank: string | null }>(
+    `select rank from app_org_members
+     where org_sid = $1 and lower(rsi_handle) = lower($2) and left_at is null`,
+    [sid, handle],
+  );
+  return rows[0]?.rank?.trim() || null;
+}
 
 export async function getAppOrg(sid: string): Promise<AppOrg | null> {
   const upper = sid.trim().toUpperCase();
@@ -45,9 +63,10 @@ export async function getAppOrg(sid: string): Promise<AppOrg | null> {
     member_count: string;
     home_location: string | null;
     default_refinery_location: string | null;
+    home_layout: unknown | null;
   }>(
     `select o.sid, o.name, o.initialized_at, o.members_synced_at,
-            o.home_location, o.default_refinery_location,
+            o.home_location, o.default_refinery_location, o.home_layout,
             (select count(*)::text from app_org_members m
              where m.org_sid = o.sid and m.left_at is null) as member_count
      from app_orgs o where o.sid = $1`,
@@ -63,6 +82,7 @@ export async function getAppOrg(sid: string): Promise<AppOrg | null> {
     memberCount: Number(row.member_count) || 0,
     homeLocation: row.home_location?.trim() || null,
     defaultRefineryLocation: row.default_refinery_location?.trim() || null,
+    homeLayout: row.home_layout ?? null,
   };
 }
 
@@ -237,6 +257,30 @@ export async function canEditOrgManageConfig(
     orgRank,
     rows.map((row) => row.rank),
   );
+}
+
+/**
+ * Who may edit the org homepage default + announcements.
+ * App owner always; same as manage (top two / pre-init); plus RSI star
+ * levels 4–5 (`rank_level` — not filter index 4/5).
+ */
+export async function canEditOrgHomepage(
+  discordId: string,
+  orgSid: string,
+  orgRank: string | null,
+  opts?: { orgMember?: boolean },
+): Promise<boolean> {
+  if (await canEditOrgManageConfig(discordId, orgSid, orgRank, opts)) {
+    return true;
+  }
+  if (!opts?.orgMember && !orgRank?.trim()) return false;
+  const upper = orgSid.trim().toUpperCase();
+  const rows = await getRankPermissions(upper);
+  if (!orgRank?.trim() || rows.length === 0) return false;
+  const key = rankNameKey(orgRank);
+  const match = rows.find((row) => rankNameKey(row.rank) === key);
+  const level = match?.rankLevel;
+  return typeof level === "number" && level >= 4;
 }
 
 /**
