@@ -387,27 +387,26 @@ function ProfileOrgsSection({
       )}
 
       <dl className="account-facts profile-org-meta">
-        <div>
+        <div className="profile-org-checked-row">
           <dt>Last checked</dt>
-          <dd data-testid="org-last-checked">{formatWhen(account.orgCheckedAt)}</dd>
+          <dd>
+            <span data-testid="org-last-checked">{formatWhen(account.orgCheckedAt)}</span>
+            <button
+              type="button"
+              className="btn-secondary"
+              data-testid="recheck-org"
+              disabled={pending}
+              onClick={() => {
+                const data = new FormData();
+                if (savedSid) data.set("orgSid", savedSid);
+                run(() => recheckOrgAction(data));
+              }}
+            >
+              {pending ? "Working…" : "Recheck"}
+            </button>
+          </dd>
         </div>
       </dl>
-
-      <div className="form-actions">
-        <button
-          type="button"
-          className="btn-secondary"
-          data-testid="recheck-org"
-          disabled={pending}
-          onClick={() => {
-            const data = new FormData();
-            if (savedSid) data.set("orgSid", savedSid);
-            run(() => recheckOrgAction(data));
-          }}
-        >
-          {pending ? "Working…" : "Recheck"}
-        </button>
-      </div>
 
       {message ? (
         <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">

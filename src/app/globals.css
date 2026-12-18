@@ -5373,6 +5373,16 @@ a {
   margin-left: 0.15rem;
 }
 
+.profile-org-checked-row dd {
+  gap: var(--space-2) var(--space-3);
+}
+
+.profile-org-checked-row .btn-secondary {
+  padding: 0.28rem 0.65rem;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
 .org-hub-hero {
   display: grid;
   gap: var(--space-4);
