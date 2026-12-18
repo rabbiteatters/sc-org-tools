@@ -95,9 +95,9 @@ export function MiningView({
         }
       />
 
-      <footer className="site-footer">
+      <p className="site-footer-attribution">
         Quality tables: SCMDB and Dumper&apos;s Repo game-data extracts.
-      </footer>
+      </p>
     </div>
     </RefineSettingsProvider>
     </MiningSearchProvider>

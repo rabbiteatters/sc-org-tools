@@ -174,8 +174,25 @@ export function OrgHubMembers({
             Green badge = verified account on this app.
           </p>
           <div className="org-hub-members-controls">
+            <label className="org-hub-page-size">
+              <span>Per page</span>
+              <select
+                data-testid="org-hub-page-size"
+                aria-label="Members per page"
+                value={pageSize}
+                onChange={(event) =>
+                  changePageSize(parseOrgHubMemberPageSize(event.target.value))
+                }
+              >
+                {ORG_HUB_MEMBER_PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div
-              className="stock-seg stock-seg-sort"
+              className="stock-seg stock-seg-sort org-hub-member-sort"
               role="group"
               aria-label="Sort members"
               data-testid="org-hub-member-sort"
@@ -208,23 +225,6 @@ export function OrgHubMembers({
                 <span aria-hidden="true">{sort.dir === "asc" ? "▲" : "▼"}</span>
               </button>
             </div>
-            <label className="org-hub-page-size">
-              <span>Per page</span>
-              <select
-                data-testid="org-hub-page-size"
-                aria-label="Members per page"
-                value={pageSize}
-                onChange={(event) =>
-                  changePageSize(parseOrgHubMemberPageSize(event.target.value))
-                }
-              >
-                {ORG_HUB_MEMBER_PAGE_SIZES.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         </div>
 

@@ -61,11 +61,11 @@ export function CatalogView({
         />
       </Panel>
 
-      <footer className="site-footer">
+      <p className="site-footer-attribution">
         Data: Star Citizen Wiki missions and blueprints, optionally enriched with
         public SCMDB dumps (CC BY-NC-ND 4.0, attributed, cached). Seed fallback
         matches the other catalogs. Nothing is published remotely.
-      </footer>
+      </p>
     </div>
   );
 }

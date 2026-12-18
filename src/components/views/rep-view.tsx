@@ -85,10 +85,10 @@ export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
         </div>
       </div>
 
-      <footer className="site-footer">
+      <p className="site-footer-attribution">
         Faction catalog: Star Citizen Wiki factions and missions. A seed
         fallback ships offline.
-      </footer>
+      </p>
     </div>
   );
 }

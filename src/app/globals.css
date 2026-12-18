@@ -673,10 +673,44 @@ a {
   border: 0;
 }
 
+.site-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .site-footer {
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
+  flex-shrink: 0;
+  width: min(var(--page-max), calc(100% - 2 * var(--gutter)));
+  margin: var(--space-5) auto 0;
+  padding: var(--space-4) 0 var(--space-6);
   border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.site-footer-note {
+  margin: 0 0 var(--space-2);
+}
+
+.site-footer-creator {
+  margin: 0;
+}
+
+.site-footer-creator a {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.site-footer-creator a:hover {
+  color: var(--text);
+}
+
+/* Page-level attribution above the shared layout footer (no second border). */
+.site-footer-attribution {
+  margin-top: var(--space-5);
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
@@ -4802,16 +4836,27 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
+}
+
+.org-hub-members-toolbar > .form-hint {
+  flex: 1 1 12rem;
+  margin: 0;
+  min-width: 0;
 }
 
 .org-hub-members-controls {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
+  margin-left: auto;
+}
+
+.org-hub-member-sort {
+  flex-shrink: 0;
 }
 
 .org-hub-page-size {
