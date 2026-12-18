@@ -122,16 +122,14 @@ export function ViewOrgControl() {
         }
       >
         {orgMode ? (
-          <>
-            <span className="view-org-control-kicker">Rank</span>
-            <RankDisplay
-              rank={rankLabel}
-              allRanks={orgs.map((org) => org.rank).filter((r): r is string => Boolean(r))}
-              empty="—"
-              className="view-org-control-rank"
-              testId="top-org-rank"
-            />
-          </>
+          <RankDisplay
+            rank={rankLabel}
+            allRanks={orgs.map((org) => org.rank).filter((r): r is string => Boolean(r))}
+            empty="—"
+            stacked
+            className="view-org-control-rank"
+            testId="top-org-rank"
+          />
         ) : (
           <>
             <span className="view-org-control-kicker">View</span>
