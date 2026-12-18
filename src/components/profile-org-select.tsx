@@ -9,15 +9,18 @@ const NONE_VALUE = "";
 function OrgOptionBody({
   org,
   allRanks,
+  isDefault = false,
 }: {
   org: AccountOrg;
   allRanks: string[];
+  isDefault?: boolean;
 }) {
   return (
     <>
       <span className="profile-org-dd-name">
         {org.name ?? org.sid}
         {org.main ? <span className="badge">Main</span> : null}
+        {isDefault ? <span className="badge badge-accent">Default</span> : null}
         {org.configured ? null : <span className="badge">Not set up</span>}
       </span>
       <RankDisplay
@@ -57,6 +60,10 @@ export function ProfileOrgSelect({
       ? null
       : (orgs.find((org) => org.sid.toUpperCase() === value.toUpperCase()) ?? null);
   const defaultUpper = defaultSid.toUpperCase();
+  const noneIsDefault = defaultUpper === "";
+  const selectedIsDefault = Boolean(
+    selected && defaultUpper === selected.sid.toUpperCase(),
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -99,9 +106,18 @@ export function ProfileOrgSelect({
         onClick={() => setOpen((prev) => !prev)}
       >
         {selected ? (
-          <OrgOptionBody org={selected} allRanks={allRanks} />
+          <OrgOptionBody
+            org={selected}
+            allRanks={allRanks}
+            isDefault={selectedIsDefault}
+          />
         ) : (
-          <span className="profile-org-dd-none">-None-</span>
+          <span className="profile-org-dd-name">
+            <span className="profile-org-dd-none">-None-</span>
+            {noneIsDefault ? (
+              <span className="badge badge-accent">Default</span>
+            ) : null}
+          </span>
         )}
         <span className="profile-org-dd-caret" aria-hidden="true">
           ▾
@@ -122,10 +138,16 @@ export function ProfileOrgSelect({
               className="profile-org-dd-option"
               data-testid="account-org-none"
               data-value={NONE_VALUE}
+              data-selected={noneIsDefault ? "true" : "false"}
               aria-selected={value === NONE_VALUE}
               onClick={() => pick(NONE_VALUE)}
             >
-              <span className="profile-org-dd-none">-None-</span>
+              <span className="profile-org-dd-name">
+                <span className="profile-org-dd-none">-None-</span>
+                {noneIsDefault ? (
+                  <span className="badge badge-accent">Default</span>
+                ) : null}
+              </span>
               <span className="profile-org-dd-option-hint">Personal (no org)</span>
             </button>
           </li>
@@ -145,7 +167,11 @@ export function ProfileOrgSelect({
                   aria-selected={isValue}
                   onClick={() => pick(org.sid)}
                 >
-                  <OrgOptionBody org={org} allRanks={allRanks} />
+                  <OrgOptionBody
+                    org={org}
+                    allRanks={allRanks}
+                    isDefault={isDefault}
+                  />
                 </button>
               </li>
             );
