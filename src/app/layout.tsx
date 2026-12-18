@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import { GameVersionChrome } from "@/components/game-version-chrome";
 import { SiteFooter } from "@/components/site-footer";
 import { ThemeProvider } from "@/components/theme-provider";
+import { assetPath } from "@/lib/asset-path";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -15,6 +16,26 @@ export const metadata: Metadata = {
   title: "SC Org Tools",
   description:
     "Star Citizen organization tools. Track mined material quality, quantity, and haul sessions.",
+  // File conventions also emit favicon.ico / icon.png / apple-icon.png from src/app/.
+  // Explicit icons cover PWA/manifest sizes served from public/.
+  // assetPath prefixes NEXT_PUBLIC_BASE_PATH (required on /beta — Next does not
+  // rewrite leading-slash metadata icon URLs the way Link does).
+  icons: {
+    icon: [
+      { url: assetPath("/favicon.ico"), sizes: "any" },
+      { url: assetPath("/favicon-32x32.png"), type: "image/png", sizes: "32x32" },
+      { url: assetPath("/icon-192.png"), type: "image/png", sizes: "192x192" },
+      { url: assetPath("/icon-512.png"), type: "image/png", sizes: "512x512" },
+    ],
+    apple: [
+      {
+        url: assetPath("/apple-touch-icon.png"),
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
+  manifest: assetPath("/site.webmanifest"),
 };
 
 const themeBootScript = `(function(){try{var t=localStorage.getItem('sc-org-theme');var m=t==='light'?'light':'dark';var r=document.documentElement;r.dataset.theme=m;r.style.colorScheme=m;var meta=document.querySelector('meta[name="color-scheme"]');if(meta)meta.setAttribute('content',m==='dark'?'dark light':'light dark');}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.style.colorScheme='dark';}})();`;
