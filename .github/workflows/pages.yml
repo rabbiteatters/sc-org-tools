@@ -1,8 +1,15 @@
 name: Deploy preview to GitHub Pages
 
+# Builds the static preview (NEXT_PUBLIC_PREVIEW=1) so github.io tracks the
+# live stack tip until that stack lands on main. After main catches up, the
+# tip-branch trigger can be removed.
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      # SOT-44 / live tip until stack merges into main
+      - cursor/github-pages-parity-f531
+      - cursor/game-version-wipe-f531
   workflow_dispatch:
 
 permissions:

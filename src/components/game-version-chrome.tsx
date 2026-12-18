@@ -1,9 +1,10 @@
+import { GameVersionBadge } from "./game-version-badge";
 import {
   FALLBACK_LIVE_VERSION,
   FALLBACK_SHORT_VERSION,
 } from "@/lib/game-version-fallback";
 import type { LiveGameVersion } from "@/lib/game-version-types";
-import { GameVersionBadge } from "./game-version-badge";
+import { PreviewGameVersionChrome } from "./preview-game-version-chrome";
 
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
 
@@ -20,8 +21,8 @@ function fallbackLive(): LiveGameVersion {
 
 /**
  * Server chrome for live SC version: footer badge + optional patch banner.
- * Failures stay quiet so a bad upstream never blanks the app shell.
- * Static preview skips DB/network and shows the bundled version only.
+ * Static preview uses a client chrome that hits the same public version feeds
+ * and stores acknowledgement in localStorage.
  */
 export async function GameVersionChrome({
   placement,
@@ -29,10 +30,7 @@ export async function GameVersionChrome({
   placement: "banner" | "footer";
 }) {
   if (PREVIEW) {
-    if (placement === "footer") {
-      return <GameVersionBadge live={fallbackLive()} />;
-    }
-    return null;
+    return <PreviewGameVersionChrome placement={placement} />;
   }
 
   try {

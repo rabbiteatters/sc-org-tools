@@ -128,18 +128,19 @@ The full app is a Next.js app with server actions and a database (PGlite, or Pos
 
 ## Static preview (GitHub Pages)
 
-A database-free, server-free demo of the same UI is published at **https://rabbiteatters.github.io/sc-org-tools/** (landing) with the tools under **`/preview/`**.
+A database-free, server-free demo of the same UI is published at **https://rabbiteatters.github.io/sc-org-tools/** (landing) with the tools under **`/preview/`**. The full shared app (Discord auth, Postgres/PGlite, org hub) lives at **https://sc-org-tools.rabbiteatter.app**.
 
-The site root is a landing page (sign in or enter preview). The mining/storage/craft/catalog/rep suite lives under `/preview`. Account and Discord auth stay at `/account` and `/api/auth/*`.
+The site root is a landing page (enter preview). The mining/storage/craft/catalog/rep suite lives under `/preview`.
 
-In preview mode (`NEXT_PUBLIC_PREVIEW=1`) the app is a Next.js static export. Data lives in your browser's `localStorage` (seeded with sample crewmates, hauls, a craft and rep standings), so you can add, edit and delete entries; nothing is sent anywhere. A banner on tool pages says so and has a **Reset demo** button. Catalogs (minables, blueprints, Wikelo missions, factions, Wiki missions) come from a trimmed snapshot in `preview/data/` instead of the `/api/*` routes.
+In preview mode (`NEXT_PUBLIC_PREVIEW=1`) the app is a Next.js static export. Data lives in your browser's `localStorage` (seeded with sample crewmates, hauls, a craft and rep standings), so you can add, edit and delete entries; nothing is sent anywhere. A banner on tool pages links to the **live app**, says so, and has a **Reset demo** button. Catalogs (minables, blueprints, Wikelo missions, factions, Wiki missions) come from a trimmed snapshot in `preview/data/` instead of the `/api/*` routes. The footer still shows the live Star Citizen build (SCMDB/UEX from the browser) and a localStorage-backed patch banner (wipe / home / lost), matching the live UI without a server DB.
 
-Differences from the full app:
+Differences from the full app (cannot be closed on GitHub Pages alone):
 
 - Data is per browser and per device; nothing is shared between crewmates.
+- No Discord OAuth, org membership checks, or shared Postgres/PGlite.
 - Catalog data is a frozen snapshot, not live UEX / Star Citizen Wiki data.
 - SCMDB enrichment is left out of the preview (CC BY-NC-ND 4.0, not redistributed). The catalog uses Wiki missions only.
-- Server actions, API routes and the database are not part of the preview build.
+- Server actions, API routes and the database are not part of the preview build; patch acknowledgement is localStorage-only.
 
 Build and serve it locally:
 
