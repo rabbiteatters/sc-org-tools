@@ -1,6 +1,8 @@
 name: Deploy GitHub Pages redirect to live
 
-# Publishes a tiny static site that redirects github.io → Oracle live.
+# Publishes pages-site/ (redirect → Oracle live).
+# The github-pages environment only allows deploying from `main`, so the
+# deploy job is gated to that branch. Tip/PR pushes still run build.
 on:
   push:
     branches:
@@ -29,6 +31,8 @@ jobs:
 
   deploy:
     needs: build
+    # Environment protection allows only `main` (custom branch policy).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

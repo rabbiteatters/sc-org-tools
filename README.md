@@ -130,7 +130,7 @@ The full app is a Next.js app with server actions and a database (PGlite, or Pos
 
 **https://rabbiteatters.github.io/sc-org-tools/** redirects to the live app at **https://sc-org-tools.rabbiteatter.app** (path, query, and hash preserved). The published artifact is the tiny static folder `pages-site/` (no Next build).
 
-`.github/workflows/pages.yml` deploys that folder on push to `main` (and the Pages redirect tip branch until it merges).
+`.github/workflows/pages.yml` deploys that folder on push to `main` (the `github-pages` environment only allows `main`). Tip branches can build the artifact; they do not deploy until merged.
 
 A local static demo (`npm run build:preview` / `npm run preview`) still exists for offline UI checks; it is not what GitHub Pages serves.
 
