@@ -44,3 +44,11 @@ export function cookiePath(): string {
 export function channelUrl(path: string, origin: string): URL {
   return new URL(withBasePath(path), origin);
 }
+
+/**
+ * Prefix for raw `<a href>` and `fetch()` paths.
+ * Do **not** use with `next/link` / `router.push` — those already add basePath.
+ */
+export function hrefPath(path: string): string {
+  return withBasePath(path);
+}

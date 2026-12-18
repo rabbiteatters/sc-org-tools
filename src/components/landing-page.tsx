@@ -14,6 +14,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { paths } from "@/lib/app-paths";
+import { hrefPath } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 import {
   claimLandingHandle,
@@ -745,7 +746,7 @@ function SignInGate({ state }: { state: AccountState }) {
           <div className="landing-actions">
             {state.enabled ? (
               <a
-                href={paths.discordLogin(paths.landing)}
+                href={hrefPath(paths.discordLogin(paths.landing))}
                 className="btn-primary landing-cta"
                 data-testid="landing-discord-login"
               >
