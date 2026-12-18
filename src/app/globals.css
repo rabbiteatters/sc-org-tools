@@ -5090,8 +5090,13 @@ a {
   min-width: min(100%, 16rem);
 }
 
+/* Profile Orgs: dropdown is the selector; selected summary sits below. */
 .profile-org-meta {
   margin-top: var(--space-3);
+}
+
+.profile-org-meta .badge {
+  margin-left: 0.15rem;
 }
 
 .org-hub-hero {

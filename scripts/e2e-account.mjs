@@ -87,6 +87,17 @@ const browser = await chromium.launch();
 const errors = [];
 let failed = false;
 
+/** Profile Orgs are `<option>`s — attached but not "visible" until the select opens. */
+async function orgOption(page, sid) {
+  const option = page.getByTestId(`account-org-${sid}`);
+  await option.waitFor({ state: "attached" });
+  return option;
+}
+
+async function orgOptionText(page, sid) {
+  return (await (await orgOption(page, sid)).textContent()) ?? "";
+}
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -230,10 +241,9 @@ try {
     await page.waitForLoadState("load");
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Org list shows rank after verify",
+      /captain/i.test(await orgOptionText(page, "TESTORG")),
+      "Org dropdown shows rank after verify",
     );
     assert(
       /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
@@ -257,12 +267,12 @@ try {
     }
     await page.getByTestId("account-org-list").waitFor();
     assert(
-      (await page.getByTestId("account-org-TESTORG").getAttribute("data-configured")) === "true",
+      (await (await orgOption(page, "TESTORG")).getAttribute("data-configured")) === "true",
       "Configured app org should be active",
     );
     assert(
-      (await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) === "false",
-      "Orgs not set up for the app should be greyed out",
+      (await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) === "false",
+      "Orgs not set up for the app should be marked not set up",
     );
     await assertLastChecked(page);
     await page.getByTestId("org-select").waitFor();
@@ -371,10 +381,9 @@ try {
     await recheck(page);
     await page.getByTestId("org-select").selectOption("TESTORG");
     await page.getByTestId("set-default-org").click();
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Affiliate appears in org list with rank",
+      /officer/i.test(await orgOptionText(page, "TESTORG")),
+      "Affiliate appears in org dropdown with rank",
     );
     step("affiliate found in the member list");
 
@@ -382,7 +391,7 @@ try {
     await recheck(page);
     await flash(page, /RSI refused the request/);
     assert(
-      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      /officer/i.test(await orgOptionText(page, "TESTORG")),
       "A blocked check must not revoke membership",
     );
     state.rsiMode = "ok";
@@ -404,10 +413,9 @@ try {
     state.profiles.get("pilot_one").mainOrg = { sid: "TESTORG", name: "Test Org", rank: "Captain" };
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Re-check restores membership in org list",
+      /captain/i.test(await orgOptionText(page, "TESTORG")),
+      "Re-check restores membership in org dropdown",
     );
     step("re-check restores membership");
   }

@@ -56,6 +56,17 @@ page.on("request", (request) => {
 });
 page.on("pageerror", (error) => offenders.push(`pageerror: ${error.message}`));
 
+/** Profile Orgs are `<option>`s — attached but not "visible" until the select opens. */
+async function orgOption(page, sid) {
+  const option = page.getByTestId(`account-org-${sid}`);
+  await option.waitFor({ state: "attached" });
+  return option;
+}
+
+async function orgOptionText(page, sid) {
+  return (await (await orgOption(page, sid)).textContent()) ?? "";
+}
+
 function step(name) {
   console.log(JSON.stringify({ ok: true, step: name }));
 }
@@ -553,13 +564,11 @@ try {
     throw new Error("Profile verified tag should use badge-verified");
   }
   await page.getByTestId("account-org-list").waitFor();
-  await page.getByTestId("account-org-TESTORG").waitFor();
-  await page.getByTestId("account-org-OTHERORG").waitFor();
-  if (!/Test Organization/.test(await page.getByTestId("account-org-TESTORG").innerText())) {
-    throw new Error("Org list should use names from the RSI organizations page");
+  if (!/Test Organization/.test(await orgOptionText(page, "TESTORG"))) {
+    throw new Error("Org dropdown should use names from the RSI organizations page");
   }
-  if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
-    throw new Error("Orgs not set up for the app should be muted");
+  if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be marked not set up");
   }
   const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
   if (lastChecked === "never") {
@@ -580,8 +589,8 @@ try {
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
-  // Cached list should still be present after re-check (same fixture orgs).
-  await page.getByTestId("account-org-TESTORG").waitFor();
+  // Cached dropdown options should still be present after re-check (same fixture orgs).
+  await orgOption(page, "TESTORG");
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

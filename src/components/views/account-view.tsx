@@ -264,8 +264,9 @@ function RsiHandleForm({
 }
 
 /**
- * Orgs panel for `/profile`: selector + Set as default, list, Init for any
- * member of an unset org, last check, Recheck. Rank editing stays on manage.
+ * Orgs panel for `/profile`: dropdown selection (like ViewOrgControl’s
+ * `-None-` → personal), Set as default, Init for the selected unset org,
+ * last check, Recheck. Rank editing stays on manage.
  */
 function ProfileOrgsSection({
   account,
@@ -290,28 +291,44 @@ function ProfileOrgsSection({
 
   const orgs = account.orgs ?? [];
   const dirty = draftSid.toUpperCase() !== savedSid.toUpperCase();
-  const unsetCount = orgs.filter((org) => !org.configured).length;
+  const draftOrg =
+    draftSid === ""
+      ? null
+      : (orgs.find((org) => org.sid.toUpperCase() === draftSid.toUpperCase()) ?? null);
+  const draftNeedsInit = Boolean(draftOrg && !draftOrg.configured);
+  const selectDisabled = pending || (orgs.length === 0 && !orgsLoading);
 
   return (
     <div className="account-block" data-testid="handle-verified">
-      <div className="profile-org-select-row">
+      <div className="profile-org-select-row" data-testid="account-org-list">
         <label className="account-org-select-label">
           <span className="sr-only">Organisation</span>
           <select
             className="account-org-select"
             data-testid="org-select"
             value={draftSid}
-            disabled={pending || orgs.length === 0}
+            disabled={selectDisabled}
+            aria-label="Organisation"
             onChange={(event) => setDraftSid(event.target.value)}
           >
-            <option value="">Personal (no org)</option>
-            {orgs.map((org) => (
-              <option key={org.sid} value={org.sid}>
-                {org.name ?? org.sid}
-                {org.main ? " (main)" : ""}
-                {org.rank ? ` · ${org.rank}` : ""}
-              </option>
-            ))}
+            <option value="">-None-</option>
+            {orgs.map((org) => {
+              const selected = savedSid.toUpperCase() === org.sid.toUpperCase();
+              return (
+                <option
+                  key={org.sid}
+                  value={org.sid}
+                  data-testid={`account-org-${org.sid}`}
+                  data-configured={org.configured ? "true" : "false"}
+                  data-selected={selected ? "true" : "false"}
+                >
+                  {org.name ?? org.sid}
+                  {org.main ? " (main)" : ""}
+                  {org.rank ? ` · ${org.rank}` : ""}
+                  {org.configured ? "" : " · not set up"}
+                </option>
+              );
+            })}
           </select>
         </label>
         <button
@@ -327,80 +344,76 @@ function ProfileOrgsSection({
         >
           Set as default
         </button>
+        {draftOrg ? (
+          <Link
+            href={orgPath(draftOrg.sid, "org")}
+            className="btn-secondary"
+            data-testid={`account-org-link-${draftOrg.sid}`}
+          >
+            Open hub
+          </Link>
+        ) : null}
+        {draftNeedsInit && draftOrg ? (
+          <button
+            type="button"
+            className="btn-primary"
+            data-testid={`init-org-${draftOrg.sid}`}
+            disabled={pending}
+            onClick={() => {
+              const data = new FormData();
+              data.set("orgSid", draftOrg.sid);
+              run(() => initOrgAction(data));
+            }}
+          >
+            {pending ? "Working…" : "Initialize"}
+          </button>
+        ) : null}
       </div>
 
-      {unsetCount > 0 ? (
+      {orgs.length === 0 ? (
+        <p className="form-hint" data-testid="account-orgs-empty">
+          {orgsLoading
+            ? "Loading organisations from RSI…"
+            : orgsError
+              ? orgsError
+              : "No public organisations listed on RSI yet."}
+        </p>
+      ) : null}
+
+      {draftNeedsInit ? (
         <p className="form-hint" data-testid="profile-org-init-hint">
           Any member can initialize an organisation that is not set up yet.
         </p>
       ) : null}
 
-      <div className="account-orgs" data-testid="account-org-list">
-        {orgs.length === 0 ? (
-          <p className="form-hint" data-testid="account-orgs-empty">
-            {orgsLoading
-              ? "Loading organisations from RSI…"
-              : orgsError
-                ? orgsError
-                : "No public organisations listed on RSI yet."}
-          </p>
-        ) : (
-          <ul className="account-org-list">
-            {orgs.map((org) => {
-              const selected = savedSid.toUpperCase() === org.sid.toUpperCase();
-              return (
-                <li
-                  key={org.sid}
-                  className="account-org"
-                  data-configured={org.configured ? "true" : "false"}
-                  data-selected={selected ? "true" : "false"}
-                  data-testid={`account-org-${org.sid}`}
-                >
-                  <div className="account-org-row">
-                    <Link
-                      href={orgPath(org.sid, "org")}
-                      className="account-org-link"
-                      data-testid={`account-org-link-${org.sid}`}
-                    >
-                      <span className="account-org-name">
-                        {org.name ?? org.sid}
-                        {org.main ? <span className="badge">Main</span> : null}
-                        {selected ? <span className="badge badge-accent">Default</span> : null}
-                        {org.configured ? (
-                          <span className="badge badge-accent">Set up</span>
-                        ) : (
-                          <span className="badge">Not set up</span>
-                        )}
-                      </span>
-                      <span className="account-org-meta">
-                        <span className="account-org-sid">{org.sid}</span>
-                        {org.rank ? (
-                          <RankDisplay rank={org.rank} className="account-org-rank" />
-                        ) : null}
-                      </span>
-                    </Link>
-                    {!org.configured ? (
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        data-testid={`init-org-${org.sid}`}
-                        disabled={pending}
-                        onClick={() => {
-                          const data = new FormData();
-                          data.set("orgSid", org.sid);
-                          run(() => initOrgAction(data));
-                        }}
-                      >
-                        {pending ? "Working…" : "Initialize"}
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+      {draftOrg ? (
+        <dl className="account-facts profile-org-meta" data-testid="profile-org-selected">
+          <div>
+            <dt>Selected</dt>
+            <dd>
+              <span className="account-org-sid">{draftOrg.sid}</span>
+              {draftOrg.rank ? (
+                <>
+                  {" · "}
+                  <RankDisplay rank={draftOrg.rank} className="account-org-rank" />
+                </>
+              ) : null}
+              {draftOrg.configured ? (
+                <span className="badge badge-accent">Set up</span>
+              ) : (
+                <span className="badge">Not set up</span>
+              )}
+              {savedSid.toUpperCase() === draftOrg.sid.toUpperCase() ? (
+                <span className="badge badge-accent">Default</span>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="form-hint" data-testid="profile-org-none">
+          -None- keeps a personal (no org) default.
+        </p>
+      )}
 
       <dl className="account-facts profile-org-meta">
         <div>
@@ -769,7 +782,7 @@ export function AccountView({
             <Panel
               headingId="orgs-heading"
               title="Orgs"
-              description="Pick a default org for the header. Open an org from the list to visit its hub."
+              description="Pick a default org for the header (-None- for personal). Open hub visits the selected organisation."
               narrow
             >
               <ProfileOrgsSection
