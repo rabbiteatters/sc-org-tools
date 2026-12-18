@@ -582,20 +582,24 @@ a {
   margin: 0;
 }
 
-/* Title chips match surrounding h1 size/weight/line-height (not tiny badges). */
+/* Title chips: Home-sized type with clear badge chrome (pad / border / fill). */
 .page-title-row .home-title-chip {
   --tone: var(--tone-neutral);
   display: inline-flex;
   align-items: center;
-  padding: 0.12em 0.55em;
+  box-sizing: border-box;
+  min-height: 1.35em;
+  padding: 0.2em 0.65em;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface-raised));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
   color: var(--tone);
-  font: inherit;
-  font-size: 1em;
-  font-weight: inherit;
+  font-family: inherit;
+  font-size: 0.92em;
+  font-weight: 600;
   letter-spacing: inherit;
-  line-height: inherit;
+  line-height: 1.25;
   text-transform: none;
   white-space: nowrap;
   vertical-align: middle;
@@ -603,6 +607,9 @@ a {
 
 .page-title-row .home-title-chip-accent {
   --tone: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+  color: var(--accent);
 }
 
 .page-description {
