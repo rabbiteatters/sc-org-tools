@@ -27,7 +27,18 @@ fi
 echo "refresh-beta: $LOCAL → $REMOTE_SHA"
 git checkout --force -B "$BRANCH" "$REMOTE/$BRANCH"
 git reset --hard "$REMOTE/$BRANCH"
-git clean -fd -e .env.production.local -e data -e node_modules -e .next
+# Keep env + on-disk PGlite (beta invite codes / grants) + deps + build cache.
+# `data/` is gitignored; -e data is belt-and-suspenders. Do not add -x.
+git clean -fd -e .env.production.local -e data -e data/pglite -e node_modules -e .next
+
+# Prefer DATABASE_URL (shared with prod) so invite codes/grants survive and match.
+# Without it, production/beta use on-disk PGlite under ./data/pglite (kept above).
+if [[ -f .env.production.local ]]; then
+  if ! grep -Eq '^[[:space:]]*DATABASE_URL=.+' .env.production.local \
+    && ! grep -Eq '^[[:space:]]*PGLITE_DATA_DIR=.+' .env.production.local; then
+    echo "refresh-beta: warning — no DATABASE_URL or PGLITE_DATA_DIR in .env.production.local; using ./data/pglite under cwd. Prefer shared Postgres so invites match prod." >&2
+  fi
+fi
 
 export NEXT_PUBLIC_BASE_PATH=/beta
 export NEXT_PUBLIC_CHANNEL=beta

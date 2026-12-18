@@ -7,15 +7,23 @@ const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 
 /**
  * On-disk directory for embedded PGlite when `DATABASE_URL` is unset.
- * - Explicit `PGLITE_DATA_DIR` always wins.
- * - In production, default to `./data/pglite` so Discord-linked RSI handles
- *   and verification survive restarts (e.g. Oracle systemd deploys).
- * - In development, omit the env var for a fresh in-memory DB each process.
+ * - Explicit `PGLITE_DATA_DIR` always wins (prefer an absolute path shared by
+ *   prod + beta so invite codes / grants match across slots).
+ * - Live slots (production NODE_ENV, or beta channel / `/beta` basePath)
+ *   default to `./data/pglite` so Discord accounts, RSI handles, and beta
+ *   invites survive `systemctl restart` / refresh rebuilds.
+ * - Plain `next dev` without those signals stays in-memory unless
+ *   `PGLITE_DATA_DIR` is set.
  */
 function localDataDir(): string | null {
   const dir = process.env.PGLITE_DATA_DIR?.trim() ?? "";
   if (dir !== "") return resolve(dir);
   if (process.env.NODE_ENV === "production") return resolve("data/pglite");
+  const channel = process.env.NEXT_PUBLIC_CHANNEL?.trim().toLowerCase() ?? "";
+  const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").trim().replace(/\/$/, "");
+  if (channel === "beta" || base === "/beta") {
+    return resolve("data/pglite");
+  }
   return null;
 }
 
