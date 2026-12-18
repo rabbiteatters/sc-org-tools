@@ -5245,28 +5245,41 @@ a {
 }
 
 .profile-orgs {
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .profile-org-select-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   gap: var(--space-3);
 }
 
-.profile-org-default-btn {
-  flex: 0 0 auto;
-  align-self: center;
+.profile-org-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 9.75rem;
+}
+
+.profile-org-toolbar .btn-primary,
+.profile-org-toolbar .btn-secondary {
+  width: 100%;
+  min-height: 2.55rem;
   white-space: nowrap;
+}
+
+.profile-org-toolbar > :only-child {
+  flex: 1 1 auto;
+  height: 100%;
 }
 
 /* Profile Orgs: custom listbox (name + stars + rank), not a native <select>. */
 .profile-org-dd {
   position: relative;
-  min-width: min(100%, 18rem);
-  flex: 1 1 16rem;
-  max-width: 28rem;
+  min-width: 0;
+  width: 100%;
+  max-width: none;
 }
 
 .profile-org-dd-trigger {
@@ -5375,104 +5388,48 @@ a {
   color: var(--text);
 }
 
-.profile-org-detail {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-}
-
-.profile-org-detail-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.profile-org-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-}
-
-.profile-org-identity-label,
-.profile-org-checked-label {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.profile-org-identity .account-org-sid {
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.profile-org-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.profile-org-detail-hint {
-  margin: 0;
-}
-
 .profile-org-checked-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-}
-
-.profile-org-checked-value {
-  color: var(--text);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
+.profile-org-checked-label {
+  color: var(--text-faint);
+}
+
+.profile-org-checked-value {
+  color: var(--text-muted);
+}
+
 .profile-org-recheck-btn {
-  padding: 0.4rem 0.85rem;
+  margin-left: auto;
+  padding: 0.35rem 0.75rem;
   font-size: var(--text-sm);
 }
 
 @media (max-width: 40rem) {
   .profile-org-select-row {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: 1fr;
   }
 
-  .profile-org-dd {
-    flex: 1 1 auto;
-    max-width: none;
+  .profile-org-toolbar {
+    width: 100%;
     min-width: 0;
-    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
-  .profile-org-default-btn {
-    width: 100%;
-  }
-
-  .profile-org-detail-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .profile-org-actions {
-    width: 100%;
-  }
-
-  .profile-org-actions .btn-primary,
-  .profile-org-actions .btn-secondary {
+  .profile-org-toolbar .btn-primary,
+  .profile-org-toolbar .btn-secondary {
     flex: 1 1 auto;
+    width: auto;
     min-width: 8rem;
-  }
-
-  .profile-org-checked-row {
-    align-items: flex-start;
   }
 
   .profile-org-recheck-btn {
