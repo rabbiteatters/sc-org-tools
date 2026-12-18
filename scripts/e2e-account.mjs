@@ -444,9 +444,11 @@ try {
     await page.getByTestId("handle-input").waitFor();
     await page.getByTestId("get-code").waitFor();
     await bob.page.getByTestId("handle-input").waitFor({ state: "detached" }).catch(() => undefined);
-    await page.getByTestId("sign-out").click();
-    await page.getByTestId("discord-login-page").waitFor();
+    await page.getByTestId("account-menu").click();
+    await page.getByTestId("account-menu-logout").click();
     assert((await context.cookies()).every((c) => c.name !== "sc_session"), "Sign out clears the session");
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
+    await page.getByTestId("discord-login-page").waitFor();
     await context.addCookies([{ name: "sc_session", value: "eyJzdWIiOiIxMDAxIn0.forged", url: site }]);
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await page.getByTestId("discord-login-page").waitFor();

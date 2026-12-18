@@ -3,7 +3,6 @@
 import { useEffect, useState, useTransition } from "react";
 import {
   initOrgAction,
-  logoutAction,
   recheckOrgAction,
   saveRankPermissionsAction,
   selectOrgAction,
@@ -612,21 +611,6 @@ export function HandleSection({
   );
 }
 
-function SignOut({ onRefresh }: { onRefresh?: () => void }) {
-  const { pending, run } = useAccountAction(onRefresh);
-  return (
-    <button
-      type="button"
-      className="btn-ghost"
-      data-testid="sign-out"
-      disabled={pending}
-      onClick={() => run(() => logoutAction())}
-    >
-      Sign out
-    </button>
-  );
-}
-
 /** User profile: RSI profile + Orgs only. Org hub UI stays on `/{ORG}`. */
 export function AccountView({
   state,
@@ -729,8 +713,8 @@ export function AccountView({
                     Signed in via Discord as {account.globalName ?? account.username}
                   </span>
                 </div>
-                <div className="profile-rsi-actions">
-                  {verified ? (
+                {verified ? (
+                  <div className="profile-rsi-actions">
                     <button
                       type="button"
                       className="btn-secondary"
@@ -740,9 +724,8 @@ export function AccountView({
                     >
                       Unlink
                     </button>
-                  ) : null}
-                  <SignOut onRefresh={onRefresh} />
-                </div>
+                  </div>
+                ) : null}
               </div>
               {!verified ? (
                 <RsiHandleForm account={account} onRefresh={onRefresh} />
