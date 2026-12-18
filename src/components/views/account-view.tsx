@@ -22,6 +22,7 @@ import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { orgPath, paths } from "@/lib/app-paths";
+import { hrefPath } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 
 const ORG_STATUS_LABEL = {
@@ -693,7 +694,7 @@ export function AccountView({
               </Link>
             ) : (
               <a
-                href={`/api/auth/discord/login?next=${encodeURIComponent(paths.profile)}`}
+                href={hrefPath(paths.discordLogin(paths.profile))}
                 className="btn-primary"
                 data-testid="discord-login-page"
               >
