@@ -5095,6 +5095,7 @@ a {
 }
 
 .profile-org-dd-trigger {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
