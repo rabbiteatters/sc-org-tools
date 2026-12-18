@@ -8,10 +8,12 @@
  * URL to test the deployed site. SCREENSHOT_PATH saves a mining-page capture.
  */
 import { chromium } from "playwright";
+import { appBase, siteBase } from "./app-base.mjs";
+import { organizationsHtml } from "./rsi-fixtures.mjs";
+const site = siteBase("http://127.0.0.1:4173/sc-org-tools");
+const base = appBase("http://127.0.0.1:4173/sc-org-tools");
 
-const base = (
-  process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools"
-).replace(/\/$/, "");
+
 const origin = new URL(base).origin;
 const screenshotPath = process.env.SCREENSHOT_PATH;
 
@@ -21,9 +23,33 @@ const page = await browser.newPage({
   colorScheme: "dark",
 });
 
+const rsiOrgsHtml = organizationsHtml([
+  { sid: "TESTORG", name: "Test Organization", rank: "Captain", main: true },
+  { sid: "OTHERORG", name: "Other Org", rank: "Member" },
+]);
+
+// Static preview tries proxy → direct RSI → CORS relay; fulfill all with RSI-shaped HTML.
+const fulfillRsiOrgs = async (route) => {
+  await route.fulfill({
+    status: 200,
+    contentType: "text/html; charset=utf-8",
+    body: rsiOrgsHtml,
+  });
+};
+await page.route("**/rsi-proxy/citizens/*/organizations", fulfillRsiOrgs);
+await page.route("**/citizens/*/organizations", fulfillRsiOrgs);
+await page.route("**/raw?url=*", fulfillRsiOrgs);
+
 const offenders = [];
 page.on("request", (request) => {
   const url = new URL(request.url());
+  // Org fetch may hit RSI or a CORS relay from the static page; that is expected.
+  if (
+    url.hostname === "robertsspaceindustries.com" ||
+    url.hostname.endsWith("allorigins.win")
+  ) {
+    return;
+  }
   if (url.origin !== origin || url.pathname.includes("/api/")) {
     if (url.protocol.startsWith("http")) offenders.push(request.url());
   }
@@ -59,6 +85,52 @@ const pickFilter = async (page, testId, labels) => {
   await menu.waitFor({ state: "detached" });
 };
 try {
+  await page.goto(`${site}/`, { waitUntil: "networkidle" });
+  await page.getByTestId("landing-page").waitFor();
+  await page.getByRole("heading", { name: "SC Org Tools", level: 1 }).waitFor();
+  await page.getByTestId("landing-preview-note").waitFor();
+
+  // Without Discord, opening tools requires an organisation name.
+  await page.getByTestId("landing-enter-preview").click();
+  await page.getByTestId("landing-guest-org").waitFor();
+  await page.getByTestId("landing-org-input").fill("CORP");
+  await page.getByTestId("landing-guest-open").click();
+  await page.waitForURL(/\/preview\/?$/);
+  await page.getByTestId("preview-guest-org").waitFor();
+  if (!/CORP/.test(await page.getByTestId("preview-guest-org").innerText())) {
+    throw new Error("Guest preview should show the organisation name");
+  }
+  step("guest-org-to-preview");
+
+  // With Discord, verify is handle-only (no org field).
+  await page.goto(`${site}/`, { waitUntil: "networkidle" });
+  await page.getByTestId("landing-discord-login").click();
+  if (await page.getByTestId("landing-org-input").count()) {
+    throw new Error("Landing verify should only ask for RSI handle, not org SID");
+  }
+  await page.getByTestId("landing-handle-input").fill("Local_Pilot");
+  await page.getByTestId("landing-get-code").click();
+  const code = (await page.getByTestId("landing-verification-code").innerText()).trim();
+  if (!/^SCORG-[A-Z0-9]{8}$/.test(code)) {
+    throw new Error(`Expected local bio code, got ${code}`);
+  }
+  await page.getByTestId("landing-verify-handle").click();
+  await page.getByTestId("landing-verified").waitFor();
+  if (!/Local_Pilot/.test(await page.getByTestId("landing-display-name").innerText())) {
+    throw new Error("Landing should display the RSI handle, not the Discord name");
+  }
+  // Static page should read orgs from the verified handle (not only guest SID).
+  await page.getByTestId("landing-org-count").waitFor();
+  if (!/2 orgs from RSI/i.test(await page.getByTestId("landing-org-count").innerText())) {
+    throw new Error("Landing should show org count loaded from the verified handle");
+  }
+  await page.getByTestId("landing-enter-tools").click();
+  await page.waitForURL(/\/preview\/?$/);
+  if (await page.getByTestId("preview-guest-org").count()) {
+    throw new Error("Discord session should not show the guest org badge");
+  }
+  step("landing-to-preview");
+
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByText("data stays in your browser").first().waitFor();
   await page.getByRole("heading", { name: "Mining", level: 1 }).waitFor();
@@ -464,16 +536,41 @@ try {
   await page.getByRole("heading", { name: /Crew who can run this/i }).waitFor();
   step("catalog-browse");
 
+  if (!/Local_Pilot/.test(await page.getByTestId("account-menu-name").innerText())) {
+    throw new Error("Nav should show the RSI handle as the account name");
+  }
   await page.getByTestId("account-menu").click();
   await page.getByRole("heading", { name: "Account", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
-  const demoHandle = await page.getByTestId("handle-verified").innerText();
-  if (!/Demo_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
-    throw new Error(`Demo account should show a verified handle: ${demoHandle}`);
+  if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
+    throw new Error("Account identity should be the RSI handle");
   }
-  if (!/org member/i.test(await page.getByTestId("org-status").innerText())) {
-    throw new Error("Demo account should show org member status");
+  const demoHandle = await page.getByTestId("verified-rsi-handle").innerText();
+  if (!/Local_Pilot/.test(demoHandle) || !/verified/i.test(demoHandle)) {
+    throw new Error(`Account should show the landing login handle: ${demoHandle}`);
   }
+  if (!/handle verified|org member|orgs loaded/i.test(await page.getByTestId("org-status").innerText())) {
+    throw new Error("Account should show verified status from landing verify");
+  }
+  await page.getByTestId("account-org-list").waitFor();
+  await page.getByTestId("account-org-TESTORG").waitFor();
+  await page.getByTestId("account-org-OTHERORG").waitFor();
+  if (!/Test Organization/.test(await page.getByTestId("account-org-TESTORG").innerText())) {
+    throw new Error("Org list should use names from the RSI organizations page");
+  }
+  if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be muted");
+  }
+  if (await page.getByTestId("get-code").count()) {
+    throw new Error("Verified account must not ask for a new bio code");
+  }
+  if (await page.getByTestId("org-input").count()) {
+    throw new Error("Handle verify must not require an organisation SID field");
+  }
+  await page.getByTestId("recheck-org").click();
+  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
+  // Cached list should still be present after re-check (same fixture orgs).
+  await page.getByTestId("account-org-TESTORG").waitFor();
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

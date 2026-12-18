@@ -7,8 +7,10 @@
  *   BASE_URL=http://127.0.0.1:3201/sc-org-tools node scripts/e2e-dock-materials.mjs
  */
 import { chromium } from "playwright";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:4173/sc-org-tools");
 
-const base = (process.env.BASE_URL ?? "http://127.0.0.1:4173/sc-org-tools").replace(/\/$/, "");
+
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const fail = (message) => {

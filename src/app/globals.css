@@ -204,6 +204,148 @@ a {
   padding: 0 0 var(--space-6);
 }
 
+.landing {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.landing-atmosphere {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 90% 70% at 15% 20%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 85% 75%, color-mix(in srgb, var(--tone-info) 12%, transparent), transparent 50%),
+    linear-gradient(165deg, var(--bg) 0%, var(--surface) 48%, var(--bg) 100%);
+  pointer-events: none;
+  animation: landing-glow 14s ease-in-out infinite alternate;
+}
+
+@keyframes landing-glow {
+  from {
+    filter: saturate(1) brightness(1);
+  }
+  to {
+    filter: saturate(1.12) brightness(1.04);
+  }
+}
+
+.landing-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--gutter);
+}
+
+.landing-hero {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(36rem, calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  padding: var(--space-6) 0 calc(var(--space-6) * 2);
+  animation: landing-rise 0.7s ease-out both;
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-brand {
+  margin: 0 0 var(--space-3);
+  color: var(--text);
+  font-size: clamp(2.5rem, 7vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.landing-lead {
+  margin: 0 0 var(--space-5);
+  max-width: 28rem;
+  color: var(--text-muted);
+  font-size: var(--text-lg, 1.125rem);
+  line-height: 1.5;
+  animation: landing-rise 0.7s ease-out 0.12s both;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  animation: landing-rise 0.7s ease-out 0.22s both;
+}
+
+.landing-cta {
+  min-width: 10.5rem;
+  padding: 0.65rem 1.15rem;
+  font-size: var(--text-md, 0.95rem);
+  font-weight: 600;
+}
+
+.landing-auth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: landing-rise 0.7s ease-out 0.22s both;
+}
+
+.landing-auth-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.landing-form .field input {
+  width: 100%;
+}
+
+.landing-note {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-code {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.landing-code p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.landing-signout-inline {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
 .site-header {
   display: flex;
   flex-wrap: wrap;
@@ -3953,6 +4095,74 @@ a {
   align-items: center;
   gap: var(--space-2);
   margin: 0;
+}
+
+.account-rsi-handle {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+
+.account-orgs {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.account-orgs-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.account-org-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.account-org {
+  display: grid;
+  gap: 0.15rem;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-org-muted {
+  opacity: 0.45;
+  color: var(--text-faint);
+}
+
+.account-org-muted .badge {
+  opacity: 0.85;
+}
+
+.account-org-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.account-org-muted .account-org-name {
+  color: var(--text-muted);
+}
+
+.account-org-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.account-org-sid {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
 .account-code {

@@ -11,7 +11,8 @@ import {
   type LinkResult,
 } from "@/lib/auth/linking";
 import { clearSessionCookie } from "@/lib/auth/session";
-import { configuredOrgSid } from "@/lib/rsi/client";
+import { paths } from "@/lib/app-paths";
+import { resolveOrgSid } from "@/lib/org-sid";
 
 export type ActionResult = LinkResult;
 
@@ -23,8 +24,9 @@ async function withAccount(
     const row = await currentAccount();
     if (!row) return { ok: false, error: "Sign in with Discord first." };
     const result = await task(row);
-    revalidatePath("/account");
-    revalidatePath("/storage");
+    revalidatePath(paths.landing);
+    revalidatePath(paths.account);
+    revalidatePath(paths.storage);
     return result;
   } catch (error) {
     console.error("account action failed", error);
@@ -36,12 +38,14 @@ export async function startHandleClaimAction(formData: FormData): Promise<Action
   return withAccount((row) => claimHandle(row, String(formData.get("handle") ?? "")));
 }
 
-export async function verifyHandleAction(): Promise<ActionResult> {
-  return withAccount((row) => verifyHandle(row, configuredOrgSid()));
+export async function verifyHandleAction(formData?: FormData): Promise<ActionResult> {
+  const sid = resolveOrgSid(formData ? String(formData.get("orgSid") ?? "") : "");
+  return withAccount((row) => verifyHandle(row, sid));
 }
 
-export async function recheckOrgAction(): Promise<ActionResult> {
-  return withAccount((row) => recheckOrg(row, configuredOrgSid()));
+export async function recheckOrgAction(formData?: FormData): Promise<ActionResult> {
+  const sid = resolveOrgSid(formData ? String(formData.get("orgSid") ?? "") : "");
+  return withAccount((row) => recheckOrg(row, sid));
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {
@@ -50,7 +54,8 @@ export async function unlinkHandleAction(): Promise<ActionResult> {
 
 export async function logoutAction(): Promise<ActionResult> {
   await clearSessionCookie();
-  revalidatePath("/account");
-  revalidatePath("/storage");
+  revalidatePath(paths.landing);
+  revalidatePath(paths.account);
+  revalidatePath(paths.storage);
   return { ok: true, notice: "Signed out." };
 }

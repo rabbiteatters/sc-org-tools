@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   logoutAction,
   recheckOrgAction,
@@ -9,10 +9,13 @@ import {
   verifyHandleAction,
   type ActionResult,
 } from "@/app/account-actions";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
+import { displayName } from "@/lib/auth/display-name";
+import { paths } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
 const ORG_STATUS_LABEL = {
@@ -30,12 +33,11 @@ function formatWhen(iso: string | null): string {
     : date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function useAccountAction(demo: boolean) {
+function useAccountAction(onRefresh?: () => void) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   function run(task: () => Promise<ActionResult>) {
-    if (demo) return;
     setMessage(null);
     startTransition(async () => {
       const result = await task();
@@ -44,31 +46,48 @@ function useAccountAction(demo: boolean) {
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
       );
-      router.refresh();
+      if (onRefresh) onRefresh();
+      else router.refresh();
     });
   }
-  return { pending: pending || demo, message, run };
+  return { pending, message, run };
 }
 
 function Avatar({ account }: { account: Account }) {
+  const name = displayName({
+    rsiHandle: account.rsiHandle,
+    fallback: account.globalName ?? account.username,
+  });
   if (account.avatarUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="account-avatar large" src={account.avatarUrl} alt="" width={40} height={40} />;
   }
   return (
     <span className="account-avatar large account-avatar-fallback" aria-hidden="true">
-      {(account.globalName ?? account.username).slice(0, 1).toUpperCase()}
+      {name.slice(0, 1).toUpperCase()}
     </span>
   );
 }
 
 function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
-  if (!orgSid) return <span className="badge">No org configured</span>;
-  if (!account.orgStatus) return <span className="badge badge-warning">Not checked</span>;
+  if (!account.orgStatus) {
+    return (
+      <span
+        className={account.handleVerified ? "badge badge-accent" : "badge"}
+        data-testid="org-status"
+      >
+        {account.handleVerified
+          ? orgSid
+            ? "Not checked"
+            : "Handle verified"
+          : "No org configured"}
+      </span>
+    );
+  }
   const member = account.orgStatus === "member";
   return (
     <span className={member ? "badge badge-accent" : "badge badge-warning"} data-testid="org-status">
-      {ORG_STATUS_LABEL[account.orgStatus]}
+      {orgSid ? ORG_STATUS_LABEL[account.orgStatus] : member ? "Orgs loaded" : ORG_STATUS_LABEL[account.orgStatus]}
       {member && account.orgRank ? ` · ${account.orgRank}` : ""}
     </span>
   );
@@ -76,31 +95,41 @@ function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string 
 
 function HandleSection({
   account,
-  orgSid,
-  demo,
+  orgSid: orgSidProp,
+  orgsLoading = false,
+  orgsError = null,
+  onRefresh,
 }: {
   account: Account;
   orgSid: string | null;
-  demo: boolean;
+  orgsLoading?: boolean;
+  orgsError?: string | null;
+  onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(demo);
+  const { pending, message, run } = useAccountAction(onRefresh);
   const [copied, setCopied] = useState(false);
+  const [orgSid, setOrgSid] = useState(orgSidProp ?? "");
+
+  useEffect(() => {
+    if (orgSidProp) setOrgSid(orgSidProp);
+  }, [orgSidProp]);
 
   if (account.handleVerified && account.rsiHandle) {
+    const orgs = account.orgs ?? [];
     return (
       <div className="account-block" data-testid="handle-verified">
         <dl className="account-facts">
           <div>
-            <dt>RSI handle</dt>
-            <dd>
-              <strong>{account.rsiHandle}</strong>{" "}
+            <dt>Verified RSI handle</dt>
+            <dd data-testid="verified-rsi-handle">
+              <strong className="account-rsi-handle">{account.rsiHandle}</strong>{" "}
               <span className="badge badge-accent">Verified</span>
             </dd>
           </div>
           <div>
-            <dt>{orgSid ? `Org ${orgSid}` : "Organisation"}</dt>
+            <dt>App org check</dt>
             <dd>
-              <OrgStatusBadge account={account} orgSid={orgSid} />
+              <OrgStatusBadge account={account} orgSid={orgSid || null} />
               {account.orgStale && account.orgStatus ? (
                 <span className="badge badge-warning">Re-check needed</span>
               ) : null}
@@ -111,13 +140,65 @@ function HandleSection({
             <dd>{formatWhen(account.orgCheckedAt)}</dd>
           </div>
         </dl>
+        <div className="account-orgs" data-testid="account-org-list">
+          <h3 className="account-orgs-title">Organisations</h3>
+          {orgs.length === 0 ? (
+            <p className="form-hint" data-testid="account-orgs-empty">
+              {orgsLoading
+                ? "Loading organisations from RSI…"
+                : orgsError
+                  ? orgsError
+                  : `No public organisations listed on RSI yet${
+                      orgSid ? ` (app is set up for ${orgSid})` : ""
+                    }.`}
+            </p>
+          ) : (
+            <ul className="account-org-list">
+              {orgs.map((org) => (
+                <li
+                  key={org.sid}
+                  className={
+                    org.configured ? "account-org" : "account-org account-org-muted"
+                  }
+                  data-configured={org.configured ? "true" : "false"}
+                  data-testid={`account-org-${org.sid}`}
+                  title={
+                    org.configured
+                      ? "Set up for this app"
+                      : "Not set up for this app"
+                  }
+                >
+                  <span className="account-org-name">
+                    {org.name ?? org.sid}
+                    {org.main ? (
+                      <span className="badge">Main</span>
+                    ) : null}
+                    {org.configured ? (
+                      <span className="badge badge-accent">App org</span>
+                    ) : (
+                      <span className="badge">Not set up</span>
+                    )}
+                  </span>
+                  <span className="account-org-meta">
+                    <span className="account-org-sid">{org.sid}</span>
+                    {org.rank ? <span className="account-org-rank">{org.rank}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="form-actions">
           <button
             type="button"
             className="btn-secondary"
             data-testid="recheck-org"
-            disabled={pending || !orgSid}
-            onClick={() => run(() => recheckOrgAction())}
+            disabled={pending}
+            onClick={() => {
+              const data = new FormData();
+              if (orgSid) data.set("orgSid", orgSid);
+              run(() => recheckOrgAction(data));
+            }}
           >
             {pending ? "Working…" : "Re-check org"}
           </button>
@@ -165,7 +246,6 @@ function HandleSection({
             placeholder="Your in-game handle"
             autoComplete="off"
             data-testid="handle-input"
-            disabled={demo}
           />
         </label>
         <div className="form-actions">
@@ -177,7 +257,7 @@ function HandleSection({
       {code ? (
         <div className="account-code" data-testid="code-box">
           <p>
-            Paste this code anywhere in the <strong>Bio</strong> of your{" "}
+            Paste this one-time code anywhere in the <strong>Bio</strong> of your{" "}
             <a
               href={`https://robertsspaceindustries.com/account/profile`}
               target="_blank"
@@ -221,8 +301,8 @@ function HandleSection({
   );
 }
 
-function SignOut({ demo }: { demo: boolean }) {
-  const { pending, run } = useAccountAction(demo);
+function SignOut({ onRefresh }: { onRefresh?: () => void }) {
+  const { pending, run } = useAccountAction(onRefresh);
   return (
     <button
       type="button"
@@ -239,24 +319,26 @@ function SignOut({ demo }: { demo: boolean }) {
 export function AccountView({
   state,
   authError,
+  onRefresh,
 }: {
   state: AccountState;
   authError?: string | null;
+  onRefresh?: () => void;
 }) {
-  const { account, demo = false, orgSid } = state;
+  const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   return (
     <div className="app-shell">
       <SiteNav active="account" />
       <PageHeader
         title="Account"
-        description="Sign in with Discord and prove your RSI handle to hold and share org storage."
+        description="Your RSI handle is your identity here. Discord is only used to sign in."
       />
 
       {demo ? (
         <p className="access-note" role="note" data-testid="demo-account-note">
           <span className="badge badge-accent">Demo</span>
-          This preview cannot sign in or call RSI. The verified org member below is sample data;
-          the full app checks your Discord login and RSI profile.
+          Local preview shows your verified RSI handle as the account name.
+          Organisations are read from that handle’s public RSI organisations page.
         </p>
       ) : null}
 
@@ -282,41 +364,86 @@ export function AccountView({
             RSI handle is verified separately, with a code in your RSI bio.
           </p>
           <div className="form-actions">
-            <a
-              href="/api/auth/discord/login?next=/account"
-              className="btn-primary"
-              data-testid="discord-login-page"
-            >
-              Sign in with Discord
-            </a>
+            {demo ? (
+              <Link href={paths.landing} className="btn-primary" data-testid="discord-login-page">
+                Sign in on landing
+              </Link>
+            ) : (
+              <a
+                href={`/api/auth/discord/login?next=${encodeURIComponent("/")}`}
+                className="btn-primary"
+                data-testid="discord-login-page"
+              >
+                Sign in with Discord
+              </a>
+            )}
           </div>
         </Panel>
       ) : (
         <>
-          <Panel headingId="account-heading" title="Discord" narrow>
-            <div className="account-identity" data-testid="discord-identity">
+          <Panel
+            headingId="account-heading"
+            title="Identity"
+            description="Your public name in this app is your RSI handle."
+            narrow
+          >
+            <div className="account-identity" data-testid="account-identity">
               <Avatar account={account} />
               <div>
+                <strong data-testid="account-display-name">
+                  {displayName({
+                    rsiHandle: account.rsiHandle,
+                    fallback: "Add your RSI handle",
+                  })}
+                </strong>
+                {account.handleVerified && account.rsiHandle ? (
+                  <span className="account-sub">Verified RSI handle</span>
+                ) : account.rsiHandle ? (
+                  <span className="account-sub">Pending RSI verification</span>
+                ) : (
+                  <span className="account-sub">No RSI handle yet</span>
+                )}
+              </div>
+              <SignOut onRefresh={onRefresh} />
+            </div>
+          </Panel>
+          <Panel
+            headingId="login-heading"
+            title="Login method"
+            description="Discord identifies your account; it is not shown as your name."
+            narrow
+          >
+            <div className="account-identity" data-testid="discord-identity">
+              <div>
                 <strong>{account.globalName ?? account.username}</strong>
-                <span className="account-sub">@{account.username}</span>
+                <span className="account-sub">@{account.username} · Discord</span>
               </div>
               {state.guildRequired ? (
                 <span className="badge badge-accent">Server member</span>
-              ) : null}
-              <SignOut demo={demo} />
+              ) : (
+                <span className="badge">Discord</span>
+              )}
             </div>
           </Panel>
           <Panel
             headingId="rsi-heading"
             title="RSI handle and org"
             description={
-              orgSid
-                ? `Membership of ${orgSid} is read from the public RSI profile and member list.`
-                : undefined
+              demo
+                ? "Verify with your RSI handle only. Org membership uses the app’s configured org when available."
+                : orgSid
+                  ? `After your handle is verified, membership of ${orgSid} is read from the public RSI profile and member list.`
+                  : "Verify ownership with your RSI handle. Org membership is checked when ORG_SID is configured."
             }
             narrow
           >
-            <HandleSection account={account} orgSid={orgSid} demo={demo} />
+            <HandleSection
+              account={account}
+              orgSid={orgSid}
+              orgsLoading={orgsLoading}
+              orgsError={orgsError}
+              onRefresh={onRefresh}
+            />
           </Panel>
         </>
       )}

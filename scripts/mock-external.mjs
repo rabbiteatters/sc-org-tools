@@ -4,7 +4,7 @@
  * what the "external" services say.
  */
 import http from "node:http";
-import { membersResponse, profileHtml } from "./rsi-fixtures.mjs";
+import { membersResponse, organizationsHtml, profileHtml } from "./rsi-fixtures.mjs";
 
 export function createMockState() {
   return {
@@ -22,7 +22,7 @@ export function createMockState() {
     orgMembers: { TESTORG: [] },
     /** "ok" | "blocked" | "down" */
     rsiMode: "ok",
-    rsiHits: { profile: 0, members: 0 },
+    rsiHits: { profile: 0, members: 0, organizations: 0 },
   };
 }
 
@@ -74,6 +74,30 @@ export async function startMock(state, port = 0) {
     if (url.pathname.startsWith("/citizens/") || url.pathname.startsWith("/api/orgs/")) {
       if (state.rsiMode === "blocked") return send(403, "<title>Attention Required! | Cloudflare</title>", "text/html");
       if (state.rsiMode === "down") return send(503, "unavailable", "text/html");
+    }
+    const citizenOrgs = url.pathname.match(/^\/citizens\/([^/]+)\/organizations\/?$/);
+    if (citizenOrgs) {
+      state.rsiHits.organizations += 1;
+      const profile = state.profiles.get(decodeURIComponent(citizenOrgs[1]).toLowerCase());
+      if (!profile) return send(404, "<html>404</html>", "text/html");
+      const orgs = [];
+      if (profile.mainOrg && !profile.mainOrg.hidden) {
+        orgs.push({
+          sid: profile.mainOrg.sid,
+          name: profile.mainOrg.name ?? profile.mainOrg.sid,
+          rank: profile.mainOrg.rank ?? "Member",
+          main: true,
+        });
+      }
+      for (const affiliation of profile.affiliations ?? []) {
+        orgs.push({
+          sid: affiliation.sid,
+          name: affiliation.name ?? affiliation.sid,
+          rank: affiliation.rank ?? "Member",
+          main: false,
+        });
+      }
+      return send(200, organizationsHtml(orgs), "text/html");
     }
     const citizen = url.pathname.match(/^\/citizens\/([^/]+)$/);
     if (citizen) {

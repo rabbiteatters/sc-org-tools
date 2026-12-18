@@ -1,8 +1,10 @@
 import { chromium } from "playwright";
 
 import { closeMenu, setShowEmpty, toggleSub } from "./storage-helpers.mjs";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:3201/sc-org-tools");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:3201/sc-org-tools";
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
 const errors = [];

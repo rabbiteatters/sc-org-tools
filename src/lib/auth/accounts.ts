@@ -1,10 +1,15 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { authConfig, authEnabled, missingAuthEnv, orgCheckMaxAgeHours } from "./config";
 import { avatarUrl, type DiscordUser, type GuildMember } from "./discord";
 import { currentDiscordId } from "./session";
-import { configuredOrgSid } from "@/lib/rsi/client";
+import {
+  configuredOrgSid,
+  configuredOrgSids,
+  fetchCitizenOrganizations,
+} from "@/lib/rsi/client";
 import type {
+  AccountOrg,
   AccountState,
   AccountView,
   HoldingAccess,
@@ -36,13 +41,7 @@ const COLUMNS = `id, discord_id, discord_username, discord_global_name, avatar,
   org_checked_at, org_rank`;
 
 export const CODE_TTL_HOURS = 24;
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-export function newVerificationCode(): string {
-  let code = "";
-  for (let i = 0; i < 8; i += 1) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return `SCORG-${code}`;
-}
+export { newVerificationCode } from "@/lib/verification-code";
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
   const rows = await sql<AccountRow>(
@@ -112,6 +111,24 @@ export function toView(row: AccountRow): AccountView {
   };
 }
 
+async function orgsForHandle(handle: string): Promise<AccountOrg[]> {
+  const configured = new Set(configuredOrgSids());
+  const result = await fetchCitizenOrganizations(handle);
+  if (!result.ok) return [];
+  return result.value
+    .filter((org) => org.sid)
+    .map((org) => {
+      const sid = org.sid!.toUpperCase();
+      return {
+        sid,
+        name: org.name,
+        rank: org.rank,
+        main: org.main,
+        configured: configured.has(sid),
+      };
+    });
+}
+
 export async function getAccountState(): Promise<AccountState> {
   const config = authConfig();
   const orgSid = configuredOrgSid();
@@ -125,12 +142,16 @@ export async function getAccountState(): Promise<AccountState> {
     };
   }
   const row = await currentAccount();
+  const account = row ? toView(row) : null;
+  if (account?.handleVerified && account.rsiHandle) {
+    account.orgs = await orgsForHandle(account.rsiHandle);
+  }
   return {
     enabled: true,
     missing: [],
     guildRequired: config.guildId !== null,
     orgSid,
-    account: row ? toView(row) : null,
+    account,
   };
 }
 

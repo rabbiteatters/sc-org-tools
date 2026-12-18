@@ -84,6 +84,7 @@ export function resetPreviewState(): void {
   const next = buildSeed(Date.now());
   state = next;
   persist(next);
+  // Keep landing Discord / guest-org access; only tool data resets.
   emit();
 }
 

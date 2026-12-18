@@ -6,6 +6,7 @@ import { SiteNav } from "@/components/site-nav";
 import type { InventoryRow } from "@/lib/inventory";
 import type { Crewmate, CrewmateReputation } from "@/lib/faction-types";
 import type { ScmdbCatalogPayload } from "@/lib/scmdb-types";
+import { paths } from "@/lib/app-paths";
 
 type CatalogViewProps = {
   catalog: ScmdbCatalogPayload;
@@ -39,7 +40,7 @@ export function CatalogView({
             <a className="btn-primary" href="#browser">
               Browse catalog
             </a>
-            <Link className="btn-secondary" href="/rep">
+            <Link className="btn-secondary" href={paths.rep}>
               Open reputation
             </Link>
           </>

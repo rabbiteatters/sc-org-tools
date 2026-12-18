@@ -1,6 +1,8 @@
 import { chromium } from "playwright";
+import { appBase } from "./app-base.mjs";
+const base = appBase("http://127.0.0.1:3000");
 
-const base = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+
 const out = process.env.OUT_DIR ?? "/opt/cursor/artifacts";
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({

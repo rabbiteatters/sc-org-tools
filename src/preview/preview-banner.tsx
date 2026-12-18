@@ -1,18 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getLandingAuth } from "./landing-auth";
 import { resetPreviewState } from "./store";
 
 const REPO_URL = "https://github.com/rabbiteatters/sc-org-tools";
 
 export function PreviewBanner() {
   const [confirming, setConfirming] = useState(false);
+  const [guestOrg, setGuestOrg] = useState<string | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const auth = getLandingAuth();
+    setGuestOrg(!auth.signedIn && auth.orgSid ? auth.orgSid : null);
+  }, [pathname]);
+
+  if (pathname === "/" || pathname === "") return null;
 
   return (
     <div className="preview-banner" role="note">
       <p>
         <strong>Preview:</strong> data stays in your browser. This static demo
-        has no database or server; the full app shares data across the org.{" "}
+        has no database or server; the full app shares data across the org.
+        {guestOrg ? (
+          <>
+            {" "}
+            Guest org: <strong data-testid="preview-guest-org">{guestOrg}</strong>.
+          </>
+        ) : null}{" "}
         <a href={REPO_URL} target="_blank" rel="noreferrer">
           Source on GitHub
         </a>

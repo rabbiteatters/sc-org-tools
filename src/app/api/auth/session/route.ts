@@ -11,7 +11,8 @@ export async function GET() {
       enabled: state.enabled,
       user: account
         ? {
-            username: account.globalName ?? account.username,
+            // username kept for older clients; UI displays rsiHandle when set.
+            username: account.rsiHandle ?? account.globalName ?? account.username,
             avatarUrl: account.avatarUrl,
             rsiHandle: account.rsiHandle,
             handleVerified: account.handleVerified,

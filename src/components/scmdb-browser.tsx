@@ -743,7 +743,7 @@ function MissionDetail({
       {crewmatesEmpty ? (
         <p className="empty-state compact">
           No crewmates on the roster yet — add them on{" "}
-          <a href="/rep">Reputation</a>.
+          <a href="/preview/rep">Reputation</a>.
         </p>
       ) : mission.repRequirementUnknown ? (
         <p className="empty-state compact">
@@ -917,7 +917,7 @@ function BlueprintDetail({
         </p>
       ) : crewmatesEmpty ? (
         <p className="empty-state compact">
-          No crewmates yet — add roster + rep on <a href="/rep">Reputation</a>{" "}
+          No crewmates yet — add roster + rep on <a href="/preview/rep">Reputation</a>{" "}
           to score unlock gates.
         </p>
       ) : (

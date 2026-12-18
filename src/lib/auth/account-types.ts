@@ -6,6 +6,15 @@ export type OrgStatus =
   | "hidden"
   | "not_found";
 
+export type AccountOrg = {
+  sid: string;
+  name: string | null;
+  rank: string | null;
+  main: boolean;
+  /** This SID is configured for this app deployment. */
+  configured: boolean;
+};
+
 export type AccountView = {
   discordId: string;
   username: string;
@@ -22,6 +31,8 @@ export type AccountView = {
   orgCheckedAt: string | null;
   /** The last check is older than the trusted window. */
   orgStale: boolean;
+  /** Orgs from the public RSI organizations page (when known). */
+  orgs?: AccountOrg[];
 };
 
 export type AccountState = {
@@ -34,6 +45,10 @@ export type AccountState = {
   account: AccountView | null;
   /** Static preview: values below are an illustrative demo, not a real login. */
   demo?: boolean;
+  /** Preview: last RSI organisations fetch failed. */
+  orgsError?: string | null;
+  /** Preview: organisations are still loading from RSI. */
+  orgsLoading?: boolean;
 };
 
 export type HoldingAccess = {
@@ -58,4 +73,27 @@ export const DEMO_ACCOUNT: AccountView = {
   orgRank: "Member",
   orgCheckedAt: "2026-01-01T00:00:00.000Z",
   orgStale: false,
+  orgs: [
+    {
+      sid: "DEMO",
+      name: "Demo Organization",
+      rank: "Member",
+      main: true,
+      configured: true,
+    },
+    {
+      sid: "TEST",
+      name: "TEST Squadron",
+      rank: "Cadet",
+      main: false,
+      configured: false,
+    },
+    {
+      sid: "CORP",
+      name: "The Corporation",
+      rank: "Junior Associate",
+      main: false,
+      configured: false,
+    },
+  ],
 };

@@ -70,12 +70,17 @@ Optional. When the Discord variables below are set, members sign in with Discord
 | `DISCORD_REDIRECT_URI` | yes | Full callback URL, e.g. `https://your-host/api/auth/discord/callback`. Must match the Discord portal exactly. Its origin is also used for cookie security (`https` gives `Secure` cookies) |
 | `SESSION_SECRET` | yes | Random string of at least 32 characters used to sign the session cookie (`openssl rand -base64 48`) |
 | `ORG_SID` | recommended | Your org's SID on RSI (the part after `/orgs/`). Without it, handle ownership is verified but org membership is not enforced |
+| `ORG_SIDS` | no | Comma-separated SIDs if more than one org is set up for this app. When set, it replaces `ORG_SID` for membership and the Account org list |
 | `DISCORD_GUILD_ID` | no | If set, users must be in this Discord server; their roles are stored and the `guilds.members.read` scope is requested |
 | `ORG_CHECK_MAX_AGE_HOURS` | no | How old an org check may be before access is withheld until a re-check (default 168) |
 | `ORG_RECHECK_COOLDOWN_SECONDS` | no | Minimum gap between RSI re-checks per user (default 30) |
 | `DISCORD_API_BASE`, `DISCORD_AUTHORIZE_URL`, `RSI_BASE_URL` | no | Override the Discord and RSI endpoints. Used by the mock servers in tests |
 
 Never commit these values. Set them in your host's environment.
+
+## Live deploy (Cloudflare Tunnel)
+
+For hosting behind Cloudflare on Oracle (e.g. `https://sc-org-tools.rabbiteatter.app` → `http://127.0.0.1:3100`), see **[`deploy/README.md`](deploy/README.md)** — env template, `cloudflared` config, and systemd units.
 
 ### Discord app setup
 
@@ -119,9 +124,11 @@ The full app is a Next.js app with server actions and a database (PGlite locally
 
 ## Static preview (GitHub Pages)
 
-A database-free, server-free demo of the same UI is published at **https://rabbiteatters.github.io/sc-org-tools/**.
+A database-free, server-free demo of the same UI is published at **https://rabbiteatters.github.io/sc-org-tools/** (landing) with the tools under **`/preview/`**.
 
-In preview mode (`NEXT_PUBLIC_PREVIEW=1`) the app is a Next.js static export. Data lives in your browser's `localStorage` (seeded with sample crewmates, hauls, a craft and rep standings), so you can add, edit and delete entries; nothing is sent anywhere. A banner on every page says so and has a **Reset demo** button. Catalogs (minables, blueprints, Wikelo missions, factions, Wiki missions) come from a trimmed snapshot in `preview/data/` instead of the `/api/*` routes.
+The site root is a landing page (sign in or enter preview). The mining/storage/craft/catalog/rep suite lives under `/preview`. Account and Discord auth stay at `/account` and `/api/auth/*`.
+
+In preview mode (`NEXT_PUBLIC_PREVIEW=1`) the app is a Next.js static export. Data lives in your browser's `localStorage` (seeded with sample crewmates, hauls, a craft and rep standings), so you can add, edit and delete entries; nothing is sent anywhere. A banner on tool pages says so and has a **Reset demo** button. Catalogs (minables, blueprints, Wikelo missions, factions, Wiki missions) come from a trimmed snapshot in `preview/data/` instead of the `/api/*` routes.
 
 Differences from the full app:
 
@@ -136,8 +143,11 @@ Build and serve it locally:
 npm ci
 npm run build:preview   # writes ./out (basePath defaults to /sc-org-tools)
 npm run preview         # serves ./out at http://127.0.0.1:4173/sc-org-tools/
-node scripts/e2e-preview.mjs   # optional Playwright smoke test
+node scripts/e2e-preview.mjs   # optional Playwright smoke test (landing → /preview)
 ```
+
+E2E scripts treat `BASE_URL` as the site root (including any Pages basePath) and mount the tools at `/preview` via `scripts/app-base.mjs`.
+
 
 Set `NEXT_PUBLIC_BASE_PATH=` (empty) to build for a site root. To refresh the catalog snapshot, run the full app with `SCMDB_ENRICHMENT=0 npm run dev` and then `npm run snapshot:preview -- http://127.0.0.1:3000`.
 
