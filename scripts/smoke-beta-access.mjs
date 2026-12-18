@@ -101,7 +101,26 @@ const gate = readFileSync(resolve("src/components/beta-access-gate.tsx"), "utf8"
 assert.match(gate, /isBetaInvitePathname/);
 assert.match(gate, /isBetaGuestAllowedPathname/);
 assert.match(gate, /beta-guest-lock/);
+assert.match(gate, /BetaAccessDeniedPopup/);
 assert.match(gate, /x-sc-pathname/);
+
+const deniedDialog = readFileSync(
+  resolve("src/components/beta-access-denied-dialog.tsx"),
+  "utf8",
+);
+assert.match(deniedDialog, /beta-access-denied-dialog/);
+assert.match(deniedDialog, /You don.t have access to the beta build/);
+assert.match(deniedDialog, /Ask an admin for an invite/);
+assert.match(deniedDialog, /BetaAccessPromptButton/);
+assert.match(deniedDialog, /redeemBetaCodeAction/);
+
+const settingsView = readFileSync(
+  resolve("src/components/views/settings-view.tsx"),
+  "utf8",
+);
+assert.match(settingsView, /BetaAccessPromptButton/);
+assert.match(settingsView, /settings-channel-locked/);
+assert.match(deniedDialog, /settings-channel-beta-locked/);
 
 const landing = readFileSync(resolve("src/components/landing-page.tsx"), "utf8");
 assert.match(landing, /isBetaChannel/);

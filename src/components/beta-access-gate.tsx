@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
+import { BetaAccessDeniedPopup } from "@/components/beta-access-denied-dialog";
 import { BetaAccessUserPanel } from "@/components/beta-access-panel";
 import { PageHeader } from "@/components/page-header";
 import { SiteNav } from "@/components/site-nav";
@@ -16,6 +17,7 @@ import { paths } from "@/lib/app-paths";
  * Beta slot lock:
  * - Guests may only open landing `/` and `/invite/<code>` (sign in / redeem).
  * - Signed-in users without owner/grant see the redeem gate (invite path exempt).
+ * - Lock screens open an error popup prompting for an invite code.
  * - No preview / temp-login bypass into tool chrome.
  */
 export async function BetaAccessGate({ children }: { children: React.ReactNode }) {
@@ -32,7 +34,6 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
   } else if (isBetaGuestAllowedPathname(pathname)) {
     return children;
   } else {
-    // Guest on a tool route — no preview/guest chrome on beta.
     return (
       <div className="app-shell" data-testid="beta-access-locked">
         <SiteNav />
@@ -55,6 +56,7 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
             Landing
           </Link>
         </p>
+        <BetaAccessDeniedPopup mode="guest" />
       </div>
     );
   }
@@ -83,6 +85,7 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
           </a>
         )}
       </p>
+      <BetaAccessDeniedPopup mode="signed-in" />
     </div>
   );
 }

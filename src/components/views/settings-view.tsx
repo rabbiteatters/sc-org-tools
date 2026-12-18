@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { BetaAccessPromptButton } from "@/components/beta-access-denied-dialog";
 import { BetaChannelToggle } from "@/components/beta-channel-toggle";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -66,7 +67,7 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
     <Panel
       headingId="settings-channel-heading"
       title="App version"
-      description="Switch between the stable site and the /beta test build when you have access."
+      description="Switch between the stable site and the /beta test build. Without access, Beta asks for an invite code."
       narrow
     >
       <div className="settings-row" data-testid="settings-channel">
@@ -80,7 +81,7 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
             </code>
             .
             {!betaAccess
-              ? " Redeem a beta invite on your Profile to unlock the beta switch."
+              ? " Ask an admin for an invite code, then redeem it here or on Profile."
               : null}
           </p>
         </div>
@@ -88,9 +89,25 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
           {betaAccess ? (
             <BetaChannelToggle layout="settings" />
           ) : (
-            <span className="badge" data-testid="settings-channel-locked">
-              Beta locked
-            </span>
+            <div
+              className="settings-channel-toggle"
+              data-testid="settings-channel-locked"
+              data-channel={onBeta ? "beta" : "prod"}
+              role="group"
+              aria-label="App channel"
+            >
+              <span
+                className="btn-secondary settings-choice active"
+                data-testid="settings-channel-stable"
+                aria-current="true"
+                title="Stable build"
+              >
+                Stable
+              </span>
+              <BetaAccessPromptButton className="btn-secondary settings-choice">
+                Beta
+              </BetaAccessPromptButton>
+            </div>
           )}
         </div>
       </div>
