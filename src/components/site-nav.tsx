@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
 import { BetaChannelToggle } from "./beta-channel-toggle";
+import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 import { ViewOrgControl } from "./view-org-control";
 import { orgSidFromPathname, toolNav, toolPaths, type ToolNavKey } from "@/lib/app-paths";
@@ -19,7 +20,8 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
       <div className="site-header-top">
         <div className="site-header-start">
           <Link href={homeHref} className="site-brand">
-            SC Org Tools
+            <BrandMark size="nav" />
+            <span className="site-brand-text">SC Org Tools</span>
           </Link>
           <ViewOrgControl />
         </div>
