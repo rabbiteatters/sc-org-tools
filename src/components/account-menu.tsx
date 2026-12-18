@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { paths } from "@/lib/app-paths";
 import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
 import { displayName } from "@/lib/auth/display-name";
+import { hrefPath } from "@/lib/channel";
 import { getLandingAuth } from "@/preview/landing-auth";
 
 type SessionSummary = {
@@ -47,7 +48,7 @@ export function AccountMenu() {
     }
     let cancelled = false;
     function load() {
-      fetch("/api/auth/session", { cache: "no-store" })
+      fetch(hrefPath("/api/auth/session"), { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
         .then((body: SessionSummary | null) => {
           if (!cancelled) setSession(body);

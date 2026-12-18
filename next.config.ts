@@ -10,7 +10,14 @@ import type { NextConfig } from "next";
  * Without the flag nothing below changes.
  */
 const preview = process.env.NEXT_PUBLIC_PREVIEW === "1";
-const basePath = preview ? (process.env.NEXT_PUBLIC_BASE_PATH ?? "") : "";
+/** Live beta uses NEXT_PUBLIC_BASE_PATH=/beta; preview may use /sc-org-tools. */
+const rawBasePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").trim();
+const basePath =
+  rawBasePath && rawBasePath !== "/"
+    ? rawBasePath.startsWith("/")
+      ? rawBasePath.replace(/\/$/, "")
+      : `/${rawBasePath.replace(/\/$/, "")}`
+    : "";
 
 const previewConfig: NextConfig = {
   output: "export",
@@ -59,6 +66,7 @@ const nextConfig: NextConfig = {
   ...(preview
     ? previewConfig
     : {
+        ...(basePath ? { basePath } : {}),
         async redirects() {
           return liveRedirects;
         },
