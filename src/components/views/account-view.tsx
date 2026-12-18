@@ -321,15 +321,6 @@ function ProfileOrgsSection({
         >
           Set as default
         </button>
-        {draftOrg ? (
-          <Link
-            href={orgPath(draftOrg.sid, "org")}
-            className="btn-secondary"
-            data-testid={`account-org-link-${draftOrg.sid}`}
-          >
-            Open hub
-          </Link>
-        ) : null}
         {draftNeedsInit && draftOrg ? (
           <button
             type="button"
@@ -365,7 +356,7 @@ function ProfileOrgsSection({
 
       {draftOrg ? (
         <dl className="account-facts profile-org-meta" data-testid="profile-org-selected">
-          <div>
+          <div className="profile-org-selected-row">
             <dt>SID</dt>
             <dd>
               <span className="account-org-sid">{draftOrg.sid}</span>
@@ -377,6 +368,13 @@ function ProfileOrgsSection({
               {savedSid.toUpperCase() === draftOrg.sid.toUpperCase() ? (
                 <span className="badge badge-accent">Default</span>
               ) : null}
+              <Link
+                href={orgPath(draftOrg.sid, "org")}
+                className="btn-secondary profile-org-open-hub"
+                data-testid={`account-org-link-${draftOrg.sid}`}
+              >
+                Open hub
+              </Link>
             </dd>
           </div>
         </dl>
