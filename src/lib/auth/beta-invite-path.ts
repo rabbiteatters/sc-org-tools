@@ -34,14 +34,25 @@ export function isBetaInvitePathname(pathname: string | null | undefined): boole
   return stripped === "/invite" || stripped.startsWith("/invite/");
 }
 
+/** Account chrome that must open even when beta tools are locked. */
+export function isBetaAccountPathname(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  const stripped = stripBetaBasePath(pathname);
+  if (stripped === "/profile" || stripped.startsWith("/profile/")) return true;
+  if (stripped === "/settings" || stripped.startsWith("/settings/")) return true;
+  return false;
+}
+
 /**
  * Paths guests may open on the beta slot without a grant.
+ * Includes Profile/Settings so account menu links and redeem always work.
  * Everything else requires Discord sign-in + owner/grant (or the locked redeem UI).
  */
 export function isBetaGuestAllowedPathname(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   const stripped = stripBetaBasePath(pathname);
   if (stripped === "/" || stripped === "") return true;
+  if (isBetaAccountPathname(stripped)) return true;
   return isBetaInvitePathname(stripped);
 }
 
@@ -54,8 +65,6 @@ export function isBetaSignedInExemptPathname(
   pathname: string | null | undefined,
 ): boolean {
   if (!pathname) return false;
-  const stripped = stripBetaBasePath(pathname);
-  if (stripped === "/profile" || stripped.startsWith("/profile/")) return true;
-  if (stripped === "/settings" || stripped.startsWith("/settings/")) return true;
-  return isBetaInvitePathname(stripped);
+  if (isBetaAccountPathname(pathname)) return true;
+  return isBetaInvitePathname(pathname);
 }

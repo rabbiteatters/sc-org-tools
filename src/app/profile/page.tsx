@@ -4,6 +4,8 @@ import { getAccountState } from "@/lib/auth/accounts";
 import {
   listActiveBetaGrants,
   listBetaInviteCodes,
+  type BetaAccessGrant,
+  type BetaInviteCode,
 } from "@/lib/auth/beta-access";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +18,20 @@ export default async function AccountPage({
   const [state, params] = await Promise.all([getAccountState(), searchParams]);
   const auth = params.auth;
   const owner = Boolean(state.account?.isAppOwner);
-  const [betaInvites, betaGrants] = owner
-    ? await Promise.all([listBetaInviteCodes(), listActiveBetaGrants()])
-    : [[], []];
+  let betaInvites: BetaInviteCode[] = [];
+  let betaGrants: BetaAccessGrant[] = [];
+  if (owner) {
+    // Don't let owner invite listing (e.g. pending migration) blank the whole Profile.
+    try {
+      [betaInvites, betaGrants] = await Promise.all([
+        listBetaInviteCodes(),
+        listActiveBetaGrants(),
+      ]);
+    } catch {
+      betaInvites = [];
+      betaGrants = [];
+    }
+  }
   return (
     <AccountView
       state={state}

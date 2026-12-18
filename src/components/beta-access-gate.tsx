@@ -7,29 +7,50 @@ import { SiteNav } from "@/components/site-nav";
 import { currentAccount, getAccountState } from "@/lib/auth/accounts";
 import { hasBetaAccess } from "@/lib/auth/beta-access";
 import {
+  isBetaAccountPathname,
   isBetaGuestAllowedPathname,
   isBetaInvitePathname,
   isBetaSignedInExemptPathname,
+  stripBetaBasePath,
 } from "@/lib/auth/beta-invite-path";
 import { hrefPath, isBetaChannel, prodHref } from "@/lib/channel";
 import { paths } from "@/lib/app-paths";
 
+/** Resolve the current path for gate checks (middleware stamp + fallbacks). */
+async function readGatePathname(): Promise<string | null> {
+  const headerList = await headers();
+  const raw =
+    headerList.get("x-sc-pathname") ||
+    headerList.get("x-matched-path") ||
+    headerList.get("x-invoke-path") ||
+    headerList.get("next-url") ||
+    null;
+  if (!raw) return null;
+  try {
+    if (raw.startsWith("http://") || raw.startsWith("https://")) {
+      return stripBetaBasePath(new URL(raw).pathname);
+    }
+  } catch {
+    /* ignore bad URL */
+  }
+  return stripBetaBasePath(raw);
+}
+
 /**
  * Beta slot lock:
- * - Guests may only open landing `/` and `/invite/<code>` (sign in / redeem).
- * - Signed-in users without owner/grant may still open Profile + Settings
- *   (redeem / theme / account); other routes get the redeem gate.
- * - Invite paths are always exempt.
+ * - Guests: landing `/`, `/invite/<code>`, `/profile`, `/settings`.
+ * - Signed-in without grant: same account paths + redeem gate elsewhere.
+ * - Invite paths always exempt.
  * - Lock screens open an error popup prompting for an invite code.
- * - No preview / temp-login bypass into tool chrome.
  */
 export async function BetaAccessGate({ children }: { children: React.ReactNode }) {
   if (!isBetaChannel()) return children;
 
-  const headerList = await headers();
-  const pathname = headerList.get("x-sc-pathname");
+  const pathname = await readGatePathname();
 
-  if (isBetaInvitePathname(pathname)) return children;
+  if (isBetaInvitePathname(pathname) || isBetaAccountPathname(pathname)) {
+    return children;
+  }
 
   const row = await currentAccount();
   if (row) {

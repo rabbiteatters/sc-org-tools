@@ -4933,6 +4933,8 @@ a {
 
 .account-menu {
   position: relative;
+  /* Above beta-denied backdrop (z-index 80) so Profile/Settings stay clickable. */
+  z-index: 90;
 }
 
 .account-chip {
@@ -4978,7 +4980,7 @@ a {
 
 .account-menu-dropdown {
   position: absolute;
-  z-index: 50;
+  z-index: 91;
   top: calc(100% + var(--space-1));
   right: 0;
   min-width: 11rem;

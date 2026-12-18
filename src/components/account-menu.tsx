@@ -115,26 +115,27 @@ function SignedInMenu({
           aria-label="Account"
         >
           <li role="none">
-            <Link
-              href={paths.profile}
+            {/* Hard navigation + hrefPath so /beta basePath always lands on the real page. */}
+            <a
+              href={hrefPath(paths.profile)}
               role="menuitem"
               className="account-menu-item"
               data-testid="account-menu-profile"
               onClick={() => setOpen(false)}
             >
               Profile
-            </Link>
+            </a>
           </li>
           <li role="none">
-            <Link
-              href={paths.settings}
+            <a
+              href={hrefPath(paths.settings)}
               role="menuitem"
               className="account-menu-item"
               data-testid="account-menu-settings"
               onClick={() => setOpen(false)}
             >
               Settings
-            </Link>
+            </a>
           </li>
           <li role="none">
             <button
