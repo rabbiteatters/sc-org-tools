@@ -104,6 +104,7 @@ export async function logoutAction(): Promise<ActionResult> {
   revalidatePath(paths.landing);
   revalidatePath(paths.home);
   revalidatePath(paths.profile);
+  revalidatePath(paths.settings);
   revalidatePath(paths.org);
   revalidatePath(paths.storage);
   revalidatePath(paths.mine);

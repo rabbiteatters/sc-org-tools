@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { logoutAction } from "@/app/account-actions";
 import { paths } from "@/lib/app-paths";
-import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
+import { AUTH_CHANGED_EVENT, notifyAuthChanged } from "@/lib/auth/session-events";
 import { displayName } from "@/lib/auth/display-name";
 import { hrefPath } from "@/lib/channel";
+import { useRouter } from "@/lib/use-router";
 import { getLandingAuth } from "@/preview/landing-auth";
 
 type SessionSummary = {
@@ -35,7 +37,124 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
   );
 }
 
-/** Login button or signed-in profile chip in the site header (right of theme toggle). */
+function SignedInMenu({
+  label,
+  verified,
+  avatarUrl,
+}: {
+  label: string;
+  verified: boolean;
+  avatarUrl: string | null;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  function signOut() {
+    setOpen(false);
+    startTransition(async () => {
+      await logoutAction();
+      notifyAuthChanged();
+      router.push(paths.landing);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div
+      className="account-menu"
+      ref={rootRef}
+      data-open={open ? "true" : "false"}
+    >
+      <button
+        type="button"
+        className="account-chip"
+        data-testid="account-menu"
+        data-state={verified ? "verified" : "unverified"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <Avatar url={avatarUrl} name={label} />
+        <span data-testid="account-menu-name">{label}</span>
+        <span
+          className={verified ? "badge badge-verified" : "badge badge-unverified"}
+          data-testid="account-verify-tag"
+        >
+          {verified ? "verified" : "unverified"}
+        </span>
+        <span className="account-menu-caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+
+      {open ? (
+        <ul
+          id={menuId}
+          className="account-menu-dropdown"
+          role="menu"
+          aria-label="Account"
+        >
+          <li role="none">
+            <Link
+              href={paths.profile}
+              role="menuitem"
+              className="account-menu-item"
+              data-testid="account-menu-profile"
+              onClick={() => setOpen(false)}
+            >
+              Profile
+            </Link>
+          </li>
+          <li role="none">
+            <Link
+              href={paths.settings}
+              role="menuitem"
+              className="account-menu-item"
+              data-testid="account-menu-settings"
+              onClick={() => setOpen(false)}
+            >
+              Settings
+            </Link>
+          </li>
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              className="account-menu-item account-menu-item-danger"
+              data-testid="account-menu-logout"
+              disabled={pending}
+              onClick={signOut}
+            >
+              {pending ? "Signing out…" : "Log out"}
+            </button>
+          </li>
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** Login button or signed-in account dropdown in the site header. */
 export function AccountMenu() {
   const pathname = usePathname();
   const [session, setSession] = useState<SessionSummary | null>(null);
@@ -92,21 +211,7 @@ export function AccountMenu() {
     });
     const verified = auth.handleVerified && Boolean(auth.rsiHandle);
     return (
-      <Link
-        href={paths.profile}
-        className="account-chip"
-        data-testid="account-menu"
-        data-state={verified ? "verified" : "unverified"}
-      >
-        <Avatar url={null} name={label} />
-        <span data-testid="account-menu-name">{label}</span>
-        <span
-          className={verified ? "badge badge-verified" : "badge badge-unverified"}
-          data-testid="account-verify-tag"
-        >
-          {verified ? "verified" : "unverified"}
-        </span>
-      </Link>
+      <SignedInMenu label={label} verified={verified} avatarUrl={null} />
     );
   }
   if (session === null) {
@@ -140,20 +245,6 @@ export function AccountMenu() {
   const verified = user.handleVerified && Boolean(user.rsiHandle);
   const avatarUrl = verified ? user.rsiAvatarUrl : null;
   return (
-    <Link
-      href={paths.profile}
-      className="account-chip"
-      data-testid="account-menu"
-      data-state={verified ? "verified" : "unverified"}
-    >
-      <Avatar url={avatarUrl} name={label} />
-      <span data-testid="account-menu-name">{label}</span>
-      <span
-        className={verified ? "badge badge-verified" : "badge badge-unverified"}
-        data-testid="account-verify-tag"
-      >
-        {verified ? "verified" : "unverified"}
-      </span>
-    </Link>
+    <SignedInMenu label={label} verified={verified} avatarUrl={avatarUrl} />
   );
 }

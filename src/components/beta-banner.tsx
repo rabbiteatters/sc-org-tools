@@ -22,7 +22,7 @@ const BETA_REPORT_ISSUE_URL =
 
 /**
  * Full-width strip so testers always know they are on the auto-published
- * beta slot, not stable prod. Stable switch lives in the header toggle.
+ * beta slot, not stable prod. Stable/Beta switch lives under Settings.
  */
 export function BetaBanner() {
   if (!isBetaChannel()) return null;

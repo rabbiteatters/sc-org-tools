@@ -11,6 +11,7 @@ export const RESERVED_PATH_SEGMENTS = new Set([
   "rep",
   "org",
   "profile",
+  "settings",
   "account",
   "preview",
   "_next",
@@ -86,6 +87,7 @@ export function toolPaths(orgSid?: string | null) {
      */
     org: sid ? `/${sid}` : "/org",
     profile: "/profile",
+    settings: "/settings",
     account: "/profile",
     preview: path("mining"),
     orgSid: sid,
@@ -113,7 +115,11 @@ export function toolNav(orgSid?: string | null) {
 
 export const TOOL_NAV = toolNav(null);
 
-export type ToolNavKey = (typeof TOOL_NAV)[number]["key"] | "profile" | "account";
+export type ToolNavKey =
+  | (typeof TOOL_NAV)[number]["key"]
+  | "profile"
+  | "settings"
+  | "account";
 
 /**
  * Read org SID from a pathname like `/TESTORG/mine` or hub `/TESTORG`.

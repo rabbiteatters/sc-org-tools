@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
-import { BetaChannelToggle } from "./beta-channel-toggle";
 import { BrandMark } from "./brand-mark";
-import { ThemeToggle } from "./theme-toggle";
 import { ViewOrgControl } from "./view-org-control";
 import { orgSidFromPathname, toolNav, toolPaths, type ToolNavKey } from "@/lib/app-paths";
 
@@ -27,8 +25,6 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
         </div>
         <div className="site-header-end">
           <div className="site-header-end-row site-header-end-account">
-            <BetaChannelToggle />
-            <ThemeToggle />
             <AccountMenu />
           </div>
         </div>

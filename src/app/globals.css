@@ -4864,6 +4864,10 @@ a {
   font-size: var(--text-sm);
 }
 
+.account-menu {
+  position: relative;
+}
+
 .account-chip {
   display: inline-flex;
   align-items: center;
@@ -4875,9 +4879,11 @@ a {
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
   color: var(--text);
+  font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 4%, transparent);
 }
 
@@ -4891,6 +4897,96 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 9rem;
+}
+
+.account-menu-caret {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.account-menu[data-open="true"] .account-menu-caret {
+  transform: rotate(180deg);
+}
+
+.account-menu-dropdown {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  min-width: 11rem;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+
+.account-menu-item {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.account-menu-item-danger {
+  color: var(--tone-danger, #e35d6a);
+}
+
+.account-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.settings-row-copy {
+  display: grid;
+  gap: 0.2rem;
+  min-width: min(100%, 14rem);
+  flex: 1 1 12rem;
+}
+
+.settings-row-copy strong {
+  font-size: var(--text-sm);
+}
+
+.settings-theme-controls,
+.settings-channel-controls,
+.settings-channel-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-choice.active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+  color: var(--accent);
 }
 
 .account-login {

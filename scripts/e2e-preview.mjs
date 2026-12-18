@@ -561,6 +561,7 @@ try {
     throw new Error("Nav should show the RSI handle as the account name");
   }
   await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-profile").click();
   await page.getByRole("heading", { name: "Profile", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {

@@ -1,0 +1,146 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { BetaChannelToggle } from "@/components/beta-channel-toggle";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
+import { SiteNav } from "@/components/site-nav";
+import { useTheme } from "@/components/theme-provider";
+import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
+import { buildSha } from "@/lib/build-info";
+import { hrefPath, isBetaChannel } from "@/lib/channel";
+
+type SessionPayload = {
+  enabled: boolean;
+  user: { betaAccess?: boolean } | null;
+};
+
+const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
+
+function AppearancePanel() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <Panel
+      headingId="settings-appearance-heading"
+      title="Appearance"
+      description="Quick theme switch for the whole app."
+      narrow
+    >
+      <div className="settings-row" data-testid="settings-theme">
+        <div className="settings-row-copy">
+          <strong>Theme</strong>
+          <p className="form-hint">Prefer dark for SC Org Tools; light is available too.</p>
+        </div>
+        <div className="settings-theme-controls" role="group" aria-label="Theme">
+          <button
+            type="button"
+            className={theme === "dark" ? "btn-secondary settings-choice active" : "btn-secondary settings-choice"}
+            data-testid="settings-theme-dark"
+            aria-pressed={theme === "dark"}
+            onClick={() => setTheme("dark")}
+          >
+            Dark
+          </button>
+          <button
+            type="button"
+            className={theme === "light" ? "btn-secondary settings-choice active" : "btn-secondary settings-choice"}
+            data-testid="settings-theme-light"
+            aria-pressed={theme === "light"}
+            onClick={() => setTheme("light")}
+          >
+            Light
+          </button>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
+  const onBeta = isBetaChannel();
+  const sha = buildSha();
+
+  return (
+    <Panel
+      headingId="settings-channel-heading"
+      title="App version"
+      description="Switch between the stable site and the /beta test build when you have access."
+      narrow
+    >
+      <div className="settings-row" data-testid="settings-channel">
+        <div className="settings-row-copy">
+          <strong>Channel</strong>
+          <p className="form-hint">
+            Running{" "}
+            <code data-testid="settings-channel-current">
+              {onBeta ? "beta" : "prod"}
+              {sha ? ` · ${sha}` : ""}
+            </code>
+            .
+            {!betaAccess
+              ? " Redeem a beta invite on your Profile to unlock the beta switch."
+              : null}
+          </p>
+        </div>
+        <div className="settings-channel-controls">
+          {betaAccess ? (
+            <BetaChannelToggle layout="settings" />
+          ) : (
+            <span className="badge" data-testid="settings-channel-locked">
+              Beta locked
+            </span>
+          )}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/** App settings: theme + beta/stable channel quick access. */
+export function SettingsView() {
+  const pathname = usePathname();
+  const [betaAccess, setBetaAccess] = useState(false);
+  const [ready, setReady] = useState(PREVIEW);
+
+  useEffect(() => {
+    if (PREVIEW) {
+      setReady(true);
+      setBetaAccess(false);
+      return;
+    }
+    let cancelled = false;
+    function load() {
+      fetch(hrefPath("/api/auth/session"), { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: SessionPayload | null) => {
+          if (cancelled || !body) return;
+          setBetaAccess(Boolean(body.user?.betaAccess));
+          setReady(true);
+        })
+        .catch(() => {
+          if (!cancelled) setReady(true);
+        });
+    }
+    load();
+    const onAuthChanged = () => load();
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    };
+  }, [pathname]);
+
+  return (
+    <div className="app-shell" data-testid="settings-page">
+      <SiteNav active="settings" />
+      <PageHeader
+        title="Settings"
+        description="Quick access preferences for theme and app channel."
+      />
+      <AppearancePanel />
+      {ready ? <ChannelPanel betaAccess={betaAccess} /> : null}
+    </div>
+  );
+}
