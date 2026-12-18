@@ -107,6 +107,22 @@ assert.equal(personal.source, "builtin");
 assert.ok(personal.layout.widgets.some((w) => w.id === "tools" && w.enabled));
 assert.ok(!personal.layout.widgets.some((w) => w.id === "announcements"));
 
+// Personal must ignore org default even if one is supplied (regression: org on personal home).
+const personalIgnoresOrg = resolveHomeLayout({
+  scope: "personal",
+  personalLayout: null,
+  orgDefaultLayout: {
+    widgets: [
+      { id: "announcements", enabled: true },
+      { id: "org_brief", enabled: true },
+      { id: "tools", enabled: false },
+    ],
+  },
+});
+assert.equal(personalIgnoresOrg.source, "builtin");
+assert.ok(!personalIgnoresOrg.layout.widgets.some((w) => w.id === "announcements"));
+assert.ok(personalIgnoresOrg.layout.widgets.some((w) => w.id === "tools" && w.enabled));
+
 const orgBuiltin = resolveHomeLayout({ scope: "org", personalLayout: null });
 assert.equal(orgBuiltin.source, "builtin");
 assert.ok(orgBuiltin.layout.widgets.some((w) => w.id === "announcements" && w.enabled));

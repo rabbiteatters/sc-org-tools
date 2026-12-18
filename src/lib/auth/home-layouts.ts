@@ -147,6 +147,10 @@ export async function saveOrgHomeLayout(
   };
 }
 
+/**
+ * @param orgSid Route org only (`/{ORG}/home`). Pass null for personal `/home`.
+ * Do not pass `selected_org_sid` — personal home must not resolve org defaults.
+ */
 export async function resolveHomeLayoutForUser(opts: {
   discordId: string | null;
   orgSid: string | null;
@@ -158,6 +162,7 @@ export async function resolveHomeLayoutForUser(opts: {
     opts.discordId
       ? getMemberHomeLayout(opts.discordId, sid)
       : Promise.resolve(null),
+    // Only fetch org default when the route is org-scoped.
     sid ? getOrgHomeLayout(sid) : Promise.resolve(null),
   ]);
 

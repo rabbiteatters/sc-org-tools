@@ -1,33 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
 import { TOOL_NAV } from "@/lib/app-paths";
 import { defaultHomeLayout, enabledWidgetIds } from "@/lib/home-widgets";
-import { getLandingAuth } from "@/preview/landing-auth";
 
 export default function PreviewHomePage() {
-  const [label, setLabel] = useState("Personal view");
+  // Preview /home is always personal scope (no org URL prefix).
   const layout = defaultHomeLayout("personal");
   const widgetIds = enabledWidgetIds(layout);
 
-  useEffect(() => {
-    const auth = getLandingAuth();
-    setLabel(auth.orgSid ? `Personal home · tools for ${auth.orgSid}` : "Personal view");
-  }, []);
-
   return (
-    <div className="app-shell" data-testid="home-page">
+    <div className="app-shell" data-testid="home-page" data-home-scope="personal">
       <SiteNav active="home" />
       <PageHeader
         title="Home"
         description="Browser-only preview. Tools work in personal mode; pick an org in the header for org view."
       />
       <p className="access-note" role="status" data-testid="home-view-mode">
-        <span className="badge badge-accent">{label}</span>
+        <span className="badge badge-accent">Personal view</span>
       </p>
       <p className="form-hint" data-testid="home-layout-source">
         Layout: built-in default (preview)

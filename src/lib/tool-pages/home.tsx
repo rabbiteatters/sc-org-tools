@@ -21,37 +21,33 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
         fallback: account.globalName ?? account.username,
       })
     : null;
-  // Widget/layout scope follows the route: /home = personal, /{ORG}/home = org.
-  const layoutOrg = orgSid ?? null;
-  // Tool links still follow the selected org when browsing personal /home.
-  const navOrg = orgSid ?? account?.selectedOrgSid ?? null;
-  const orgLabel = layoutOrg
-    ? `Org view · ${layoutOrg}`
-    : navOrg
-      ? `Personal home · tools for ${navOrg}`
-      : "Personal view";
-  const nav = toolNav(navOrg);
+  // Home context matches ViewModeToggle: URL prefix is source of truth.
+  // /home = personal (never selectedOrgSid / org default / announcements).
+  // /{ORG}/home = org widgets for that SID only.
+  const activeOrg = orgSid?.trim().toUpperCase() || null;
+  const orgLabel = activeOrg ? `Org view · ${activeOrg}` : "Personal view";
+  const nav = toolNav(activeOrg);
 
   const [resolved, appOrg, announcements, recentEntries, canManageHome] = await Promise.all([
     resolveHomeLayoutForUser({
       discordId: account?.discordId ?? null,
-      orgSid: layoutOrg,
+      orgSid: activeOrg,
     }),
-    layoutOrg ? getAppOrg(layoutOrg) : Promise.resolve(null),
-    layoutOrg ? listOrgAnnouncements(layoutOrg) : Promise.resolve([]),
+    activeOrg ? getAppOrg(activeOrg) : Promise.resolve(null),
+    activeOrg ? listOrgAnnouncements(activeOrg) : Promise.resolve([]),
     listMiningEntries().catch(() => []),
-    layoutOrg && account
+    activeOrg && account
       ? canEditOrgHomepage(
           account.discordId,
-          layoutOrg,
-          account.orgs?.find((org) => org.sid.toUpperCase() === layoutOrg)?.rank ??
+          activeOrg,
+          account.orgs?.find((org) => org.sid.toUpperCase() === activeOrg)?.rank ??
             account.orgRank,
           {
             orgMember:
               Boolean(
-                account.orgs?.some((org) => org.sid.toUpperCase() === layoutOrg),
+                account.orgs?.some((org) => org.sid.toUpperCase() === activeOrg),
               ) ||
-              (account.selectedOrgSid?.toUpperCase() === layoutOrg &&
+              (account.selectedOrgSid?.toUpperCase() === activeOrg &&
                 Boolean(account.orgMember)),
           },
         )
@@ -62,7 +58,11 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
   const widgetIds = enabledWidgetIds(resolved.layout);
 
   return (
-    <div className="app-shell" data-testid="home-page">
+    <div
+      className="app-shell"
+      data-testid="home-page"
+      data-home-scope={activeOrg ? "org" : "personal"}
+    >
       <SiteNav active="home" />
       <PageHeader
         title="Home"
@@ -72,15 +72,15 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
             : "Sign in to keep your mining, storage, craft, and reputation data."
         }
         actions={
-          layoutOrg ? (
-            <Link href={orgPath(layoutOrg, "org")} className="btn-ghost" data-testid="home-org-hub">
+          activeOrg ? (
+            <Link href={orgPath(activeOrg, "org")} className="btn-ghost" data-testid="home-org-hub">
               Org hub
             </Link>
           ) : null
         }
       />
 
-      {account || layoutOrg || navOrg ? (
+      {account || activeOrg ? (
         <p className="access-note" role="status" data-testid="home-view-mode">
           <span className="badge badge-accent">{orgLabel}</span>
           {account?.handleVerified
@@ -98,7 +98,7 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
 
       {account ? (
         <HomeCustomizeBlock
-          orgSid={layoutOrg}
+          orgSid={activeOrg}
           layout={resolved.layout}
           source={resolved.source}
           hasPersonalOverride={resolved.hasPersonalOverride}
@@ -108,7 +108,7 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
       {widgetIds.map((id) =>
         renderWidget(id, {
           nav,
-          activeOrg: layoutOrg,
+          activeOrg,
           account,
           appOrg,
           announcements,

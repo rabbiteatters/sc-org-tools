@@ -147,7 +147,8 @@ export type ResolvedHomeLayout = {
 
 /**
  * Resolve which layout to render for home.
- * Personal home never uses org defaults.
+ * Personal scope never uses org defaults (even if one is passed by mistake).
+ * Org scope: personal override → org default → builtin.
  */
 export function resolveHomeLayout(opts: {
   scope: HomeWidgetScope;
@@ -157,6 +158,7 @@ export function resolveHomeLayout(opts: {
   const { scope, personalLayout, orgDefaultLayout = null } = opts;
 
   if (scope === "personal") {
+    // Ignore orgDefaultLayout entirely — personal /home must not surface org homepage.
     if (personalLayout != null) {
       return {
         layout: normalizeHomeLayout(personalLayout, "personal"),
