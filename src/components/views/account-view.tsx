@@ -321,21 +321,6 @@ function ProfileOrgsSection({
         >
           Set as default
         </button>
-        {draftNeedsInit && draftOrg ? (
-          <button
-            type="button"
-            className="btn-primary"
-            data-testid={`init-org-${draftOrg.sid}`}
-            disabled={pending}
-            onClick={() => {
-              const data = new FormData();
-              data.set("orgSid", draftOrg.sid);
-              run(() => initOrgAction(data));
-            }}
-          >
-            {pending ? "Working…" : "Initialize"}
-          </button>
-        ) : null}
       </div>
 
       {orgs.length === 0 ? (
@@ -367,6 +352,21 @@ function ProfileOrgsSection({
               )}
               {savedSid.toUpperCase() === draftOrg.sid.toUpperCase() ? (
                 <span className="badge badge-accent">Default</span>
+              ) : null}
+              {draftNeedsInit ? (
+                <button
+                  type="button"
+                  className="btn-primary profile-org-init"
+                  data-testid={`init-org-${draftOrg.sid}`}
+                  disabled={pending}
+                  onClick={() => {
+                    const data = new FormData();
+                    data.set("orgSid", draftOrg.sid);
+                    run(() => initOrgAction(data));
+                  }}
+                >
+                  {pending ? "Working…" : "Initialize"}
+                </button>
               ) : null}
               <Link
                 href={orgPath(draftOrg.sid, "org")}

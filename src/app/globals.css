@@ -5379,6 +5379,7 @@ a {
 }
 
 .profile-org-selected-row .btn-secondary,
+.profile-org-selected-row .btn-primary,
 .profile-org-checked-row .btn-secondary {
   padding: 0.28rem 0.65rem;
   font-size: var(--text-sm);
