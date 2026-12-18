@@ -1,4 +1,4 @@
-import { isBetaChannel } from "@/lib/channel";
+import { isBetaChannel, prodHref } from "@/lib/channel";
 
 /**
  * Full-width strip so testers always know they are on the auto-published
@@ -13,7 +13,7 @@ export function BetaBanner() {
         <strong>Beta</strong> — test build. Prod stays at the site root. Expect
         breakage; please report issues.
       </p>
-      <a className="btn-ghost" href="/">
+      <a className="btn-ghost" href={prodHref("/")}>
         Open stable
       </a>
     </div>

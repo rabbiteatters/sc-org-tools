@@ -20,6 +20,8 @@ export async function GET() {
             orgMember: account.orgMember,
             selectedOrgSid: account.selectedOrgSid ?? null,
             orgs: account.orgs ?? [],
+            isAppOwner: Boolean(account.isAppOwner),
+            betaAccess: Boolean(account.betaAccess),
           }
         : null,
     },

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 type PageHeaderProps = {
   title: string;
-  description: string;
+  description?: string | null;
   actions?: ReactNode;
   /** Optional back link shown beside the title (hub / manage). */
   backHref?: string;
@@ -32,7 +32,7 @@ export function PageHeader({
         ) : (
           <h1>{title}</h1>
         )}
-        <p className="page-description">{description}</p>
+        {description ? <p className="page-description">{description}</p> : null}
       </div>
       {actions ? <div className="page-actions">{actions}</div> : null}
     </header>

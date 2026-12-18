@@ -25,7 +25,6 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
   // /home = personal (never selectedOrgSid / org default / announcements).
   // /{ORG}/home = org widgets for that SID only.
   const activeOrg = orgSid?.trim().toUpperCase() || null;
-  const orgLabel = activeOrg ? `Org view · ${activeOrg}` : "Personal view";
   const nav = toolNav(activeOrg);
 
   const [resolved, appOrg, announcements, recentEntries, canManageHome] = await Promise.all([
@@ -56,6 +55,10 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
 
   const recent = recentEntries.slice(0, 5);
   const widgetIds = enabledWidgetIds(resolved.layout);
+  const orgDisplayName = appOrg?.name?.trim() || activeOrg;
+  const homeTitle = activeOrg
+    ? `Org Home (${orgDisplayName})`
+    : "Personal Home";
 
   return (
     <div
@@ -65,11 +68,13 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
     >
       <SiteNav active="home" />
       <PageHeader
-        title="Home"
+        title={homeTitle}
         description={
-          name
-            ? `Welcome back, ${name}. Personal tools stay at /mine and friends; org view lives under /{ORG}/…`
-            : "Sign in to keep your mining, storage, craft, and reputation data."
+          !account && state.enabled
+            ? "Sign in to save layouts and holdings."
+            : account && !account.handleVerified
+              ? "Verify your RSI handle on Profile to unlock holding controls."
+              : null
         }
         actions={
           activeOrg ? (
@@ -79,22 +84,6 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
           ) : null
         }
       />
-
-      {account || activeOrg ? (
-        <p className="access-note" role="status" data-testid="home-view-mode">
-          <span className="badge badge-accent">{orgLabel}</span>
-          {account?.handleVerified
-            ? " Your RSI handle is verified."
-            : account
-              ? " Verify your RSI handle on Profile to unlock holding controls."
-              : null}
-        </p>
-      ) : state.enabled ? (
-        <p className="access-note" role="status">
-          <Link href={paths.landing}>Sign in</Link> on the landing page, or open a tool to
-          browse read-only.
-        </p>
-      ) : null}
 
       {account ? (
         <HomeCustomizeBlock
@@ -136,12 +125,7 @@ function renderWidget(id: HomeWidgetId, ctx: WidgetContext) {
   switch (id) {
     case "tools":
       return (
-        <Panel
-          key="tools"
-          headingId="home-tools"
-          title="Tools"
-          description="Open a tool — no org required for personal mode."
-        >
+        <Panel key="tools" headingId="home-tools" title="Tools">
           <ul className="home-tool-list" data-testid="home-tool-list">
             {ctx.nav
               .filter((link) => link.key !== "home")

@@ -24,7 +24,7 @@ export function AccessDenied({
         </p>
         <div className="form-actions">
           <Link href={paths.home} className="btn-primary" data-testid="access-denied-home">
-            Personal home
+            Personal Home
           </Link>
           <Link href={paths.org} className="btn-secondary" data-testid="access-denied-org">
             Organisation page

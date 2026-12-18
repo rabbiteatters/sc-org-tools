@@ -57,6 +57,10 @@ export type AccountView = {
   previousLoginAt?: string | null;
   /** Temporary (password) account vs Discord-linked permanent account. */
   accountKind?: "discord" | "temporary";
+  /** Hard-coded app owner Discord id — always has beta + admin. */
+  isAppOwner?: boolean;
+  /** May use the beta channel (owner or redeemed invite). */
+  betaAccess?: boolean;
 };
 
 export type AccountState = {
@@ -122,6 +126,8 @@ export const DEMO_ACCOUNT: AccountView = {
       canManageRanks: false,
     },
   ],
+  isAppOwner: false,
+  betaAccess: false,
   orgs: [
     {
       sid: "DEMO",

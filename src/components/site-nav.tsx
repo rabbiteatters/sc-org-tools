@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
+import { BetaChannelToggle } from "./beta-channel-toggle";
 import { OrgSelector } from "./org-selector";
 import { ThemeToggle } from "./theme-toggle";
 import { ViewModeToggle } from "./view-mode-toggle";
@@ -26,6 +27,7 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
         <div className="site-header-end">
           <div className="site-header-end-row site-header-end-org"><OrgSelector /></div>
           <div className="site-header-end-row site-header-end-account">
+            <BetaChannelToggle />
             <ThemeToggle />
             <AccountMenu />
           </div>

@@ -13,11 +13,16 @@ import {
   type ActionResult,
 } from "@/app/account-actions";
 import Link from "next/link";
+import {
+  BetaAccessOwnerPanel,
+  BetaAccessUserPanel,
+} from "@/components/beta-access-panel";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
+import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
@@ -642,10 +647,14 @@ export function AccountView({
   state,
   authError,
   onRefresh,
+  betaInvites = [],
+  betaGrants = [],
 }: {
   state: AccountState;
   authError?: string | null;
   onRefresh?: () => void;
+  betaInvites?: BetaInviteCode[];
+  betaGrants?: BetaAccessGrant[];
 }) {
   const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
@@ -656,7 +665,7 @@ export function AccountView({
       <SiteNav active="profile" />
       <PageHeader
         title="Profile"
-        description="Your RSI handle and organisations. Org hubs live at /{ORG}."
+        description="RSI handle, organisations, and beta access."
       />
 
       {demo ? (
@@ -771,6 +780,11 @@ export function AccountView({
                 onRefresh={onRefresh}
               />
             </Panel>
+          ) : null}
+
+          <BetaAccessUserPanel betaAccess={Boolean(account.betaAccess)} />
+          {account.isAppOwner ? (
+            <BetaAccessOwnerPanel invites={betaInvites} grants={betaGrants} />
           ) : null}
         </>
       )}

@@ -15,18 +15,12 @@ export default function PreviewHomePage() {
   return (
     <div className="app-shell" data-testid="home-page" data-home-scope="personal">
       <SiteNav active="home" />
-      <PageHeader
-        title="Home"
-        description="Browser-only preview. Tools work in personal mode; pick an org in the header for org view."
-      />
-      <p className="access-note" role="status" data-testid="home-view-mode">
-        <span className="badge badge-accent">Personal view</span>
-      </p>
+      <PageHeader title="Personal Home" />
       <p className="form-hint" data-testid="home-layout-source">
         Layout: built-in default (preview)
       </p>
       {widgetIds.includes("tools") ? (
-        <Panel headingId="home-tools" title="Tools" description="Open a tool — no org required.">
+        <Panel headingId="home-tools" title="Tools">
           <ul className="home-tool-list" data-testid="home-tool-list">
             {TOOL_NAV.filter((link) => link.key !== "home").map((link) => (
               <li key={link.key}>

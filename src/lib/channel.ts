@@ -52,3 +52,17 @@ export function channelUrl(path: string, origin: string): URL {
 export function hrefPath(path: string): string {
   return withBasePath(path);
 }
+
+/** Absolute path on the stable (prod) slot — never prefixed with `/beta`. */
+export function prodHref(path = "/"): string {
+  if (!path || path === "/") return "/";
+  return path.startsWith("/") ? path : `/${path}`;
+}
+
+/** Absolute path on the beta slot (always under `/beta`). */
+export function betaHref(path = "/"): string {
+  if (!path || path === "/") return "/beta";
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (normalized === "/beta" || normalized.startsWith("/beta/")) return normalized;
+  return `/beta${normalized}`;
+}
