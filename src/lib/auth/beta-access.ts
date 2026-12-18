@@ -1,6 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { isAppOwner } from "./app-owner";
+import { normalizeBetaCode } from "./beta-invite-path";
+
+export {
+  betaInviteHref,
+  invitePath,
+  isBetaInvitePathname,
+  normalizeBetaCode,
+} from "./beta-invite-path";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -48,11 +56,6 @@ function randomCodeSegment(length: number): string {
     out += CODE_ALPHABET[bytes[i]! % CODE_ALPHABET.length];
   }
   return out;
-}
-
-/** Normalize invite codes for lookup (trim + uppercase). */
-export function normalizeBetaCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/\s+/g, "");
 }
 
 export function newBetaInviteCode(): string {

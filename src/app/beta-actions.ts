@@ -62,8 +62,8 @@ export async function createBetaCodeAction(formData: FormData): Promise<BetaActi
     return {
       ok: true,
       notice: reusable
-        ? `Reusable code ${result.invite.code} created.`
-        : `One-time code ${result.invite.code} created.`,
+        ? `Reusable invite ${result.invite.code} created — copy the link below.`
+        : `One-time invite ${result.invite.code} created — copy the link below.`,
       code: result.invite.code,
     };
   });

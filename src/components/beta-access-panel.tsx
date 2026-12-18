@@ -10,6 +10,7 @@ import {
 } from "@/app/beta-actions";
 import { Panel } from "@/components/panel";
 import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
+import { betaInviteHref } from "@/lib/auth/beta-invite-path";
 import { betaHref, isBetaChannel, prodHref } from "@/lib/channel";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { useRouter } from "@/lib/use-router";
@@ -21,12 +22,47 @@ function formatWhen(iso: string): string {
     : date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** Absolute shareable URL for a code (always under `/beta/invite/…`). */
+function absoluteInviteUrl(code: string): string {
+  const path = betaInviteHref(code);
+  if (typeof window === "undefined") return path;
+  return `${window.location.origin}${path}`;
+}
+
+function CopyInviteLinkButton({
+  code,
+  disabled,
+}: {
+  code: string;
+  disabled?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn-ghost"
+      disabled={disabled}
+      data-testid="beta-copy-invite-link"
+      onClick={() => {
+        const url = absoluteInviteUrl(code);
+        void navigator.clipboard?.writeText(url).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        });
+      }}
+    >
+      {copied ? "Copied link" : "Copy link"}
+    </button>
+  );
+}
+
 function useBetaAction(onDone?: () => void) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(
     null,
   );
+  const [lastCode, setLastCode] = useState<string | null>(null);
   function run(task: () => Promise<BetaActionResult>) {
     setMessage(null);
     startTransition(async () => {
@@ -36,12 +72,13 @@ function useBetaAction(onDone?: () => void) {
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
       );
+      if (result.ok && result.code) setLastCode(result.code);
       notifyAuthChanged();
       onDone?.();
       router.refresh();
     });
   }
-  return { pending, message, run };
+  return { pending, message, lastCode, run };
 }
 
 /** Redeem + channel link for any signed-in user. */
@@ -128,7 +165,7 @@ export function BetaAccessUserPanel({
   );
 }
 
-/** Owner-only invite code management. */
+/** Owner-only invite code + shareable link management. */
 export function BetaAccessOwnerPanel({
   invites,
   grants,
@@ -138,13 +175,13 @@ export function BetaAccessOwnerPanel({
   grants: BetaAccessGrant[];
   narrow?: boolean;
 }) {
-  const { pending, message, run } = useBetaAction();
+  const { pending, message, lastCode, run } = useBetaAction();
 
   return (
     <Panel
       headingId="beta-owner-heading"
       title="Beta invites"
-      description="Create codes for testers. Revoke a code or a grant anytime."
+      description="Create codes or copy a shareable /beta/invite/… link. Revoke anytime."
       narrow={narrow}
     >
       <div className="account-block" data-testid="beta-access-owner">
@@ -187,7 +224,7 @@ export function BetaAccessOwnerPanel({
               disabled={pending}
               data-testid="beta-create-submit"
             >
-              Create code
+              Create invite
             </button>
           </div>
         </form>
@@ -200,6 +237,16 @@ export function BetaAccessOwnerPanel({
           >
             {message.text}
           </p>
+        ) : null}
+
+        {lastCode ? (
+          <div className="beta-invite-link-box" data-testid="beta-last-invite-link">
+            <span className="form-hint">Shareable link</span>
+            <div className="account-code-row">
+              <code data-testid="beta-last-invite-url">{absoluteInviteUrl(lastCode)}</code>
+              <CopyInviteLinkButton code={lastCode} disabled={pending} />
+            </div>
+          </div>
         ) : null}
 
         <h3 className="beta-access-subhead">Codes</h3>
@@ -225,22 +272,32 @@ export function BetaAccessOwnerPanel({
                     {" · "}
                     {formatWhen(invite.createdAt)}
                   </div>
+                  {!invite.revokedAt && !invite.exhausted ? (
+                    <div className="form-hint beta-invite-path" data-testid="beta-invite-path">
+                      {betaInviteHref(invite.code)}
+                    </div>
+                  ) : null}
                 </div>
-                {!invite.revokedAt ? (
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    disabled={pending}
-                    data-testid="beta-revoke-code"
-                    onClick={() => {
-                      const data = new FormData();
-                      data.set("inviteId", invite.id);
-                      run(() => revokeBetaCodeAction(data));
-                    }}
-                  >
-                    Revoke
-                  </button>
-                ) : null}
+                <div className="beta-code-actions">
+                  {!invite.revokedAt && !invite.exhausted ? (
+                    <CopyInviteLinkButton code={invite.code} disabled={pending} />
+                  ) : null}
+                  {!invite.revokedAt ? (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={pending}
+                      data-testid="beta-revoke-code"
+                      onClick={() => {
+                        const data = new FormData();
+                        data.set("inviteId", invite.id);
+                        run(() => revokeBetaCodeAction(data));
+                      }}
+                    >
+                      Revoke
+                    </button>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

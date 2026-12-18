@@ -77,6 +77,41 @@ const channel = readFileSync(resolve("src/lib/channel.ts"), "utf8");
 assert.match(channel, /export function betaHref/);
 assert.match(channel, /export function prodHref/);
 
+const invitePath = readFileSync(resolve("src/lib/auth/beta-invite-path.ts"), "utf8");
+assert.match(invitePath, /export function betaInviteHref/);
+assert.match(invitePath, /export function isBetaInvitePathname/);
+assert.match(invitePath, /\/invite\//);
+
+function normalizeBetaCodeForSmoke(raw) {
+  return raw.trim().toUpperCase().replace(/\s+/g, "");
+}
+assert.equal(normalizeBetaCodeForSmoke("  beta-ab12-cd34  "), "BETA-AB12-CD34");
+assert.equal(
+  `/invite/${encodeURIComponent("BETA-AB12-CD34")}`,
+  "/invite/BETA-AB12-CD34",
+);
+
+const invitePage = readFileSync(resolve("src/app/invite/[token]/page.tsx"), "utf8");
+assert.match(invitePage, /redeemBetaInviteCode/);
+assert.match(invitePage, /discordLogin/);
+assert.match(invitePage, /betaHref/);
+
+const gate = readFileSync(resolve("src/components/beta-access-gate.tsx"), "utf8");
+assert.match(gate, /isBetaInvitePathname/);
+assert.match(gate, /x-sc-pathname/);
+
+const middleware = readFileSync(resolve("src/middleware.ts"), "utf8");
+assert.match(middleware, /x-sc-pathname/);
+assert.match(middleware, /invite/);
+
+const ownerPanel = readFileSync(resolve("src/components/beta-access-panel.tsx"), "utf8");
+assert.match(ownerPanel, /beta-copy-invite-link/);
+assert.match(ownerPanel, /betaInviteHref/);
+assert.match(ownerPanel, /Copy link/);
+
+const reserved = readFileSync(resolve("src/lib/app-paths.ts"), "utf8");
+assert.match(reserved, /"invite"/);
+
 const buildInfo = readFileSync(resolve("src/lib/build-info.ts"), "utf8");
 assert.match(buildInfo, /NEXT_PUBLIC_BUILD_SHA/);
 assert.match(buildInfo, /buildIdLabel/);

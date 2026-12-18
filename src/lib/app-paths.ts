@@ -13,6 +13,7 @@ export const RESERVED_PATH_SEGMENTS = new Set([
   "profile",
   "settings",
   "account",
+  "invite",
   "preview",
   "_next",
   "favicon.ico",
@@ -89,6 +90,9 @@ export function toolPaths(orgSid?: string | null) {
     profile: "/profile",
     settings: "/settings",
     account: "/profile",
+    /** Redeem a beta invite code: `/invite/<code>`. */
+    invite: (code: string) =>
+      `/invite/${encodeURIComponent(code.trim().toUpperCase().replace(/\s+/g, ""))}`,
     preview: path("mining"),
     orgSid: sid,
     discordLogin: (next = "/") =>

@@ -2861,6 +2861,39 @@ a {
   color: var(--accent);
 }
 
+.beta-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.beta-invite-path {
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--text-xs, 0.75rem);
+}
+
+.beta-invite-link-box {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-raised, var(--surface));
+}
+
+.beta-invite-link-box .account-code-row {
+  margin: 0;
+}
+
+.beta-invite-link-box code {
+  font-size: var(--text-xs, 0.75rem);
+  word-break: break-all;
+  color: var(--accent);
+}
+
 .preview-banner {
   display: flex;
   flex-wrap: wrap;
