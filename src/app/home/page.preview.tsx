@@ -19,7 +19,7 @@ export default function PreviewHomePage() {
         title={
           <>
             <span
-              className="home-title-chip home-title-chip-accent"
+              className="home-title-chip home-title-chip-scope-personal"
               data-testid="home-scope-chip"
               data-scope="personal"
             >

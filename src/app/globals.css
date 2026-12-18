@@ -623,29 +623,47 @@ a {
   margin: 0;
 }
 
-/* Title chips: Home-sized type with clear badge chrome (pad / border / fill). */
+/* Compact status chips (~nav/menu button scale) with clear badge chrome. */
 .page-title-row .home-title-chip {
   --tone: var(--tone-neutral);
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 1.35em;
-  padding: 0.2em 0.65em;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.55rem;
   border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--tone) 18%, var(--surface-raised));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface-raised));
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
   color: var(--tone);
   font-family: inherit;
-  font-size: 0.92em;
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: inherit;
-  line-height: 1.25;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
   text-transform: none;
   white-space: nowrap;
   vertical-align: middle;
 }
 
+/* Personal = accent teal; Org = warning amber — easy to tell apart in dark UI. */
+.page-title-row .home-title-chip-scope-personal,
+.page-title-row .home-title-chip[data-scope="personal"] {
+  --tone: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.page-title-row .home-title-chip-scope-org,
+.page-title-row .home-title-chip[data-scope="org"] {
+  --tone: var(--tone-warning);
+  border-color: color-mix(in srgb, var(--tone-warning) 50%, var(--border));
+  background: color-mix(in srgb, var(--tone-warning) 16%, var(--surface-raised));
+  color: var(--tone-warning);
+}
+
+/* Legacy alias used by older markup / preview. */
 .page-title-row .home-title-chip-accent {
   --tone: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 50%, var(--border));

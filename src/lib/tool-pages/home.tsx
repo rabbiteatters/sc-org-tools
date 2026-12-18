@@ -68,7 +68,7 @@ export async function HomeToolPage({ orgSid = null }: { orgSid?: string | null }
         title={
           <>
             <span
-              className="home-title-chip home-title-chip-accent"
+              className={`home-title-chip home-title-chip-scope-${activeOrg ? "org" : "personal"}`}
               data-testid="home-scope-chip"
               data-scope={activeOrg ? "org" : "personal"}
             >
