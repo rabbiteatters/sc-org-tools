@@ -110,12 +110,16 @@ export function ViewOrgControl() {
       aria-label="Personal or organisation view"
     >
       <div
-        className={
-          orgMode ? "view-org-control-display" : "view-org-control-display active"
-        }
+        className="view-org-control-pane view-org-control-display"
         data-testid="view-mode-personal"
         data-active={!orgMode ? "true" : "false"}
-        title={orgMode ? (rankLabel ? `Your rank in ${pathOrg}` : "Organisation view") : "Personal view"}
+        title={
+          orgMode
+            ? rankLabel
+              ? `Your rank in ${pathOrg}`
+              : "Organisation view"
+            : "Personal view"
+        }
       >
         {orgMode ? (
           <>
@@ -136,14 +140,10 @@ export function ViewOrgControl() {
         )}
       </div>
 
-      <label className="view-org-control-select-wrap">
+      <label className="view-org-control-pane view-org-control-select-wrap">
         <span className="sr-only">Organisation</span>
         <select
-          className={
-            orgMode
-              ? "view-org-control-select active"
-              : "view-org-control-select"
-          }
+          className="view-org-control-select"
           value={value}
           disabled={pending || orgs.length === 0}
           aria-label="Organisation"

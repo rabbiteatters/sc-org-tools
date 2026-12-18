@@ -4494,6 +4494,7 @@ a {
   display: inline-flex;
   align-items: stretch;
   flex: none;
+  gap: 0;
   max-width: 100%;
   height: 2.25rem;
   border: 1px solid var(--border-strong);
@@ -4532,29 +4533,38 @@ a {
   cursor: not-allowed;
 }
 
-.view-org-control-display {
+/* One joint segmented control: left = personal/rank, right = org select. */
+.view-org-control-pane {
   display: inline-flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.view-org-control-display {
   flex-direction: column;
   justify-content: center;
   gap: 0.05rem;
-  flex: none;
-  min-width: 5.5rem;
+  flex: 0 0 auto;
+  min-width: 5.75rem;
   max-width: 9rem;
-  padding: 0.15rem 0.7rem;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-muted);
+  padding: 0.15rem 0.75rem;
+  border-right: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
   line-height: 1.1;
 }
 
-.view-org-control-display.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+.view-org-control-select-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .view-org-control-kicker {
   color: inherit;
-  opacity: 0.75;
+  opacity: 0.8;
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -4571,13 +4581,10 @@ a {
   text-overflow: ellipsis;
 }
 
-.view-org-control-display.active .view-org-control-personal-label {
-  color: var(--accent);
-}
-
 .view-org-control .rank-display {
   gap: 0.3rem;
   min-width: 0;
+  color: inherit;
 }
 
 .view-org-control .rank-display-name {
@@ -4597,34 +4604,34 @@ a {
   height: 10px;
 }
 
-.view-org-control-select-wrap {
-  display: inline-flex;
-  align-items: stretch;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
 .view-org-control-select {
-  min-width: 8.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: block;
+  min-width: 8.75rem;
   max-width: 14rem;
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0 0.7rem;
+  padding: 0 1.7rem 0 0.75rem;
   border: 0;
   border-radius: 0;
-  background: transparent;
-  color: var(--text-muted);
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) calc(50% - 2px),
+    calc(100% - 9px) calc(50% - 2px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: inherit;
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-}
-
-.view-org-control-select.active {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 .view-org-control-select:disabled {
@@ -4633,8 +4640,39 @@ a {
 }
 
 .view-org-control-select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid currentColor;
   outline-offset: -2px;
+}
+
+/* Personal view: left = Personal-chip blue; right = quiet Stable chrome. */
+.view-org-control[data-view="personal"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+}
+
+.view-org-control[data-view="personal"] .view-org-control-display {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+  color: var(--accent);
+}
+
+.view-org-control[data-view="personal"] .view-org-control-select-wrap {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
+/* Org view: whole joint object uses Stable-button (warning) theme. */
+.view-org-control[data-view="org"] {
+  border-color: color-mix(in srgb, var(--tone-warning) 45%, var(--border));
+  background: color-mix(in srgb, var(--tone-warning) 14%, var(--surface-raised));
+}
+
+.view-org-control[data-view="org"] .view-org-control-display,
+.view-org-control[data-view="org"] .view-org-control-select-wrap {
+  background: transparent;
+  color: var(--tone-warning);
+}
+
+.view-org-control[data-view="org"] .view-org-control-display {
+  border-right-color: color-mix(in srgb, var(--tone-warning) 35%, var(--border));
 }
 
 .form-notice,
