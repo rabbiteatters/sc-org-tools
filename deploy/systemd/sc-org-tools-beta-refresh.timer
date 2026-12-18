@@ -1,0 +1,15 @@
+# Install with the matching .service, then:
+#   sudo systemctl enable --now sc-org-tools-beta-refresh.timer
+
+[Unit]
+Description=Auto-publish SC Org Tools beta every few minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=3min
+AccuracySec=30s
+Persistent=true
+Unit=sc-org-tools-beta-refresh.service
+
+[Install]
+WantedBy=timers.target

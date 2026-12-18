@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BuildIdBadge } from "./build-id-badge";
 import { GameVersionChrome } from "./game-version-chrome";
 
 const REFERRAL_URL =
@@ -16,7 +17,10 @@ export function SiteFooter({ children }: SiteFooterProps) {
     <footer className="site-footer" data-testid="site-footer">
       {children ? <p className="site-footer-note">{children}</p> : null}
       <div className="site-footer-meta">
-        <GameVersionChrome placement="footer" />
+        <div className="site-footer-badges">
+          <GameVersionChrome placement="footer" />
+          <BuildIdBadge />
+        </div>
         <p className="site-footer-creator">
           Creator notes — RSI handle:{" "}
           <a

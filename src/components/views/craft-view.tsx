@@ -5,6 +5,7 @@ import { InventoryPanel } from "@/components/inventory-panel";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import type { Blueprint, CraftCompletion } from "@/lib/blueprint-types";
 import type { CraftCatalogPayload } from "@/lib/craft-catalog-types";
 import type { InventoryRow } from "@/lib/inventory";
@@ -44,7 +45,7 @@ export function CraftView({
       <SiteNav active="craft" />
 
       <PageHeader
-        title="Crafting"
+        title={<ViewScopeTitle title="Crafting" orgSid={viewOrgSid} />}
         description="Pick a recipe, set a quantity, then mark crafts complete to deduct materials."
         actions={
           <>

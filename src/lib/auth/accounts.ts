@@ -20,6 +20,7 @@ import type {
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
 import { isAppOwner } from "./app-owner";
+import { hasBetaAccess } from "./beta-access";
 import {
   canEditOrgManageConfig,
   getAppOrg,
@@ -326,9 +327,11 @@ export async function getAccountState(): Promise<AccountState> {
   const account = toView(row);
   account.orgs = orgs;
   account.rsiAvatarUrl = rsiAvatarUrl;
+  account.isAppOwner = isAppOwner(account.discordId);
+  account.betaAccess = await hasBetaAccess(account.discordId);
 
   const selected = account.selectedOrgSid ?? null;
-  const owner = isAppOwner(account.discordId);
+  const owner = account.isAppOwner;
   if (selected) {
     const appOrg = await getAppOrg(selected);
     account.selectedOrgInitialized = Boolean(appOrg);

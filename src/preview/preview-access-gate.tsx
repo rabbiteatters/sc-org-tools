@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
 import { paths } from "@/lib/app-paths";
 import {
   canOpenOrgTools,
@@ -34,7 +35,10 @@ function GuestOrgForm({
     <main className="landing" data-testid="preview-org-gate">
       <div className="landing-atmosphere" aria-hidden="true" />
       <section className="landing-hero">
-        <h1 className="landing-brand">SC Org Tools</h1>
+        <div className="landing-brand-lockup">
+          <BrandMark size="hero" />
+          <h1 className="landing-brand">SC Org Tools</h1>
+        </div>
         <p className="landing-lead">
           Open tools in personal mode, or enter an organisation name for org view.
         </p>

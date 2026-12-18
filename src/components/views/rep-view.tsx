@@ -6,6 +6,7 @@ import { RepUpdateForm } from "@/components/rep-update-form";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import type {
   Crewmate,
   CrewmateReputation,
@@ -16,15 +17,21 @@ type RepViewProps = {
   catalog: FactionCatalogPayload;
   crewmates: Crewmate[];
   reputations: CrewmateReputation[];
+  viewOrgSid?: string | null;
 };
 
-export function RepView({ catalog, crewmates, reputations }: RepViewProps) {
+export function RepView({
+  catalog,
+  crewmates,
+  reputations,
+  viewOrgSid = null,
+}: RepViewProps) {
   return (
     <div className="app-shell">
       <SiteNav active="rep" />
 
       <PageHeader
-        title="Reputation"
+        title={<ViewScopeTitle title="Reputation" orgSid={viewOrgSid} />}
         description="Shared ledger of crewmate faction standings."
         actions={
           <>

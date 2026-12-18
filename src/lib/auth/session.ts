@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cookiePath, isBetaChannel } from "@/lib/channel";
 import { authConfig } from "./config";
 import {
   createSessionToken,
@@ -8,16 +9,17 @@ import {
 
 export { createSessionToken, readSessionToken, SESSION_MAX_AGE_SECONDS };
 
-export const SESSION_COOKIE = "sc_session";
-export const STATE_COOKIE = "sc_oauth_state";
-export const NEXT_COOKIE = "sc_oauth_next";
+/** Distinct name on beta so a prod `path=/` cookie is never mistaken for a beta session. */
+export const SESSION_COOKIE = isBetaChannel() ? "sc_session_beta" : "sc_session";
+export const STATE_COOKIE = isBetaChannel() ? "sc_oauth_state_beta" : "sc_oauth_state";
+export const NEXT_COOKIE = isBetaChannel() ? "sc_oauth_next_beta" : "sc_oauth_next";
 
 export function cookieOptions(secure: boolean, maxAge: number) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     secure,
-    path: "/",
+    path: cookiePath(),
     maxAge,
   };
 }
@@ -43,5 +45,8 @@ export async function setSessionCookie(discordId: string): Promise<void> {
 
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies();
-  store.delete(SESSION_COOKIE);
+  store.set(SESSION_COOKIE, "", {
+    ...cookieOptions(authConfig()?.secureCookies ?? true, 0),
+    maxAge: 0,
+  });
 }

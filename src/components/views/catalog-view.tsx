@@ -3,6 +3,7 @@ import { ScmdbBrowser } from "@/components/scmdb-browser";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
+import { ViewScopeTitle } from "@/components/view-scope-title";
 import type { InventoryRow } from "@/lib/inventory";
 import type { Crewmate, CrewmateReputation } from "@/lib/faction-types";
 import type { ScmdbCatalogPayload } from "@/lib/scmdb-types";
@@ -13,6 +14,7 @@ type CatalogViewProps = {
   crewmates: Crewmate[];
   reputations: CrewmateReputation[];
   inventory: InventoryRow[];
+  viewOrgSid?: string | null;
 };
 
 export function CatalogView({
@@ -20,6 +22,7 @@ export function CatalogView({
   crewmates,
   reputations,
   inventory,
+  viewOrgSid = null,
 }: CatalogViewProps) {
   const availableByMaterial = Object.fromEntries(
     inventory.map((row) => [
@@ -33,7 +36,7 @@ export function CatalogView({
       <SiteNav active="catalog" />
 
       <PageHeader
-        title="Catalog"
+        title={<ViewScopeTitle title="Catalog" orgSid={viewOrgSid} />}
         description="Browse missions and blueprints and see who can run or craft them."
         actions={
           <>

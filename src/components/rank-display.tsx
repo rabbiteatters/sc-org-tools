@@ -29,6 +29,8 @@ export function RankDisplay({
   empty = "—",
   className,
   testId,
+  /** Stars above the name (header control); keeps empty state the same height. */
+  stacked = false,
 }: {
   rank: string | null | undefined;
   /** Other ranks in this org — fallback when RSI levels are unknown. */
@@ -40,9 +42,28 @@ export function RankDisplay({
   empty?: string;
   className?: string;
   testId?: string;
+  stacked?: boolean;
 }) {
   const label = rank?.trim() || null;
-  if (!label) {
+  const key = label ? rankNameKey(label) : "";
+  const fromProp =
+    typeof rankLevel === "number" && Number.isFinite(rankLevel)
+      ? Math.max(0, Math.min(5, Math.round(rankLevel)))
+      : null;
+  const fromMap =
+    label &&
+    fromProp == null &&
+    Object.prototype.hasOwnProperty.call(rankLevels, key)
+      ? rankLevels[key]
+      : null;
+  const filled = !label
+    ? 0
+    : fromProp ??
+      (typeof fromMap === "number" && Number.isFinite(fromMap)
+        ? Math.max(0, Math.min(5, Math.round(fromMap)))
+        : rankStarCount(label, allRanks, rankLevels));
+
+  if (!label && !stacked) {
     return (
       <span className={className} data-testid={testId}>
         {empty}
@@ -50,34 +71,27 @@ export function RankDisplay({
     );
   }
 
-  const key = rankNameKey(label);
-  const fromProp =
-    typeof rankLevel === "number" && Number.isFinite(rankLevel)
-      ? Math.max(0, Math.min(5, Math.round(rankLevel)))
-      : null;
-  const fromMap =
-    fromProp == null && Object.prototype.hasOwnProperty.call(rankLevels, key)
-      ? rankLevels[key]
-      : null;
-  const filled =
-    fromProp ??
-    (typeof fromMap === "number" && Number.isFinite(fromMap)
-      ? Math.max(0, Math.min(5, Math.round(fromMap)))
-      : rankStarCount(label, allRanks, rankLevels));
-
   return (
     <span
-      className={className ? `rank-display ${className}` : "rank-display"}
+      className={
+        [
+          "rank-display",
+          stacked ? "rank-display-stacked" : null,
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      }
       data-testid={testId}
       data-rank-level={filled}
-      title={label}
+      title={label ?? undefined}
     >
       <span className="rank-stars" aria-hidden="true">
         {Array.from({ length: RANK_STAR_SLOTS }, (_, index) => (
           <RankStar key={index} filled={index < filled} />
         ))}
       </span>
-      <span className="rank-display-name">{label}</span>
+      <span className="rank-display-name">{label ?? empty}</span>
     </span>
   );
 }

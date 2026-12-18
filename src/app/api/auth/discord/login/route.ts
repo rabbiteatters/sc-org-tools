@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
+import { channelUrl } from "@/lib/channel";
 import { authConfig } from "@/lib/auth/config";
 import { buildAuthorizeUrl } from "@/lib/auth/discord";
 import { cookieOptions, NEXT_COOKIE, STATE_COOKIE } from "@/lib/auth/session";
@@ -19,7 +20,9 @@ function safeNext(value: string | null): string {
 export async function GET(request: Request) {
   const config = authConfig();
   if (!config) {
-    return NextResponse.redirect(new URL("/profile?auth=not_configured", request.url));
+    return NextResponse.redirect(
+      channelUrl("/profile?auth=not_configured", new URL(request.url).origin),
+    );
   }
   const state = randomBytes(24).toString("base64url");
   const next = safeNext(new URL(request.url).searchParams.get("next"));

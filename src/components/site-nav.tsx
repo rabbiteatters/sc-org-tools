@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "./account-menu";
-import { OrgSelector } from "./org-selector";
+import { BetaChannelToggle } from "./beta-channel-toggle";
+import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
-import { ViewModeToggle } from "./view-mode-toggle";
+import { ViewOrgControl } from "./view-org-control";
 import { orgSidFromPathname, toolNav, toolPaths, type ToolNavKey } from "@/lib/app-paths";
 
 export function SiteNav({ active }: { active?: ToolNavKey }) {
@@ -19,17 +20,17 @@ export function SiteNav({ active }: { active?: ToolNavKey }) {
       <div className="site-header-top">
         <div className="site-header-start">
           <Link href={homeHref} className="site-brand">
-            SC Org Tools
+            <BrandMark size="nav" />
+            <span className="site-brand-text">SC Org Tools</span>
           </Link>
-          <ViewModeToggle />
+          <ViewOrgControl />
         </div>
         <div className="site-header-end">
-          <div className="site-header-end-row site-header-end-org"><OrgSelector /></div>
           <div className="site-header-end-row site-header-end-account">
+            <BetaChannelToggle />
             <ThemeToggle />
             <AccountMenu />
           </div>
-
         </div>
       </div>
       <nav className="site-nav" aria-label="Primary">

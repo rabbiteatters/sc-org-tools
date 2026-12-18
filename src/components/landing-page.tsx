@@ -10,10 +10,12 @@ import {
   verifyHandleAction,
   type ActionResult,
 } from "@/app/account-actions";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { paths } from "@/lib/app-paths";
+import { hrefPath } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 import {
   claimLandingHandle,
@@ -745,7 +747,7 @@ function SignInGate({ state }: { state: AccountState }) {
           <div className="landing-actions">
             {state.enabled ? (
               <a
-                href={paths.discordLogin(paths.landing)}
+                href={hrefPath(paths.discordLogin(paths.landing))}
                 className="btn-primary landing-cta"
                 data-testid="landing-discord-login"
               >
@@ -929,7 +931,10 @@ export function LandingPage({ state }: { state: AccountState }) {
         <ThemeToggle />
       </div>
       <section className="landing-hero">
-        <h1 className="landing-brand">SC Org Tools</h1>
+        <div className="landing-brand-lockup">
+          <BrandMark size="hero" />
+          <h1 className="landing-brand">SC Org Tools</h1>
+        </div>
         <p className="landing-lead">
           Sign in for a permanent Discord account or a temporary user id, verify your RSI
           handle, then pick an organisation and open the tools.
