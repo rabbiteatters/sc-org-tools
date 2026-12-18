@@ -1,8 +1,13 @@
-name: Deploy preview to GitHub Pages
+name: Deploy GitHub Pages redirect to live
 
+# Publishes pages-site/ (redirect → Oracle live).
+# The github-pages environment only allows deploying from `main`, so the
+# deploy job is gated to that branch. Tip/PR pushes still run build.
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - cursor/github-pages-parity-f531
   workflow_dispatch:
 
 permissions:
@@ -19,21 +24,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build:preview
-        env:
-          NEXT_PUBLIC_BASE_PATH: /sc-org-tools
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: pages-site
 
   deploy:
     needs: build
+    # Environment protection allows only `main` (custom branch policy).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
