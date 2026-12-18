@@ -1,8 +1,27 @@
 import { isBetaChannel } from "@/lib/channel";
 
+/** Prefills a new GitHub issue for beta feedback. */
+const BETA_REPORT_ISSUE_URL =
+  "https://github.com/rabbiteatters/sc-org-tools/issues/new?title=" +
+  encodeURIComponent("Beta: ") +
+  "&body=" +
+  encodeURIComponent(
+    [
+      "## What happened",
+      "",
+      "## Steps to reproduce",
+      "",
+      "## Expected",
+      "",
+      "## Notes",
+      "- Seen on https://sc-org-tools.rabbiteatter.app/beta",
+      "",
+    ].join("\n"),
+  );
+
 /**
  * Full-width strip so testers always know they are on the auto-published
- * beta slot, not stable prod.
+ * beta slot, not stable prod. Stable switch lives in the header toggle.
  */
 export function BetaBanner() {
   if (!isBetaChannel()) return null;
@@ -13,8 +32,14 @@ export function BetaBanner() {
         <strong>Beta</strong> — test build. Prod stays at the site root. Expect
         breakage; please report issues.
       </p>
-      <a className="btn-ghost" href="/">
-        Open stable
+      <a
+        className="btn-ghost"
+        href={BETA_REPORT_ISSUE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="beta-report-issue"
+      >
+        Report issue
       </a>
     </div>
   );
