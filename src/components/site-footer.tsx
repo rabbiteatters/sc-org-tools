@@ -3,7 +3,7 @@ import { GameVersionChrome } from "./game-version-chrome";
 
 const REFERRAL_URL =
   "https://www.robertsspaceindustries.com/enlist?referral=STAR-FHQJ-CZWQ";
-const RSI_HANDLE = "rarbbiteatter";
+const RSI_HANDLE = "rabbiteatter";
 
 type SiteFooterProps = {
   /** Optional page-specific attribution or data notes above the creator line. */
