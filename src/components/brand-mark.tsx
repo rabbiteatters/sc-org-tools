@@ -19,6 +19,10 @@ const SRC: Record<BrandMarkSize, string> = {
 /**
  * Circular SC Org Tools mascot mark for header / landing brand lockups.
  * Decorative next to the wordmark — empty alt; parent supplies accessible name.
+ *
+ * Raw `<img>` + `assetPath` so beta (`NEXT_PUBLIC_BASE_PATH=/beta`) and
+ * preview basePath builds emit a working `src` (Next metadata / Link basePath
+ * handling does not apply to plain public asset URLs).
  */
 export function BrandMark({
   size = "nav",
@@ -42,6 +46,7 @@ export function BrandMark({
       height={px}
       decoding="async"
       draggable={false}
+      data-testid={size === "hero" ? "brand-mark-hero" : "brand-mark-nav"}
     />
   );
 }
