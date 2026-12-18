@@ -80,6 +80,7 @@ assert.match(channel, /export function prodHref/);
 const invitePath = readFileSync(resolve("src/lib/auth/beta-invite-path.ts"), "utf8");
 assert.match(invitePath, /export function betaInviteHref/);
 assert.match(invitePath, /export function isBetaInvitePathname/);
+assert.match(invitePath, /export function isBetaGuestAllowedPathname/);
 assert.match(invitePath, /\/invite\//);
 
 function normalizeBetaCodeForSmoke(raw) {
@@ -98,7 +99,16 @@ assert.match(invitePage, /betaHref/);
 
 const gate = readFileSync(resolve("src/components/beta-access-gate.tsx"), "utf8");
 assert.match(gate, /isBetaInvitePathname/);
+assert.match(gate, /isBetaGuestAllowedPathname/);
+assert.match(gate, /beta-guest-lock/);
 assert.match(gate, /x-sc-pathname/);
+
+const landing = readFileSync(resolve("src/components/landing-page.tsx"), "utf8");
+assert.match(landing, /isBetaChannel/);
+assert.match(landing, /Beta — invite only/);
+assert.match(landing, /landing-beta-invite-hint/);
+// Beta SignInGate must not offer temp login / guest preview.
+assert.match(landing, /Preview and temporary accounts are disabled/);
 
 const middleware = readFileSync(resolve("src/middleware.ts"), "utf8");
 assert.match(middleware, /x-sc-pathname/);

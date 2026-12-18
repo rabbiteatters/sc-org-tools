@@ -5,27 +5,59 @@ import { PageHeader } from "@/components/page-header";
 import { SiteNav } from "@/components/site-nav";
 import { currentAccount, getAccountState } from "@/lib/auth/accounts";
 import { hasBetaAccess } from "@/lib/auth/beta-access";
-import { isBetaInvitePathname } from "@/lib/auth/beta-invite-path";
+import {
+  isBetaGuestAllowedPathname,
+  isBetaInvitePathname,
+} from "@/lib/auth/beta-invite-path";
 import { hrefPath, isBetaChannel, prodHref } from "@/lib/channel";
 import { paths } from "@/lib/app-paths";
 
 /**
- * On the beta slot, signed-in users without a grant (and not the app owner)
- * see a redeem screen instead of the rest of the app. Guests can still reach
- * landing / Discord login so they can sign in and redeem.
- *
- * `/invite/<code>` is allowed through so shareable links can redeem under the gate.
+ * Beta slot lock:
+ * - Guests may only open landing `/` and `/invite/<code>` (sign in / redeem).
+ * - Signed-in users without owner/grant see the redeem gate (invite path exempt).
+ * - No preview / temp-login bypass into tool chrome.
  */
 export async function BetaAccessGate({ children }: { children: React.ReactNode }) {
   if (!isBetaChannel()) return children;
 
   const headerList = await headers();
   const pathname = headerList.get("x-sc-pathname");
+
   if (isBetaInvitePathname(pathname)) return children;
 
   const row = await currentAccount();
-  if (!row) return children;
-  if (await hasBetaAccess(row.discord_id)) return children;
+  if (row) {
+    if (await hasBetaAccess(row.discord_id)) return children;
+  } else if (isBetaGuestAllowedPathname(pathname)) {
+    return children;
+  } else {
+    // Guest on a tool route — no preview/guest chrome on beta.
+    return (
+      <div className="app-shell" data-testid="beta-access-locked">
+        <SiteNav />
+        <PageHeader
+          title="Beta access required"
+          description="This test build is invite-only. Sign in with Discord, then redeem an invite link or code."
+        />
+        <p className="access-note" role="status" data-testid="beta-guest-lock">
+          <a
+            href={hrefPath(paths.discordLogin(paths.landing))}
+            className="btn-primary"
+            data-testid="beta-guest-sign-in"
+          >
+            Sign in with Discord
+          </a>{" "}
+          <a href={prodHref("/")} className="btn-secondary">
+            Open stable
+          </a>{" "}
+          <Link href={paths.landing} className="btn-ghost">
+            Landing
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
   const state = await getAccountState();
 

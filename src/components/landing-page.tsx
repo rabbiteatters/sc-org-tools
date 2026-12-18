@@ -15,7 +15,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { paths } from "@/lib/app-paths";
-import { hrefPath } from "@/lib/channel";
+import { hrefPath, isBetaChannel } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 import {
   claimLandingHandle,
@@ -604,13 +604,15 @@ function SignedInVerify({ state }: { state: AccountState }) {
           >
             {pending ? "Working…" : code ? "Issue a new code" : "Get verification code"}
           </button>
-          <Link
-            href={paths.home}
-            className="btn-secondary landing-cta"
-            data-testid="landing-enter-preview"
-          >
-            Try preview
-          </Link>
+          {!isBetaChannel() ? (
+            <Link
+              href={paths.home}
+              className="btn-secondary landing-cta"
+              data-testid="landing-enter-preview"
+            >
+              Try preview
+            </Link>
+          ) : null}
         </div>
       </form>
       {code ? (
@@ -736,6 +738,40 @@ function TempAccountScaffold() {
 }
 
 function SignInGate({ state }: { state: AccountState }) {
+  const onBeta = isBetaChannel();
+
+  // Beta is invite-only: Discord sign-in only — no temp accounts or guest preview.
+  if (onBeta) {
+    return (
+      <div className="landing-auth" data-testid="landing-sign-in">
+        <div className="landing-signin-panel" data-testid="landing-discord-panel">
+          <p className="landing-auth-status">
+            <strong>Beta — invite only</strong> — Sign in with Discord, then redeem an invite
+            link or code. Preview and temporary accounts are disabled on this build.
+          </p>
+          <div className="landing-actions">
+            {state.enabled ? (
+              <a
+                href={hrefPath(paths.discordLogin(paths.landing))}
+                className="btn-primary landing-cta"
+                data-testid="landing-discord-login"
+              >
+                Sign in with Discord
+              </a>
+            ) : (
+              <p className="landing-note" data-testid="landing-auth-disabled">
+                Discord login is not configured on this server.
+              </p>
+            )}
+          </div>
+          <p className="landing-note" data-testid="landing-beta-invite-hint">
+            Have an invite link? Open it after signing in, or use the code on the access gate.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="landing-auth" data-testid="landing-sign-in">
       <div className="landing-signin-grid">
@@ -936,8 +972,9 @@ export function LandingPage({ state }: { state: AccountState }) {
           <h1 className="landing-brand">SC Org Tools</h1>
         </div>
         <p className="landing-lead">
-          Sign in for a permanent Discord account or a temporary user id, verify your RSI
-          handle, then pick an organisation and open the tools.
+          {isBetaChannel()
+            ? "Beta is invite-only. Sign in with Discord, redeem your invite, then verify your RSI handle and open the tools."
+            : "Sign in for a permanent Discord account or a temporary user id, verify your RSI handle, then pick an organisation and open the tools."}
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />

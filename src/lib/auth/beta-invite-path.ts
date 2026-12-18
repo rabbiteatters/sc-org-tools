@@ -22,9 +22,25 @@ export function betaInviteHref(code: string): string {
   return betaHref(invitePath(code));
 }
 
+/** Strip optional `/beta` basePath so gate checks match app-relative paths. */
+export function stripBetaBasePath(pathname: string): string {
+  return pathname.replace(/^\/beta(?=\/|$)/, "") || "/";
+}
+
 /** True when a pathname is the beta invite redeem route (basePath-aware). */
 export function isBetaInvitePathname(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  const stripped = pathname.replace(/^\/beta(?=\/|$)/, "") || "/";
+  const stripped = stripBetaBasePath(pathname);
   return stripped === "/invite" || stripped.startsWith("/invite/");
+}
+
+/**
+ * Paths guests may open on the beta slot without a grant.
+ * Everything else requires Discord sign-in + owner/grant (or the locked redeem UI).
+ */
+export function isBetaGuestAllowedPathname(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  const stripped = stripBetaBasePath(pathname);
+  if (stripped === "/" || stripped === "") return true;
+  return isBetaInvitePathname(stripped);
 }
