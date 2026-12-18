@@ -299,7 +299,7 @@ function ProfileOrgsSection({
   const selectDisabled = pending || (orgs.length === 0 && !orgsLoading);
 
   return (
-    <div className="account-block" data-testid="handle-verified">
+    <div className="account-block profile-orgs" data-testid="handle-verified">
       <div className="profile-org-select-row">
         <ProfileOrgSelect
           value={draftSid}
@@ -310,7 +310,7 @@ function ProfileOrgsSection({
         />
         <button
           type="button"
-          className="btn-secondary"
+          className="btn-secondary profile-org-default-btn"
           data-testid="set-default-org"
           disabled={pending || !dirty}
           onClick={() => {
@@ -333,17 +333,11 @@ function ProfileOrgsSection({
         </p>
       ) : null}
 
-      {draftNeedsInit ? (
-        <p className="form-hint" data-testid="profile-org-init-hint">
-          Any member can initialize an organisation that is not set up yet.
-        </p>
-      ) : null}
-
       {draftOrg ? (
-        <dl className="account-facts profile-org-meta" data-testid="profile-org-selected">
-          <div className="profile-org-selected-row">
-            <dt>SID</dt>
-            <dd>
+        <div className="profile-org-detail" data-testid="profile-org-selected">
+          <div className="profile-org-detail-row">
+            <div className="profile-org-identity">
+              <span className="profile-org-identity-label">SID</span>
               <span className="account-org-sid">{draftOrg.sid}</span>
               {draftOrg.configured ? (
                 <span className="badge badge-accent">Set up</span>
@@ -353,10 +347,12 @@ function ProfileOrgsSection({
               {savedSid.toUpperCase() === draftOrg.sid.toUpperCase() ? (
                 <span className="badge badge-accent">Default</span>
               ) : null}
+            </div>
+            <div className="profile-org-actions">
               {draftNeedsInit ? (
                 <button
                   type="button"
-                  className="btn-primary profile-org-init"
+                  className="btn-primary"
                   data-testid={`init-org-${draftOrg.sid}`}
                   disabled={pending}
                   onClick={() => {
@@ -370,41 +366,44 @@ function ProfileOrgsSection({
               ) : null}
               <Link
                 href={orgPath(draftOrg.sid, "org")}
-                className="btn-secondary profile-org-open-hub"
+                className="btn-secondary"
                 data-testid={`account-org-link-${draftOrg.sid}`}
               >
                 Open hub
               </Link>
-            </dd>
+            </div>
           </div>
-        </dl>
+          {draftNeedsInit ? (
+            <p className="form-hint profile-org-detail-hint" data-testid="profile-org-init-hint">
+              Any member can initialize an organisation that is not set up yet.
+            </p>
+          ) : null}
+        </div>
       ) : (
         <p className="form-hint" data-testid="profile-org-none">
           -None- keeps a personal (no org) default.
         </p>
       )}
 
-      <dl className="account-facts profile-org-meta">
-        <div className="profile-org-checked-row">
-          <dt>Last checked</dt>
-          <dd>
-            <span data-testid="org-last-checked">{formatWhen(account.orgCheckedAt)}</span>
-            <button
-              type="button"
-              className="btn-secondary"
-              data-testid="recheck-org"
-              disabled={pending}
-              onClick={() => {
-                const data = new FormData();
-                if (savedSid) data.set("orgSid", savedSid);
-                run(() => recheckOrgAction(data));
-              }}
-            >
-              {pending ? "Working…" : "Recheck"}
-            </button>
-          </dd>
-        </div>
-      </dl>
+      <div className="profile-org-checked-row">
+        <span className="profile-org-checked-label">Last checked</span>
+        <span className="profile-org-checked-value" data-testid="org-last-checked">
+          {formatWhen(account.orgCheckedAt)}
+        </span>
+        <button
+          type="button"
+          className="btn-secondary profile-org-recheck-btn"
+          data-testid="recheck-org"
+          disabled={pending}
+          onClick={() => {
+            const data = new FormData();
+            if (savedSid) data.set("orgSid", savedSid);
+            run(() => recheckOrgAction(data));
+          }}
+        >
+          {pending ? "Working…" : "Recheck"}
+        </button>
+      </div>
 
       {message ? (
         <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
