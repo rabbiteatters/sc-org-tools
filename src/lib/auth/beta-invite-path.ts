@@ -44,3 +44,18 @@ export function isBetaGuestAllowedPathname(pathname: string | null | undefined):
   if (stripped === "/" || stripped === "") return true;
   return isBetaInvitePathname(stripped);
 }
+
+/**
+ * Paths signed-in users may open without a beta grant.
+ * Profile/settings stay reachable so redeem, theme, and account chrome work
+ * (account menu Profile must not hit the lock forever).
+ */
+export function isBetaSignedInExemptPathname(
+  pathname: string | null | undefined,
+): boolean {
+  if (!pathname) return false;
+  const stripped = stripBetaBasePath(pathname);
+  if (stripped === "/profile" || stripped.startsWith("/profile/")) return true;
+  if (stripped === "/settings" || stripped.startsWith("/settings/")) return true;
+  return isBetaInvitePathname(stripped);
+}

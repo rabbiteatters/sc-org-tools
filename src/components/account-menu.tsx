@@ -217,7 +217,7 @@ export function AccountMenu() {
   if (session === null) {
     return (
       <a
-        href={paths.discordLogin(paths.profile)}
+        href={hrefPath(paths.discordLogin(paths.profile))}
         className="btn-secondary account-login"
         data-testid="discord-login"
       >
@@ -229,7 +229,7 @@ export function AccountMenu() {
   if (!session.user) {
     return (
       <a
-        href={paths.discordLogin(paths.profile)}
+        href={hrefPath(paths.discordLogin(paths.profile))}
         className="btn-secondary account-login"
         data-testid="discord-login"
       >

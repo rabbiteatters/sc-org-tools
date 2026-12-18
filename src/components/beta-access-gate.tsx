@@ -9,6 +9,7 @@ import { hasBetaAccess } from "@/lib/auth/beta-access";
 import {
   isBetaGuestAllowedPathname,
   isBetaInvitePathname,
+  isBetaSignedInExemptPathname,
 } from "@/lib/auth/beta-invite-path";
 import { hrefPath, isBetaChannel, prodHref } from "@/lib/channel";
 import { paths } from "@/lib/app-paths";
@@ -16,7 +17,9 @@ import { paths } from "@/lib/app-paths";
 /**
  * Beta slot lock:
  * - Guests may only open landing `/` and `/invite/<code>` (sign in / redeem).
- * - Signed-in users without owner/grant see the redeem gate (invite path exempt).
+ * - Signed-in users without owner/grant may still open Profile + Settings
+ *   (redeem / theme / account); other routes get the redeem gate.
+ * - Invite paths are always exempt.
  * - Lock screens open an error popup prompting for an invite code.
  * - No preview / temp-login bypass into tool chrome.
  */
@@ -31,6 +34,7 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
   const row = await currentAccount();
   if (row) {
     if (await hasBetaAccess(row.discord_id)) return children;
+    if (isBetaSignedInExemptPathname(pathname)) return children;
   } else if (isBetaGuestAllowedPathname(pathname)) {
     return children;
   } else {
@@ -76,7 +80,7 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
           Open stable
         </a>{" "}
         {state.account ? (
-          <Link href={paths.profile} className="btn-ghost">
+          <Link href={paths.profile} className="btn-ghost" data-testid="beta-lock-profile">
             Profile
           </Link>
         ) : (

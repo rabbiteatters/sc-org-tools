@@ -89,7 +89,10 @@ const invitePath = readFileSync(resolve("src/lib/auth/beta-invite-path.ts"), "ut
 assert.match(invitePath, /export function betaInviteHref/);
 assert.match(invitePath, /export function isBetaInvitePathname/);
 assert.match(invitePath, /export function isBetaGuestAllowedPathname/);
+assert.match(invitePath, /export function isBetaSignedInExemptPathname/);
 assert.match(invitePath, /\/invite\//);
+assert.match(invitePath, /\/profile/);
+assert.match(invitePath, /\/settings/);
 
 function normalizeBetaCodeForSmoke(raw) {
   return raw.trim().toUpperCase().replace(/\s+/g, "");
@@ -108,6 +111,7 @@ assert.match(invitePage, /betaHref/);
 const gate = readFileSync(resolve("src/components/beta-access-gate.tsx"), "utf8");
 assert.match(gate, /isBetaInvitePathname/);
 assert.match(gate, /isBetaGuestAllowedPathname/);
+assert.match(gate, /isBetaSignedInExemptPathname/);
 assert.match(gate, /beta-guest-lock/);
 assert.match(gate, /BetaAccessDeniedPopup/);
 assert.match(gate, /x-sc-pathname/);
