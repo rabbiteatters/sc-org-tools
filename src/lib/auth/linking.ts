@@ -20,6 +20,7 @@ import {
 import { isAppOwner } from "./app-owner";
 import {
   canEditOrgManageConfig,
+  canInitializeOrg,
   getAppOrg,
   initializeOrg,
   saveOrgLocations as persistOrgLocations,
@@ -402,22 +403,30 @@ export async function initSelectedOrg(
     }
   }
 
-  const allowed = await canEditOrgManageConfig(row.discord_id, sid, memberRank, {
-    orgMember: isMember || owner,
-  });
+  const already = await getAppOrg(sid);
+  const allowed = already
+    ? await canEditOrgManageConfig(row.discord_id, sid, memberRank, {
+        orgMember: isMember || owner,
+      })
+    : await canInitializeOrg(row.discord_id, sid, {
+        orgMember: isMember || owner,
+      });
   if (!allowed) {
     return {
       ok: false,
-      error: "Only the highest two ranks (or the app owner) can change org configuration.",
+      error: already
+        ? "Only the highest two ranks (or the app owner) can re-sync org configuration."
+        : "You must be a member of this organisation to initialize it.",
     };
   }
 
-  if (owner && row.selected_org_sid?.toUpperCase() !== sid) {
+  if ((owner || isMember) && row.selected_org_sid?.toUpperCase() !== sid) {
     await sql(
       `update member_accounts
-       set selected_org_sid = $2, updated_at = now()
+       set selected_org_sid = $2, org_member = true, org_status = 'member',
+           org_rank = coalesce($3, org_rank), org_checked_at = now(), updated_at = now()
        where discord_id = $1`,
-      [row.discord_id, sid],
+      [row.discord_id, sid, memberRank],
     );
   }
 

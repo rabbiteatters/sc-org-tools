@@ -9,6 +9,60 @@ import {
   parseOrgHubMemberPageSize,
   type OrgHubMemberPageSize,
 } from "@/lib/org-hub-cache";
+import { rankNameKey } from "@/lib/auth/org-permissions";
+
+type MemberSortKey = "name" | "rank";
+type MemberSortDir = "asc" | "desc";
+type MemberSort = { key: MemberSortKey; dir: MemberSortDir };
+
+const MEMBER_SORT_OPTIONS: { key: MemberSortKey; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "rank", label: "Rank" },
+];
+
+const DEFAULT_MEMBER_SORT: MemberSort = { key: "name", dir: "asc" };
+
+function memberSortDirLabel(key: MemberSortKey, dir: MemberSortDir): string {
+  if (key === "name") return dir === "asc" ? "A to Z" : "Z to A";
+  return dir === "asc" ? "Lowest rank first" : "Highest rank first";
+}
+
+function memberRankLevel(
+  member: OrgHubMemberRow,
+  rankLevels: Record<string, number>,
+): number {
+  if (typeof member.rankLevel === "number" && Number.isFinite(member.rankLevel)) {
+    return Math.max(0, Math.min(5, Math.round(member.rankLevel)));
+  }
+  const key = member.rank ? rankNameKey(member.rank) : "";
+  const mapped = key ? rankLevels[key] : undefined;
+  if (typeof mapped === "number" && Number.isFinite(mapped)) {
+    return Math.max(0, Math.min(5, Math.round(mapped)));
+  }
+  return -1;
+}
+
+function compareMembers(
+  a: OrgHubMemberRow,
+  b: OrgHubMemberRow,
+  sort: MemberSort,
+  rankLevels: Record<string, number>,
+): number {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  const byName = a.nick.localeCompare(b.nick, undefined, { sensitivity: "base" });
+  if (sort.key === "rank") {
+    const la = memberRankLevel(a, rankLevels);
+    const lb = memberRankLevel(b, rankLevels);
+    if (la !== lb) {
+      // Unknown ranks (-1) always last.
+      if (la < 0) return 1;
+      if (lb < 0) return -1;
+      return sign * (la - lb);
+    }
+    return byName;
+  }
+  return sign * byName;
+}
 
 /** Rank filter tags + paginated member roster for the org hub. */
 export function OrgHubMembers({
@@ -25,6 +79,7 @@ export function OrgHubMembers({
   const [activeRanks, setActiveRanks] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState<OrgHubMemberPageSize>(25);
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<MemberSort>(DEFAULT_MEMBER_SORT);
 
   useEffect(() => {
     try {
@@ -36,13 +91,18 @@ export function OrgHubMembers({
   }, []);
 
   const filtered = useMemo(() => {
-    if (activeRanks.length === 0) return members;
-    const selected = new Set(activeRanks.map((rank) => rank.toLowerCase()));
-    return members.filter((member) => {
-      const rank = member.rank?.trim().toLowerCase();
-      return rank ? selected.has(rank) : false;
-    });
-  }, [activeRanks, members]);
+    const selected =
+      activeRanks.length === 0
+        ? null
+        : new Set(activeRanks.map((rank) => rank.toLowerCase()));
+    const base = selected
+      ? members.filter((member) => {
+          const rank = member.rank?.trim().toLowerCase();
+          return rank ? selected.has(rank) : false;
+        })
+      : members;
+    return [...base].sort((a, b) => compareMembers(a, b, sort, rankLevels));
+  }, [activeRanks, members, rankLevels, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1);
   const safePage = Math.min(page, totalPages);
@@ -69,6 +129,13 @@ export function OrgHubMembers({
       /* ignore */
     }
   }
+
+  function changeSort(next: MemberSort) {
+    setSort(next);
+    setPage(1);
+  }
+
+  const sortDirText = memberSortDirLabel(sort.key, sort.dir);
 
   return (
     <>
@@ -106,23 +173,59 @@ export function OrgHubMembers({
                 : `Showing ${pageRows.length} of ${filtered.length} members.`}{" "}
             Green badge = verified account on this app.
           </p>
-          <label className="org-hub-page-size">
-            <span>Per page</span>
-            <select
-              data-testid="org-hub-page-size"
-              aria-label="Members per page"
-              value={pageSize}
-              onChange={(event) =>
-                changePageSize(parseOrgHubMemberPageSize(event.target.value))
-              }
+          <div className="org-hub-members-controls">
+            <div
+              className="stock-seg stock-seg-sort"
+              role="group"
+              aria-label="Sort members"
+              data-testid="org-hub-member-sort"
             >
-              {ORG_HUB_MEMBER_PAGE_SIZES.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
+              {MEMBER_SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  aria-pressed={sort.key === option.key}
+                  data-testid={`org-hub-member-sort-${option.key}`}
+                  className={sort.key === option.key ? "stock-seg-btn active" : "stock-seg-btn"}
+                  onClick={() => changeSort({ key: option.key, dir: sort.dir })}
+                >
+                  {option.label}
+                </button>
               ))}
-            </select>
-          </label>
+              <button
+                type="button"
+                className="stock-seg-btn stock-seg-dir"
+                data-testid="org-hub-member-sort-dir"
+                aria-label={`Order: ${sortDirText}. Click to reverse.`}
+                title={sortDirText}
+                onClick={() =>
+                  changeSort({
+                    key: sort.key,
+                    dir: sort.dir === "asc" ? "desc" : "asc",
+                  })
+                }
+              >
+                <span aria-hidden="true">{sort.dir === "asc" ? "▲" : "▼"}</span>
+              </button>
+            </div>
+            <label className="org-hub-page-size">
+              <span>Per page</span>
+              <select
+                data-testid="org-hub-page-size"
+                aria-label="Members per page"
+                value={pageSize}
+                onChange={(event) =>
+                  changePageSize(parseOrgHubMemberPageSize(event.target.value))
+                }
+              >
+                {ORG_HUB_MEMBER_PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {filtered.length === 0 ? (

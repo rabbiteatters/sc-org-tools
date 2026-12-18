@@ -43,12 +43,14 @@ function useManageAction(onDone?: () => void) {
 function RankPermissionsEditor({
   orgSid,
   ranks,
+  rankLevels = {},
   canEdit,
   pending,
   onSave,
 }: {
   orgSid: string;
   ranks: RankPermissionRow[];
+  rankLevels?: Record<string, number>;
   canEdit: boolean;
   pending: boolean;
   onSave: (ranks: RankPermissionRow[]) => void;
@@ -66,7 +68,8 @@ function RankPermissionsEditor({
       <h3 className="account-orgs-title">Rank permissions</h3>
       <p className="form-hint">
         Settings apply only to <strong>{orgSid}</strong>. The highest two ranks (and the app
-        owner) can edit. At least one rank must keep “manage ranks”.
+        owner) can edit. At least one rank must keep “manage ranks”. Every RSI rank is listed,
+        including titles with no public members.
       </p>
       <div className="account-rank-table-wrap">
         <table className="account-rank-table">
@@ -84,7 +87,12 @@ function RankPermissionsEditor({
             {rows.map((row) => (
               <tr key={row.rank} data-testid={`rank-row-${row.rank}`}>
                 <td>
-                  <RankDisplay rank={row.rank} allRanks={rankNames} />
+                  <RankDisplay
+                    rank={row.rank}
+                    allRanks={rankNames}
+                    rankLevel={row.rankLevel}
+                    rankLevels={rankLevels}
+                  />
                 </td>
                 {(
                   [
@@ -148,6 +156,8 @@ export function OrgManageView({
   defaultRefineryLocation,
   locations,
   canEdit,
+  canInit = false,
+  rankLevels = {},
 }: {
   orgSid: string;
   orgName: string | null;
@@ -157,6 +167,9 @@ export function OrgManageView({
   defaultRefineryLocation: string | null;
   locations: LocationOption[];
   canEdit: boolean;
+  /** First-time setup — any public member of this org. */
+  canInit?: boolean;
+  rankLevels?: Record<string, number>;
 }) {
   const { pending, message, run } = useManageAction();
   const [home, setHome] = useState(homeLocation ?? "");
@@ -176,6 +189,13 @@ export function OrgManageView({
       <PageHeader
         title={`Manage ${title}`}
         description={`Organisation settings for ${orgSid} only — ranks, home, and default refinery.`}
+        backHref={paths.org}
+        backTestId="org-manage-back"
+        actions={
+          <Link href={orgPath(orgSid, "org")} className="btn-ghost" data-testid="org-manage-back-hub">
+            Org hub
+          </Link>
+        }
       />
 
       <Panel headingId="org-manage-nav" title="This organisation" narrow>
@@ -192,6 +212,7 @@ export function OrgManageView({
               <RankDisplay
                 rank={account.orgRank}
                 allRanks={rankRows.map((row) => row.rank)}
+                rankLevels={rankLevels}
                 testId="org-manage-your-rank"
               />
             </dd>
@@ -207,14 +228,6 @@ export function OrgManageView({
             </dd>
           </div>
         </dl>
-        <div className="form-actions">
-          <Link href={orgPath(orgSid, "org")} className="btn-ghost" data-testid="org-manage-back-hub">
-            Back to hub
-          </Link>
-          <Link href={paths.org} className="btn-ghost" data-testid="org-manage-back-search">
-            Org search
-          </Link>
-        </div>
       </Panel>
 
       <Panel
@@ -223,7 +236,7 @@ export function OrgManageView({
         description="Initialize loads the public RSI roster and rank defaults for this org."
         narrow
       >
-        {!configured && canEdit ? (
+        {!configured && canInit ? (
           <button
             type="button"
             className="btn-primary"
@@ -238,7 +251,7 @@ export function OrgManageView({
             {pending ? "Working…" : `Initialize ${orgSid}`}
           </button>
         ) : !configured ? (
-          <p className="form-hint">Only the highest two ranks (or the app owner) can initialize.</p>
+          <p className="form-hint">Any public member of this organisation can initialize it.</p>
         ) : (
           <p className="form-hint" data-testid="org-manage-ready">
             {orgSid} is set up. Edit ranks and locations below.
@@ -316,6 +329,7 @@ export function OrgManageView({
           <RankPermissionsEditor
             orgSid={orgSid}
             ranks={rankRows}
+            rankLevels={rankLevels}
             canEdit={canEdit}
             pending={pending}
             onSave={(ranks) => {

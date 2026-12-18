@@ -258,8 +258,8 @@ function RsiHandleForm({
 }
 
 /**
- * Orgs panel for `/profile`: selector + Set as default, list, last check, Recheck.
- * No Init / rank permissions here — those live on `/org` and `/{ORG}`.
+ * Orgs panel for `/profile`: selector + Set as default, list, Init for any
+ * member of an unset org, last check, Recheck. Rank editing stays on manage.
  */
 function ProfileOrgsSection({
   account,
@@ -284,6 +284,7 @@ function ProfileOrgsSection({
 
   const orgs = account.orgs ?? [];
   const dirty = draftSid.toUpperCase() !== savedSid.toUpperCase();
+  const unsetCount = orgs.filter((org) => !org.configured).length;
 
   return (
     <div className="account-block" data-testid="handle-verified">
@@ -322,6 +323,12 @@ function ProfileOrgsSection({
         </button>
       </div>
 
+      {unsetCount > 0 ? (
+        <p className="form-hint" data-testid="profile-org-init-hint">
+          Any member can initialize an organisation that is not set up yet.
+        </p>
+      ) : null}
+
       <div className="account-orgs" data-testid="account-org-list">
         {orgs.length === 0 ? (
           <p className="form-hint" data-testid="account-orgs-empty">
@@ -338,33 +345,50 @@ function ProfileOrgsSection({
               return (
                 <li
                   key={org.sid}
-                  className={org.configured ? "account-org" : "account-org account-org-muted"}
+                  className="account-org"
                   data-configured={org.configured ? "true" : "false"}
                   data-selected={selected ? "true" : "false"}
                   data-testid={`account-org-${org.sid}`}
                 >
-                  <Link
-                    href={orgPath(org.sid, "org")}
-                    className="account-org-link"
-                    data-testid={`account-org-link-${org.sid}`}
-                  >
-                    <span className="account-org-name">
-                      {org.name ?? org.sid}
-                      {org.main ? <span className="badge">Main</span> : null}
-                      {selected ? <span className="badge badge-accent">Default</span> : null}
-                      {org.configured ? (
-                        <span className="badge badge-accent">Set up</span>
-                      ) : (
-                        <span className="badge">Not set up</span>
-                      )}
-                    </span>
-                    <span className="account-org-meta">
-                      <span className="account-org-sid">{org.sid}</span>
-                      {org.rank ? (
-                        <RankDisplay rank={org.rank} className="account-org-rank" />
-                      ) : null}
-                    </span>
-                  </Link>
+                  <div className="account-org-row">
+                    <Link
+                      href={orgPath(org.sid, "org")}
+                      className="account-org-link"
+                      data-testid={`account-org-link-${org.sid}`}
+                    >
+                      <span className="account-org-name">
+                        {org.name ?? org.sid}
+                        {org.main ? <span className="badge">Main</span> : null}
+                        {selected ? <span className="badge badge-accent">Default</span> : null}
+                        {org.configured ? (
+                          <span className="badge badge-accent">Set up</span>
+                        ) : (
+                          <span className="badge">Not set up</span>
+                        )}
+                      </span>
+                      <span className="account-org-meta">
+                        <span className="account-org-sid">{org.sid}</span>
+                        {org.rank ? (
+                          <RankDisplay rank={org.rank} className="account-org-rank" />
+                        ) : null}
+                      </span>
+                    </Link>
+                    {!org.configured ? (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        data-testid={`init-org-${org.sid}`}
+                        disabled={pending}
+                        onClick={() => {
+                          const data = new FormData();
+                          data.set("orgSid", org.sid);
+                          run(() => initOrgAction(data));
+                        }}
+                      >
+                        {pending ? "Working…" : "Initialize"}
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}
@@ -548,7 +572,7 @@ export function HandleSection({
       </dl>
 
       <div className="form-actions">
-        {orgSid && !selectedInitialized && account.canManageRanks ? (
+        {orgSid && !selectedInitialized ? (
           <button
             type="button"
             className="btn-primary"

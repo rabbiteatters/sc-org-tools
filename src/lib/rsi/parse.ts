@@ -80,6 +80,27 @@ const ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: " ",
+  // RSI rank / org copy often uses Latin-1 named entities.
+  eacute: "é",
+  Eacute: "É",
+  egrave: "è",
+  Egrave: "È",
+  ecirc: "ê",
+  aacute: "á",
+  agrave: "à",
+  acirc: "â",
+  ccedil: "ç",
+  Ccedil: "Ç",
+  iacute: "í",
+  igrave: "ì",
+  oacute: "ó",
+  ograve: "ò",
+  uacute: "ú",
+  ugrave: "ù",
+  uuml: "ü",
+  ouml: "ö",
+  auml: "ä",
+  szlig: "ß",
 };
 
 export function decodeEntities(text: string): string {
@@ -227,6 +248,58 @@ export function parseOrgMembers(html: string): RsiOrgMember[] {
     });
   }
   return members;
+}
+
+/**
+ * One defined org rank from `/orgs/{SID}/members` filter radios.
+ * Includes titles with zero public members (they never appear on roster cards).
+ */
+export type RsiOrgRank = {
+  name: string;
+  /** RSI filter `value` (1 = highest / most stars). */
+  index: number;
+  /**
+   * Star level 0–5. RSI setRank uses `width% = 20 * (6 - rankIndex)`,
+   * so level = clamp(6 - index, 0, 5).
+   */
+  level: number;
+};
+
+/** RSI members UI: filter index 1 → 5 stars, 6 → 0 stars. */
+export function rankLevelFromFilterIndex(index: number): number {
+  if (!Number.isFinite(index)) return 0;
+  return Math.max(0, Math.min(5, 6 - Math.round(index)));
+}
+
+/**
+ * Parses the Rank filter on `/orgs/{SID}/members` — the public rank catalog
+ * (every title the org defined, empty ranks included).
+ */
+export function parseOrgRankCatalog(html: string): RsiOrgRank[] {
+  const section =
+    html.match(
+      /<div class="filter-members\s+filter-rank">([\s\S]*?)(?:<div class="filter-members\s+filter-(?:role|membership)">|$)/i,
+    )?.[1] ?? "";
+  if (!section) return [];
+
+  const ranks: RsiOrgRank[] = [];
+  const seen = new Set<string>();
+  for (const match of section.matchAll(
+    /<input\b[^>]*\bname="rank"[^>]*\bvalue="(\d+)"[^>]*>\s*<span>([\s\S]*?)<\/span>/gi,
+  )) {
+    const index = Number(match[1]);
+    const name = htmlToText(match[2] || "").trim();
+    if (!name || !Number.isFinite(index) || index < 1) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ranks.push({
+      name,
+      index,
+      level: rankLevelFromFilterIndex(index),
+    });
+  }
+  return ranks.sort((a, b) => a.index - b.index || a.name.localeCompare(b.name));
 }
 
 /** Public organisation profile page (`/orgs/{SID}`). */

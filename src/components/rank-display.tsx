@@ -1,4 +1,4 @@
-import { rankStarCount } from "@/lib/auth/org-permissions";
+import { rankNameKey, rankStarCount } from "@/lib/auth/org-permissions";
 
 function RankStar({ filled }: { filled: boolean }) {
   return (
@@ -16,6 +16,9 @@ function RankStar({ filled }: { filled: boolean }) {
     </svg>
   );
 }
+
+/** Always five slots so star columns (and the following name) stay aligned. */
+const RANK_STAR_SLOTS = 5;
 
 /** Rank name with RSI-style star icons (filled count from RSI level when known). */
 export function RankDisplay({
@@ -47,19 +50,20 @@ export function RankDisplay({
     );
   }
 
+  const key = rankNameKey(label);
   const fromProp =
     typeof rankLevel === "number" && Number.isFinite(rankLevel)
       ? Math.max(0, Math.min(5, Math.round(rankLevel)))
       : null;
+  const fromMap =
+    fromProp == null && Object.prototype.hasOwnProperty.call(rankLevels, key)
+      ? rankLevels[key]
+      : null;
   const filled =
-    fromProp ?? rankStarCount(label, allRanks, rankLevels);
-  const hasRsiLevel =
-    fromProp != null ||
-    Object.prototype.hasOwnProperty.call(rankLevels, label.toLowerCase());
-  // RSI always draws five star slots; heuristic fallback keeps a tighter row.
-  const total = hasRsiLevel
-    ? 5
-    : Math.max(filled, Math.min(5, allRanks.length || filled));
+    fromProp ??
+    (typeof fromMap === "number" && Number.isFinite(fromMap)
+      ? Math.max(0, Math.min(5, Math.round(fromMap)))
+      : rankStarCount(label, allRanks, rankLevels));
 
   return (
     <span
@@ -69,7 +73,7 @@ export function RankDisplay({
       title={label}
     >
       <span className="rank-stars" aria-hidden="true">
-        {Array.from({ length: total }, (_, index) => (
+        {Array.from({ length: RANK_STAR_SLOTS }, (_, index) => (
           <RankStar key={index} filled={index < filled} />
         ))}
       </span>

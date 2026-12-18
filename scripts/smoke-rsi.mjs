@@ -13,9 +13,11 @@ import {
   looksBlocked,
   parseOrgMembers,
   parseOrgPage,
+  parseOrgRankCatalog,
   parseOrganizations,
   parseProfile,
   parseRankStarLevel,
+  rankLevelFromFilterIndex,
 } from "../src/lib/rsi/parse.ts";
 import { createSessionToken, readSessionToken } from "../src/lib/auth/token.ts";
 import { APP_OWNER_DISCORD_ID, isAppOwner } from "../src/lib/auth/app-owner.ts";
@@ -23,6 +25,7 @@ import {
   defaultPermissionsForRank,
   isLeaderRankName,
   isTopTwoOrgRank,
+  mergeRankPermissionRows,
   rankLevelsFromMembers,
   rankStarCount,
   sortRanksByHierarchy,
@@ -164,6 +167,61 @@ assert.equal(parseProfile("<html>Not a profile</html>").handle, null);
   ]);
 }
 
+// Members-page rank filter catalogs every title (including empty ranks).
+{
+  assert.equal(rankLevelFromFilterIndex(1), 5);
+  assert.equal(rankLevelFromFilterIndex(6), 0);
+  const catalogHtml = `
+    <div class="filter-members filter-rank">
+      <div class="inner clearfix">
+        <label class="radio rank">
+          <input type="radio" class="js-rank js-form-data" name="rank" value="1">
+          <span>Wildcard</span>
+        </label>
+        <label class="radio rank">
+          <input type="radio" class="js-rank js-form-data" name="rank" value="4">
+          <span>Recruit</span>
+        </label>
+        <label class="radio rank">
+          <input type="radio" class="js-rank js-form-data" name="rank" value="5">
+          <span>Ghost&nbsp;Seat</span>
+        </label>
+      </div>
+    </div>
+    <div class="filter-members filter-role"></div>`;
+  const catalog = parseOrgRankCatalog(catalogHtml);
+  assert.deepEqual(
+    catalog.map((row) => [row.name, row.index, row.level]),
+    [
+      ["Wildcard", 1, 5],
+      ["Recruit", 4, 2],
+      ["Ghost Seat", 5, 1],
+    ],
+  );
+  const merged = mergeRankPermissionRows(
+    [{ rank: "Recruit", ...defaultPermissionsForRank("Recruit") }],
+    catalog.map((row) => ({ name: row.name, level: row.level })),
+  );
+  assert.deepEqual(
+    merged.rows.map((row) => row.rank),
+    ["Wildcard", "Recruit", "Ghost Seat"],
+  );
+  assert.equal(merged.rankLevels.wildcard, 5);
+  assert.equal(merged.rankLevels.recruit, 2);
+  assert.equal(merged.rankLevels["ghost seat"], 1);
+  assert.equal(rankStarCount("Wildcard", merged.rows.map((r) => r.rank), merged.rankLevels), 5);
+  assert.equal(rankStarCount("Recruit", merged.rows.map((r) => r.rank), merged.rankLevels), 2);
+  // Entity-encoded saved titles still match the live catalog spelling.
+  const encoded = mergeRankPermissionRows(
+    [{ rank: "Affili&eacute;", ...defaultPermissionsForRank("Affilié"), canManageRanks: true }],
+    [{ name: "Affilié", level: 1 }],
+  );
+  assert.equal(encoded.rows.length, 1);
+  assert.equal(encoded.rows[0].rank, "Affilié");
+  assert.equal(encoded.rows[0].canManageRanks, true);
+  assert.equal(encoded.rankLevels["affilié"], 1);
+}
+
 assert.ok(HANDLE_PATTERN.test("Pilot_One") && HANDLE_PATTERN.test("a-b"));
 assert.ok(!HANDLE_PATTERN.test("ab") && !HANDLE_PATTERN.test("bad handle") && !HANDLE_PATTERN.test("../x"));
 assert.ok(looksBlocked("<title>Just a moment...</title>"));
@@ -211,7 +269,7 @@ assert.equal(rankStarCount("Director"), 5);
 assert.equal(isAppOwner(APP_OWNER_DISCORD_ID), true);
 assert.equal(isAppOwner("0"), false);
 
-// Migrations through 015 on PGlite (idempotent re-apply of auth/visibility).
+// Migrations through 016 on PGlite (idempotent re-apply of auth/visibility/ranks).
 {
   const { readdir } = await import("node:fs/promises");
   const db = new PGlite();
@@ -223,6 +281,7 @@ assert.equal(isAppOwner("0"), false);
   await db.exec(await readFile("migrations/013_org_select_and_ranks.sql", "utf8"));
   await db.exec(await readFile("migrations/014_entry_visibility.sql", "utf8"));
   await db.exec(await readFile("migrations/015_org_locations.sql", "utf8"));
+  await db.exec(await readFile("migrations/016_rank_level.sql", "utf8"));
   const insert = (id, discord, handle, verified = false) =>
     db.query(
       `insert into member_accounts (id, discord_id, discord_username, rsi_handle, handle_verified_at)
@@ -263,13 +322,16 @@ assert.equal(isAppOwner("0"), false);
   );
   await db.query(
     `insert into app_org_rank_permissions
-       (org_sid, rank, can_manage_storage, can_manage_crafts, can_manage_rep, can_view_members, can_manage_ranks)
-     values ('TESTORG', 'Captain', true, true, true, true, false)`,
+       (org_sid, rank, rank_level, can_manage_storage, can_manage_crafts, can_manage_rep, can_view_members, can_manage_ranks)
+     values ('TESTORG', 'Captain', 4, true, true, true, true, false)`,
   );
   const perms = (
-    await db.query(`select can_manage_ranks from app_org_rank_permissions where org_sid = 'TESTORG'`)
+    await db.query(
+      `select can_manage_ranks, rank_level from app_org_rank_permissions where org_sid = 'TESTORG'`,
+    )
   ).rows[0];
   assert.equal(perms.can_manage_ranks, false);
+  assert.equal(perms.rank_level, 4);
   await db.query(
     `insert into mining_entries (id, material_name, quantity, quality, owner_discord_id, visibility, shared_org_sids)
      values ('m1', 'Quantanium', 1, 50, 'd1', 'shared', array['TESTORG'])`,

@@ -6,14 +6,18 @@ import {
   looksBlocked,
   parseOrgMembers,
   parseOrgPage,
+  parseOrgRankCatalog,
   parseOrganizations,
   parseProfile,
   type RsiMainOrg,
   type RsiOrgMember,
   type RsiOrgMembership,
   type RsiOrgPage,
+  type RsiOrgRank,
   type RsiProfile,
 } from "./parse";
+
+export type { RsiOrgRank } from "./parse";
 
 export { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 
@@ -82,11 +86,17 @@ function remember<T>(
 
 type RawResponse =
   | { ok: true; status: number; text: string }
-  | { ok: false; failure: RsiFailure };
+  | { ok: false; failure: RsiFailure; retryAfterSeconds?: number };
 
 async function rsiRequest(path: string, init?: RequestInit): Promise<RawResponse> {
   const limit = takeToken("rsi:global", GLOBAL_LIMIT.max, GLOBAL_LIMIT.windowMs);
-  if (!limit.ok) return { ok: false, failure: "rate_limited" };
+  if (!limit.ok) {
+    return {
+      ok: false,
+      failure: "rate_limited",
+      retryAfterSeconds: limit.retryAfterSeconds,
+    };
+  }
   try {
     const response = await fetch(`${baseUrl()}${path}`, {
       ...init,
@@ -155,23 +165,40 @@ type OrgMembersPage = {
   totalRows: number | null;
 };
 
+type OrgMembersQuery = {
+  search?: string;
+  page?: number;
+  pagesize?: number;
+  /** RSI rank filter index (1 = highest). */
+  rank?: number;
+  /** `1` = main org, `0` = affiliate. */
+  main_org?: 0 | 1;
+};
+
 async function fetchOrgMembersPage(
   sid: string,
-  options: { search?: string; page?: number; pagesize?: number },
+  options: OrgMembersQuery = {},
 ): Promise<RsiResult<OrgMembersPage>> {
   const page = options.page ?? 1;
   const pagesize = options.pagesize ?? 32;
+  const payload: Record<string, string | number> = {
+    symbol: sid,
+    search: options.search ?? "",
+    pagesize,
+    page,
+  };
+  if (typeof options.rank === "number") payload.rank = options.rank;
+  if (options.main_org === 0 || options.main_org === 1) {
+    payload.main_org = options.main_org;
+  }
   const response = await rsiRequest("/api/orgs/getOrgMembers", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      symbol: sid,
-      search: options.search ?? "",
-      pagesize,
-      page,
-    }),
+    body: JSON.stringify(payload),
   });
-  if (!response.ok) return fail(response.failure);
+  if (!response.ok) {
+    return fail(response.failure, response.retryAfterSeconds);
+  }
   let body: {
     success?: number;
     data?: { html?: string; totalrows?: number } | null;
@@ -254,6 +281,40 @@ export async function fetchOrgPage(
   return result;
 }
 
+const rankCatalogCache = new Map<string, Cached<RsiOrgRank[]>>();
+
+/**
+ * Public rank catalog from `/orgs/{SID}/members` (includes empty ranks).
+ * Star levels come from RSI filter indices (1 = five stars … 6 = zero).
+ */
+export async function fetchOrgRankCatalog(
+  sid: string,
+  options: { fresh?: boolean } = {},
+): Promise<RsiResult<RsiOrgRank[]>> {
+  if (!SID_PATTERN.test(sid)) return fail("not_found");
+  const key = sid.toUpperCase();
+  const hit = rankCatalogCache.get(key);
+  if (!options.fresh && hit && hit.expires > Date.now()) return hit.value;
+
+  const response = await rsiRequest(`/orgs/${encodeURIComponent(key)}/members`);
+  if (!response.ok) {
+    const result = fail<RsiOrgRank[]>(response.failure);
+    remember(rankCatalogCache, key, result);
+    return result;
+  }
+  const ranks = parseOrgRankCatalog(response.text);
+  if (ranks.length === 0) {
+    // Page loaded but filter markup missing — treat as unavailable so callers
+    // can fall back to member-derived ranks instead of wiping the catalog.
+    const result = fail<RsiOrgRank[]>("unavailable");
+    remember(rankCatalogCache, key, result);
+    return result;
+  }
+  const result: RsiResult<RsiOrgRank[]> = { ok: true, value: ranks };
+  remember(rankCatalogCache, key, result);
+  return result;
+}
+
 /**
  * Best-effort RSI org logos for a set of SIDs (uses the org-page cache).
  * Missing / failed lookups are omitted — callers should fall back to initials.
@@ -313,35 +374,178 @@ export async function fetchOrgMembersPreview(
 
 /** RSI getOrgMembers is fixed at 32 rows per page (pagesize>32 is ignored). */
 const ORG_MEMBERS_PAGE_SIZE = 32;
-/** Safety ceiling (~64k rows). Stop earlier via short/empty page or totalrows. */
-const ORG_MEMBERS_MAX_PAGES = 2000;
+/**
+ * RSI hard-caps unfiltered (and many filtered) lists at page 400.
+ * Page 401+ returns success with empty html / totalrows 0 — max 12 800 rows
+ * per query. Larger orgs need main/affiliate × rank (± search) sharding.
+ */
+const ORG_MEMBERS_MAX_PAGE = 400;
+const ORG_MEMBERS_PAGE_CAP = ORG_MEMBERS_PAGE_SIZE * ORG_MEMBERS_MAX_PAGE;
+/** Pause between roster pages so the global RSI limiter (40/min) can breathe. */
+const ORG_MEMBERS_PAGE_GAP_MS = 50;
+/** Search characters used to split oversized rank buckets (skip `0` — RSI treats it like empty). */
+const ORG_MEMBERS_SEARCH_SHARDS = "abcdefghijklmnopqrstuvwxyz123456789-_";
 
-async function scrapeAllOrgMemberPages(
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchOrgMembersPageWithRetry(
   sid: string,
-): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  options: OrgMembersQuery,
+  attempts = 4,
+): Promise<RsiResult<OrgMembersPage>> {
+  let last: RsiResult<OrgMembersPage> | null = null;
+  for (let i = 0; i < attempts; i++) {
+    const result = await fetchOrgMembersPage(sid, options);
+    last = result;
+    if (result.ok) return result;
+    if (result.failure !== "rate_limited") return result;
+    const waitMs = Math.max(1_000, (result.retryAfterSeconds ?? 2) * 1_000);
+    await sleep(waitMs);
+  }
+  return last ?? fail("rate_limited");
+}
+
+/**
+ * Page one RSI query until short/empty page, totalrows, or the page-400 cap.
+ * Does not silently treat a capped truncated result as complete.
+ */
+async function scrapeOrgMembersQuery(
+  sid: string,
+  query: Omit<OrgMembersQuery, "page" | "pagesize"> = {},
+): Promise<
+  RsiResult<{ members: RsiOrgMember[]; totalRows: number | null; capped: boolean }>
+> {
   const all: RsiOrgMember[] = [];
   let totalRows: number | null = null;
-  let page = 1;
-  for (;;) {
-    const result = await fetchOrgMembersPage(sid, {
-      search: "",
+  let capped = false;
+  for (let page = 1; page <= ORG_MEMBERS_MAX_PAGE; page++) {
+    if (page > 1) await sleep(ORG_MEMBERS_PAGE_GAP_MS);
+    const result = await fetchOrgMembersPageWithRetry(sid, {
+      ...query,
       page,
       pagesize: ORG_MEMBERS_PAGE_SIZE,
     });
     if (!result.ok) {
       if (page === 1) return fail(result.failure);
+      // Mid-scrape failure: return what we have and mark incomplete via capped.
+      capped = true;
       break;
     }
     if (totalRows == null) totalRows = result.value.totalRows;
-    // Past the last page RSI still returns success with empty html.
     if (result.value.members.length === 0) break;
     all.push(...result.value.members);
     if (result.value.members.length < ORG_MEMBERS_PAGE_SIZE) break;
     if (totalRows !== null && all.length >= totalRows) break;
-    page += 1;
-    if (page > ORG_MEMBERS_MAX_PAGES) break;
+    if (page === ORG_MEMBERS_MAX_PAGE) {
+      // Hit RSI's hard page ceiling with more rows expected.
+      if (totalRows === null || all.length < totalRows) capped = true;
+    }
   }
-  return { ok: true, value: { members: all, totalRows } };
+  return { ok: true, value: { members: all, totalRows, capped } };
+}
+
+function mergeMembers(into: Map<string, RsiOrgMember>, batch: RsiOrgMember[]): void {
+  for (const member of batch) {
+    const nick = member.nick.trim().toLowerCase();
+    if (nick) {
+      if (!into.has(`nick:${nick}`)) into.set(`nick:${nick}`, member);
+      continue;
+    }
+    // Preserve redacted slots (no stable id) — append uniquely.
+    into.set(`hidden:${into.size}:${member.visibility}`, member);
+  }
+}
+
+/**
+ * When a single query exceeds the page-400 cap, shard by membership × rank,
+ * then by search character for any bucket that is still too large.
+ */
+async function scrapeOrgMembersSharded(
+  sid: string,
+  expectedTotal: number | null,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  const catalog = await fetchOrgRankCatalog(sid, { fresh: false });
+  const rankIndexes = catalog.ok
+    ? catalog.value.map((rank) => rank.index)
+    : [1, 2, 3, 4, 5, 6];
+  const merged = new Map<string, RsiOrgMember>();
+
+  for (const main_org of [1, 0] as const) {
+    for (const rank of rankIndexes) {
+      const probe = await fetchOrgMembersPageWithRetry(sid, {
+        main_org,
+        rank,
+        page: 1,
+        pagesize: ORG_MEMBERS_PAGE_SIZE,
+      });
+      if (!probe.ok) continue;
+      const bucketTotal = probe.value.totalRows ?? 0;
+      if (bucketTotal === 0 && probe.value.members.length === 0) continue;
+
+      if (bucketTotal <= ORG_MEMBERS_PAGE_CAP) {
+        const scraped = await scrapeOrgMembersQuery(sid, { main_org, rank });
+        if (scraped.ok) mergeMembers(merged, scraped.value.members);
+        continue;
+      }
+
+      // Oversized bucket (e.g. Main Cadets on huge orgs): letter/search shards.
+      for (const ch of ORG_MEMBERS_SEARCH_SHARDS) {
+        const shardProbe = await fetchOrgMembersPageWithRetry(sid, {
+          main_org,
+          rank,
+          search: ch,
+          page: 1,
+          pagesize: ORG_MEMBERS_PAGE_SIZE,
+        });
+        if (!shardProbe.ok) continue;
+        const shardTotal = shardProbe.value.totalRows ?? 0;
+        // Skip useless shards that RSI treats like an empty search.
+        if (shardTotal >= bucketTotal) continue;
+        if (shardTotal === 0 && shardProbe.value.members.length === 0) continue;
+        const scraped = await scrapeOrgMembersQuery(sid, {
+          main_org,
+          rank,
+          search: ch,
+        });
+        if (scraped.ok) mergeMembers(merged, scraped.value.members);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      members: [...merged.values()],
+      totalRows: expectedTotal,
+    },
+  };
+}
+
+async function scrapeAllOrgMemberPages(
+  sid: string,
+): Promise<RsiResult<{ members: RsiOrgMember[]; totalRows: number | null }>> {
+  const first = await scrapeOrgMembersQuery(sid, { search: "" });
+  if (!first.ok) return first;
+
+  const { members, totalRows, capped } = first.value;
+  const needsShard =
+    capped ||
+    (totalRows !== null && members.length < totalRows && members.length >= ORG_MEMBERS_PAGE_CAP);
+
+  if (!needsShard) {
+    return { ok: true, value: { members, totalRows } };
+  }
+
+  const sharded = await scrapeOrgMembersSharded(sid, totalRows);
+  if (!sharded.ok) {
+    // Fall back to whatever the capped unfiltered scrape got.
+    return { ok: true, value: { members, totalRows } };
+  }
+  // Prefer the larger of the two sets (sharded should win).
+  if (sharded.value.members.length >= members.length) return sharded;
+  return { ok: true, value: { members, totalRows } };
 }
 
 /**
@@ -488,7 +692,7 @@ type OrgHubCacheEntry = {
 };
 
 /** Bump when hub roster scrape semantics change so stale partial caches are dropped. */
-const ORG_HUB_CACHE_VERSION = 2;
+const ORG_HUB_CACHE_VERSION = 3;
 const orgHubCache = new Map<string, OrgHubCacheEntry>();
 
 function orgHubCacheKey(sid: string): string {
