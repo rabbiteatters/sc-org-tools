@@ -31,9 +31,10 @@ git clean -fd -e .env.production.local -e data -e node_modules -e .next
 
 export NEXT_PUBLIC_BASE_PATH=/beta
 export NEXT_PUBLIC_CHANNEL=beta
-export NODE_ENV=production
-
+# npm ci must run with NODE_ENV unset/development so devDependencies
+# (Tailwind, etc.) install; production mode omits them and next build fails.
 npm ci
+export NODE_ENV=production
 npm run build
 
 if systemctl is-enabled --quiet "$SERVICE" 2>/dev/null || systemctl cat "$SERVICE" >/dev/null 2>&1; then
