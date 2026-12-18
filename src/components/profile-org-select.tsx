@@ -21,7 +21,6 @@ function OrgOptionBody({
         {org.name ?? org.sid}
         {org.main ? <span className="badge">Main</span> : null}
         {isDefault ? <span className="badge badge-accent">Default</span> : null}
-        {org.configured ? null : <span className="badge">Not set up</span>}
       </span>
       <RankDisplay
         rank={org.rank}
