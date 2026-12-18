@@ -15,6 +15,18 @@ export const metadata: Metadata = {
   title: "SC Org Tools",
   description:
     "Star Citizen organization tools. Track mined material quality, quantity, and haul sessions.",
+  // File conventions also emit favicon.ico / icon.png / apple-icon.png from src/app/.
+  // Explicit icons cover PWA/manifest sizes served from public/.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/site.webmanifest",
 };
 
 const themeBootScript = `(function(){try{var t=localStorage.getItem('sc-org-theme');var m=t==='light'?'light':'dark';var r=document.documentElement;r.dataset.theme=m;r.style.colorScheme=m;var meta=document.querySelector('meta[name="color-scheme"]');if(meta)meta.setAttribute('content',m==='dark'?'dark light':'light dark');}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.style.colorScheme='dark';}})();`;
