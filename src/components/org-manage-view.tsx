@@ -10,12 +10,15 @@ import {
 } from "@/app/account-actions";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
+import { OrgHomeManagePanel } from "@/components/org-home-manage";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountView } from "@/lib/auth/account-types";
+import type { OrgAnnouncement } from "@/lib/auth/org-announcements";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { orgManagePath, orgPath, paths } from "@/lib/app-paths";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
+import type { HomeLayout } from "@/lib/home-widgets";
 import { REFINERIES } from "@/lib/refinery";
 import { useRouter } from "@/lib/use-router";
 
@@ -156,8 +159,11 @@ export function OrgManageView({
   defaultRefineryLocation,
   locations,
   canEdit,
+  canEditHomepage = false,
   canInit = false,
   rankLevels = {},
+  homeLayout,
+  announcements = [],
 }: {
   orgSid: string;
   orgName: string | null;
@@ -167,9 +173,13 @@ export function OrgManageView({
   defaultRefineryLocation: string | null;
   locations: LocationOption[];
   canEdit: boolean;
+  /** Homepage default + announcements (ranks 4–5 stars / top-two / owner). */
+  canEditHomepage?: boolean;
   /** First-time setup — any public member of this org. */
   canInit?: boolean;
   rankLevels?: Record<string, number>;
+  homeLayout: HomeLayout;
+  announcements?: OrgAnnouncement[];
 }) {
   const { pending, message, run } = useManageAction();
   const [home, setHome] = useState(homeLocation ?? "");
@@ -188,7 +198,7 @@ export function OrgManageView({
       <SiteNav active="org" />
       <PageHeader
         title={`Manage ${title}`}
-        description={`Organisation settings for ${orgSid} only — ranks, home, and default refinery.`}
+        description={`Organisation settings for ${orgSid} only — ranks, locations, homepage, and announcements.`}
         backHref={paths.org}
         backTestId="org-manage-back"
         actions={
@@ -338,6 +348,22 @@ export function OrgManageView({
               data.set("ranks", JSON.stringify(ranks));
               run(() => saveRankPermissionsAction(data));
             }}
+          />
+        </Panel>
+      ) : null}
+
+      {configured ? (
+        <Panel
+          headingId="org-manage-homepage"
+          title="Homepage"
+          description="Default widget layout and announcements for this org’s home."
+          narrow
+        >
+          <OrgHomeManagePanel
+            orgSid={orgSid}
+            canEdit={canEditHomepage}
+            initialLayout={homeLayout}
+            announcements={announcements}
           />
         </Panel>
       ) : null}
