@@ -300,26 +300,7 @@ function ProfileOrgsSection({
 
   return (
     <div className="account-block profile-orgs" data-testid="handle-verified">
-      <div
-        className={
-          draftNeedsInit ? "profile-org-select-row has-init" : "profile-org-select-row"
-        }
-      >
-        {draftNeedsInit && draftOrg ? (
-          <button
-            type="button"
-            className="btn-primary profile-org-init"
-            data-testid={`init-org-${draftOrg.sid}`}
-            disabled={pending}
-            onClick={() => {
-              const data = new FormData();
-              data.set("orgSid", draftOrg.sid);
-              run(() => initOrgAction(data));
-            }}
-          >
-            {pending ? "Working…" : "Initialize"}
-          </button>
-        ) : null}
+      <div className="profile-org-select-row">
         <ProfileOrgSelect
           value={draftSid}
           orgs={orgs}
@@ -331,6 +312,21 @@ function ProfileOrgsSection({
           className="profile-org-toolbar"
           data-testid={draftOrg ? "profile-org-selected" : "profile-org-none"}
         >
+          {draftNeedsInit && draftOrg ? (
+            <button
+              type="button"
+              className="btn-primary profile-org-init"
+              data-testid={`init-org-${draftOrg.sid}`}
+              disabled={pending}
+              onClick={() => {
+                const data = new FormData();
+                data.set("orgSid", draftOrg.sid);
+                run(() => initOrgAction(data));
+              }}
+            >
+              {pending ? "Working…" : "Initialize"}
+            </button>
+          ) : null}
           {draftOrg ? (
             <Link
               href={orgPath(draftOrg.sid, "org")}
