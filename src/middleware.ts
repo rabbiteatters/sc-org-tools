@@ -15,7 +15,10 @@ export function middleware(request: NextRequest) {
   if (inviteParam) {
     const code = normalizeBetaCode(inviteParam);
     if (code.length >= 6) {
-      url.pathname = `/invite/${encodeURIComponent(code)}`;
+      const base = url.pathname === "/beta" || url.pathname.startsWith("/beta/")
+        ? "/beta"
+        : "";
+      url.pathname = `${base}/invite/${encodeURIComponent(code)}`;
       url.searchParams.delete("invite");
       url.searchParams.delete("code");
       return NextResponse.redirect(url);
@@ -34,6 +37,8 @@ export const config = {
     /*
      * Skip Next internals and static assets. Invite + gate need every app route.
      */
+    "/",
+    "/beta",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

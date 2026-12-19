@@ -1,12 +1,23 @@
 import { readdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import pg from "pg";
+import { loadEnvFile, sharedDatabaseUrl } from "./shared-identity-url.mjs";
+
+for (const file of [
+  ".env.production.local",
+  ".env.local",
+  ".env.production",
+  ".env",
+]) {
+  loadEnvFile(resolve(file));
+}
 
 const files = (await readdir("migrations").catch(() => []))
   .filter((f) => f.endsWith(".sql"))
   .sort();
 
 const slotUrl = process.env.DATABASE_URL?.trim() ?? "";
-const sharedUrl = process.env.SHARED_DATABASE_URL?.trim() ?? "";
+const sharedUrl = sharedDatabaseUrl();
 
 /** @type {{ name: string, connect: string }[]} */
 const targets = [];

@@ -6,14 +6,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  readEnvFileValue,
+  sharedDatabaseUrl,
+} from "./shared-identity-url.mjs";
 
 const dbSrc = readFileSync(resolve("src/lib/db.ts"), "utf8");
 assert.match(dbSrc, /export async function sharedSql/);
-assert.match(dbSrc, /SHARED_DATABASE_URL/);
+assert.match(dbSrc, /sharedDatabaseUrl/);
 assert.match(dbSrc, /SHARED_PGLITE_DATA_DIR/);
+const identitySrc = readFileSync(resolve("src/lib/shared-identity-url.ts"), "utf8");
+assert.match(identitySrc, /SHARED_DATABASE_URL/);
+assert.match(identitySrc, /PROD_DATABASE_URL/);
+assert.match(identitySrc, /sc-org-tools/);
 
 for (const file of [
   "src/lib/auth/accounts.ts",
@@ -37,7 +45,8 @@ for (const file of [
 }
 
 const migrate = readFileSync(resolve("scripts/migrate.mjs"), "utf8");
-assert.match(migrate, /SHARED_DATABASE_URL/);
+assert.match(migrate, /sharedDatabaseUrl/);
+assert.match(migrate, /loadEnvFile/);
 
 async function applyMigrations(db) {
   const files = (await readdir("migrations"))
@@ -100,6 +109,38 @@ try {
 } finally {
   await betaSlot.close();
   await rm(root, { recursive: true, force: true });
+}
+
+const envRoot = await mkdtemp(join(tmpdir(), "sc-shared-env-"));
+const prodEnv = join(envRoot, "prod.env");
+await writeFile(
+  prodEnv,
+  "DATABASE_URL=postgres://example/sc_org_tools\n",
+);
+assert.equal(readEnvFileValue(prodEnv, "DATABASE_URL"), "postgres://example/sc_org_tools");
+
+const previous = {
+  NEXT_PUBLIC_CHANNEL: process.env.NEXT_PUBLIC_CHANNEL,
+  SHARED_DATABASE_URL: process.env.SHARED_DATABASE_URL,
+  DATABASE_URL: process.env.DATABASE_URL,
+  PROD_ENV_FILE: process.env.PROD_ENV_FILE,
+  PROD_DATABASE_URL: process.env.PROD_DATABASE_URL,
+};
+try {
+  delete process.env.SHARED_DATABASE_URL;
+  delete process.env.PROD_DATABASE_URL;
+  process.env.NEXT_PUBLIC_CHANNEL = "beta";
+  process.env.DATABASE_URL = "postgres://example/sc_org_tools_beta";
+  process.env.PROD_ENV_FILE = prodEnv;
+  assert.equal(sharedDatabaseUrl(), "postgres://example/sc_org_tools");
+  process.env.SHARED_DATABASE_URL = "postgres://example/explicit";
+  assert.equal(sharedDatabaseUrl(), "postgres://example/explicit");
+} finally {
+  for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  await rm(envRoot, { recursive: true, force: true });
 }
 
 console.log("smoke-shared-identity-db: ok");

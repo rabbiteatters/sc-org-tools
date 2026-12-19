@@ -2,18 +2,9 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { sharedDatabaseUrl } from "./shared-identity-url";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-
-/**
- * Postgres URL for Discord accounts, RSI links, and beta invite/grant tables.
- * Live and beta should point this (or `DATABASE_URL` when this is unset) at the
- * same database so identity stays semi-linked. Slot tool data still uses
- * `DATABASE_URL` / this process's PGlite dir.
- */
-function sharedDatabaseUrl(): string {
-  return process.env.SHARED_DATABASE_URL?.trim() || databaseUrl;
-}
 
 /**
  * On-disk directory for embedded PGlite when `DATABASE_URL` is unset.
@@ -84,8 +75,9 @@ export async function sql<T = Record<string, unknown>>(
 
 /**
  * Shared identity database: `member_accounts`, `beta_invite_codes`,
- * `beta_access_grants`. Falls back to the slot store when no shared URL/dir
- * is set, which keeps a single `npm run dev` process on one database.
+ * `beta_access_grants`. On beta, identity defaults to the prod Postgres so
+ * invite codes and grants match the live site. Falls back to the slot store
+ * when no shared URL/dir is set, which keeps a single `npm run dev` on one DB.
  */
 export async function sharedSql<T = Record<string, unknown>>(
   text: string,
