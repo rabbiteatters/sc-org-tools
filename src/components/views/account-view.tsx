@@ -370,22 +370,44 @@ function ProfileOrgsSection({
 
       <div className="profile-org-checked-row">
         <span className="profile-org-checked-label">Last checked</span>
-        <span className="profile-org-checked-value" data-testid="org-last-checked">
-          {formatWhen(account.orgCheckedAt)}
+        <span className="profile-org-checked-when">
+          <span className="profile-org-checked-value" data-testid="org-last-checked">
+            {formatWhen(account.orgCheckedAt)}
+          </span>
+          <button
+            type="button"
+            className="btn-ghost profile-org-recheck-btn"
+            data-testid="recheck-org"
+            disabled={pending}
+            aria-label={pending ? "Rechecking organisations" : "Recheck organisations"}
+            title={pending ? "Working…" : "Recheck"}
+            onClick={() => {
+              const data = new FormData();
+              if (savedSid) data.set("orgSid", savedSid);
+              run(() => recheckOrgAction(data));
+            }}
+          >
+            <svg
+              className={
+                pending
+                  ? "profile-org-recheck-icon is-pending"
+                  : "profile-org-recheck-icon"
+              }
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
         </span>
-        <button
-          type="button"
-          className="btn-secondary profile-org-recheck-btn"
-          data-testid="recheck-org"
-          disabled={pending}
-          onClick={() => {
-            const data = new FormData();
-            if (savedSid) data.set("orgSid", savedSid);
-            run(() => recheckOrgAction(data));
-          }}
-        >
-          {pending ? "Working…" : "Recheck"}
-        </button>
       </div>
 
       {message ? (
