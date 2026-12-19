@@ -4,8 +4,9 @@ import { BetaAccessDeniedPopup } from "@/components/beta-access-denied-dialog";
 import { BetaAccessUserPanel } from "@/components/beta-access-panel";
 import { PageHeader } from "@/components/page-header";
 import { SiteNav } from "@/components/site-nav";
-import { currentAccount, getAccountState } from "@/lib/auth/accounts";
+import { getAccountState } from "@/lib/auth/accounts";
 import { hasBetaAccess } from "@/lib/auth/beta-access";
+import { currentDiscordId } from "@/lib/auth/session";
 import {
   isBetaAccountPathname,
   isBetaGuestAllowedPathname,
@@ -52,9 +53,10 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
     return children;
   }
 
-  const row = await currentAccount();
-  if (row) {
-    if (await hasBetaAccess(row.discord_id)) return children;
+  const discordId = await currentDiscordId();
+  if (discordId) {
+    // Owner bypass is keyed off the Discord session, not a local grant row.
+    if (await hasBetaAccess(discordId)) return children;
     if (isBetaSignedInExemptPathname(pathname)) return children;
   } else if (isBetaGuestAllowedPathname(pathname)) {
     return children;

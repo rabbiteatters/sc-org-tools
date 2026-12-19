@@ -122,6 +122,16 @@ assert.match(gate, /isBetaAccountPathname/);
 assert.match(gate, /beta-guest-lock/);
 assert.match(gate, /BetaAccessDeniedPopup/);
 assert.match(gate, /x-sc-pathname/);
+assert.match(gate, /currentDiscordId/);
+assert.match(gate, /hasBetaAccess\(discordId\)/);
+
+const sessionSrc = readFileSync(resolve("src/lib/auth/session.ts"), "utf8");
+assert.match(sessionSrc, /PROD_SESSION_COOKIE/);
+assert.match(sessionSrc, /sc_session/);
+assert.match(sessionSrc, /path: "\/"/);
+
+const ownerSrc = readFileSync(resolve("src/lib/auth/app-owner.ts"), "utf8");
+assert.match(ownerSrc, /String\(discordId\) === APP_OWNER_DISCORD_ID/);
 
 const deniedDialog = readFileSync(
   resolve("src/components/beta-access-denied-dialog.tsx"),

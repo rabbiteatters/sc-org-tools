@@ -59,16 +59,33 @@ export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
+  const id = String(discordId);
   const rows = await sharedSql<AccountRow>(
     `select ${COLUMNS} from member_accounts where discord_id = $1`,
-    [discordId],
+    [id],
   );
   return rows[0] ?? null;
 }
 
+/** Keep a signed-in Discord id usable even if the identity row is missing on this slot. */
+async function ensureAccountRow(discordId: string): Promise<AccountRow> {
+  const id = String(discordId);
+  const existing = await getAccountByDiscordId(id);
+  if (existing) return existing;
+  const rows = await sharedSql<AccountRow>(
+    `insert into member_accounts (id, discord_id, discord_username)
+     values ($1, $2, $3)
+     on conflict (discord_id) do update set updated_at = now()
+     returning ${COLUMNS}`,
+    [randomUUID(), id, `discord-${id}`],
+  );
+  return rows[0]!;
+}
+
 export async function currentAccount(): Promise<AccountRow | null> {
   const discordId = await currentDiscordId();
-  return discordId ? getAccountByDiscordId(discordId) : null;
+  if (!discordId) return null;
+  return (await getAccountByDiscordId(discordId)) ?? ensureAccountRow(discordId);
 }
 
 export async function upsertLogin(

@@ -119,7 +119,8 @@ const GRANT_SELECT = `discord_id, invite_code_id, granted_at, expires_at, revoke
 /** Owner always allowed; others need a non-revoked, non-expired grant. */
 export async function hasBetaAccess(discordId: string | null | undefined): Promise<boolean> {
   if (!discordId) return false;
-  if (isAppOwner(discordId)) return true;
+  const id = String(discordId);
+  if (isAppOwner(id)) return true;
   const rows = await sharedSql<GrantRow>(
     `select ${GRANT_SELECT}
      from beta_access_grants
@@ -127,7 +128,7 @@ export async function hasBetaAccess(discordId: string | null | undefined): Promi
        and revoked_at is null
        and (expires_at is null or expires_at > now())
      limit 1`,
-    [discordId],
+    [id],
   );
   return rows.length > 0;
 }
