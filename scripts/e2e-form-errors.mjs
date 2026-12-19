@@ -59,7 +59,7 @@ try {
   await form.getByTestId("lot-quality").first().press("Escape");
   assert((await invalid("[aria-invalid=true]")) === 0, "All red borders clear once fixed");
   await submit.click();
-  await form.getByText(/Entry added/).waitFor({ timeout: 20_000 });
+  await page.getByText(/Entry added/).waitFor({ timeout: 20_000 });
   assert((await dialog.count()) === 0, "No popup when the entry is valid");
 
   if (errors.length) throw new Error(`Page errors: ${errors.join(" | ")}`);

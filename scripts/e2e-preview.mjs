@@ -56,6 +56,31 @@ page.on("request", (request) => {
 });
 page.on("pageerror", (error) => offenders.push(`pageerror: ${error.message}`));
 
+/** Profile Orgs use a custom listbox — open it before reading options. */
+async function openOrgSelect(page) {
+  const trigger = page.getByTestId("org-select");
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+}
+
+async function orgOption(page, sid) {
+  await openOrgSelect(page);
+  const option = page.getByTestId(`account-org-${sid}`);
+  await option.waitFor();
+  return option;
+}
+
+async function orgOptionText(page, sid) {
+  return (await (await orgOption(page, sid)).innerText()) ?? "";
+}
+
+async function selectProfileOrg(page, sid) {
+  await openOrgSelect(page);
+  await page.getByTestId(`account-org-${sid}`).click();
+}
+
 function step(name) {
   console.log(JSON.stringify({ ok: true, step: name }));
 }
@@ -536,6 +561,7 @@ try {
     throw new Error("Nav should show the RSI handle as the account name");
   }
   await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-profile").click();
   await page.getByRole("heading", { name: "Profile", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
@@ -553,19 +579,18 @@ try {
     throw new Error("Profile verified tag should use badge-verified");
   }
   await page.getByTestId("account-org-list").waitFor();
-  await page.getByTestId("account-org-TESTORG").waitFor();
-  await page.getByTestId("account-org-OTHERORG").waitFor();
-  if (!/Test Organization/.test(await page.getByTestId("account-org-TESTORG").innerText())) {
-    throw new Error("Org list should use names from the RSI organizations page");
+  if (!/Test Organization/.test(await orgOptionText(page, "TESTORG"))) {
+    throw new Error("Org dropdown should use names from the RSI organizations page");
   }
-  if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
-    throw new Error("Orgs not set up for the app should be muted");
+  if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be marked not set up");
   }
+  await page.keyboard.press("Escape");
   const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
   if (lastChecked === "never") {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
-  await page.getByTestId("org-select").selectOption("TESTORG");
+  await selectProfileOrg(page, "TESTORG");
   await page.getByTestId("set-default-org").click();
   await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
   if (await page.getByTestId("get-code").count()) {
@@ -580,8 +605,8 @@ try {
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
-  // Cached list should still be present after re-check (same fixture orgs).
-  await page.getByTestId("account-org-TESTORG").waitFor();
+  // Cached dropdown options should still be present after re-check (same fixture orgs).
+  await orgOption(page, "TESTORG");
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

@@ -1,3 +1,4 @@
+import { AppChromeOffset } from "@/components/app-chrome-offset";
 import { buildSha } from "@/lib/build-info";
 import { isBetaChannel } from "@/lib/channel";
 
@@ -22,7 +23,7 @@ const BETA_REPORT_ISSUE_URL =
 
 /**
  * Full-width strip so testers always know they are on the auto-published
- * beta slot, not stable prod. Stable switch lives in the header toggle.
+ * beta slot, not stable prod. Stable/Beta switch lives under Settings.
  */
 export function BetaBanner() {
   if (!isBetaChannel()) return null;
@@ -30,6 +31,7 @@ export function BetaBanner() {
 
   return (
     <div className="beta-banner" role="status" data-testid="beta-banner">
+      <AppChromeOffset />
       <p>
         <strong>Beta</strong> — test build{" "}
         <code className="beta-banner-build" data-testid="beta-banner-build">

@@ -51,7 +51,7 @@ Source of truth: GitHub branch **`beta`**. Push any test tip there (force-with-l
 git clone <repo-url> /path/to/sc-org-tools-beta
 cd /path/to/sc-org-tools-beta
 git checkout -B beta origin/beta   # or publish-beta-tip.sh first
-cp deploy/env.beta.example .env.production.local   # fill secrets; same DATABASE_URL OK
+cp deploy/env.beta.example .env.production.local   # fill secrets; SHARED_DATABASE_URL (or DATABASE_URL) must match prod so accounts + invites stay shared
 export NEXT_PUBLIC_BASE_PATH=/beta NEXT_PUBLIC_CHANNEL=beta
 npm ci && npm run build
 # systemd: sc-org-tools-beta.service + sc-org-tools-beta-refresh.timer
@@ -110,7 +110,7 @@ You do **not** need `config.yml` or a `<uuid>.json` for this path.
 
 ## 4. Database (accounts / RSI verification)
 
-Without `DATABASE_URL`, production uses embedded PGlite on disk (`PGLITE_DATA_DIR`, default `./data/pglite` under the app working directory). That keeps Discord-linked RSI handles across `systemctl restart`. Prefer Postgres + `DATABASE_URL` when you can. Ensure the service user can write the data directory.
+Without `DATABASE_URL`, production uses embedded PGlite on disk (`PGLITE_DATA_DIR`, default `./data/pglite` under the app working directory). That keeps Discord-linked RSI handles across `systemctl restart`. Prefer Postgres. Live and beta share `member_accounts`, `beta_invite_codes`, and `beta_access_grants` through `SHARED_DATABASE_URL` (falls back to `DATABASE_URL`). Sessions stay per slot. Slot tool data can use a different `DATABASE_URL`. Ensure the service user can write the data directory.
 
 ## 5. Smoke test
 

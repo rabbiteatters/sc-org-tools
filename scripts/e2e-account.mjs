@@ -49,7 +49,6 @@ const env = {
   SESSION_SECRET: "e2e-session-secret-e2e-session-secret",
   DISCORD_GUILD_ID: "guild-1",
   ORG_SID: "TESTORG",
-  ORG_RECHECK_COOLDOWN_SECONDS: "8",
   DISCORD_API_BASE: `${mock.url}/api/v10`,
   DISCORD_AUTHORIZE_URL: `${mock.url}/oauth2/authorize`,
   RSI_BASE_URL: mock.url,
@@ -86,6 +85,31 @@ server.stderr.on("data", (chunk) => (serverLog += chunk));
 const browser = await chromium.launch();
 const errors = [];
 let failed = false;
+
+/** Profile Orgs use a custom listbox — open it before reading options. */
+async function openOrgSelect(page) {
+  const trigger = page.getByTestId("org-select");
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+}
+
+async function orgOption(page, sid) {
+  await openOrgSelect(page);
+  const option = page.getByTestId(`account-org-${sid}`);
+  await option.waitFor();
+  return option;
+}
+
+async function orgOptionText(page, sid) {
+  return (await (await orgOption(page, sid)).innerText()) ?? "";
+}
+
+async function selectProfileOrg(page, sid) {
+  await openOrgSelect(page);
+  await page.getByTestId(`account-org-${sid}`).click();
+}
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -230,10 +254,9 @@ try {
     await page.waitForLoadState("load");
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Org list shows rank after verify",
+      /captain/i.test(await orgOptionText(page, "TESTORG")),
+      "Org dropdown shows rank after verify",
     );
     assert(
       /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
@@ -257,17 +280,19 @@ try {
     }
     await page.getByTestId("account-org-list").waitFor();
     assert(
-      (await page.getByTestId("account-org-TESTORG").getAttribute("data-configured")) === "true",
+      (await (await orgOption(page, "TESTORG")).getAttribute("data-configured")) === "true",
       "Configured app org should be active",
     );
     assert(
-      (await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) === "false",
-      "Orgs not set up for the app should be greyed out",
+      (await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) === "false",
+      "Orgs not set up for the app should be marked not set up",
     );
+    // Close listbox after option checks.
+    await page.keyboard.press("Escape");
     await assertLastChecked(page);
     await page.getByTestId("org-select").waitFor();
     assert(
-      (await page.getByTestId("org-select").inputValue()) === "",
+      (await page.getByTestId("org-select").getAttribute("data-value")) === "",
       "Personal mode is the default after verify",
     );
 
@@ -285,7 +310,7 @@ try {
     }
 
     await page.goto(`${site}/profile`, { waitUntil: "load" });
-    await page.getByTestId("org-select").selectOption("TESTORG");
+    await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
     await page.goto(`${site}/TESTORG/manage`, { waitUntil: "load" });
@@ -356,12 +381,18 @@ try {
     }
 
     await page.goto(`${site}/profile`, { waitUntil: "load" });
-    await page.getByTestId("org-select").selectOption("OTHERORG");
+    await selectProfileOrg(page, "OTHERORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: OTHERORG|Selected OTHERORG|OTHERORG/i);
     await page.getByTestId("recheck-org").click();
-    await flash(page, /Checked just now/);
-    step("re-check cooldown");
+    await flash(page, /member of OTHERORG|OTHERORG/i);
+    await selectProfileOrg(page, "OTHERORG");
+    assert(
+      /boss/i.test(await orgOptionText(page, "OTHERORG")),
+      "Recheck keeps the RSI org list in the profile dropdown",
+    );
+    await page.keyboard.press("Escape");
+    step("re-check refreshes the org list");
 
     state.orgMembers.TESTORG.push({ nick: "Wingman", rank: "Officer", main: false });
     state.profiles.get("wingman").affiliations = [
@@ -369,20 +400,20 @@ try {
       { sid: "TESTORG", name: "Test Org", rank: "Officer" },
     ];
     await recheck(page);
-    await page.getByTestId("org-select").selectOption("TESTORG");
+    await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Affiliate appears in org list with rank",
+      /officer/i.test(await orgOptionText(page, "TESTORG")),
+      "Affiliate appears in org dropdown with rank",
     );
+    await page.keyboard.press("Escape");
     step("affiliate found in the member list");
 
     state.rsiMode = "blocked";
     await recheck(page);
     await flash(page, /RSI refused the request/);
     assert(
-      /officer/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
+      /officer/i.test(await orgOptionText(page, "TESTORG")),
       "A blocked check must not revoke membership",
     );
     state.rsiMode = "ok";
@@ -404,10 +435,9 @@ try {
     state.profiles.get("pilot_one").mainOrg = { sid: "TESTORG", name: "Test Org", rank: "Captain" };
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
-    await page.getByTestId("account-org-TESTORG").waitFor();
     assert(
-      /captain/i.test(await page.getByTestId("account-org-TESTORG").innerText()),
-      "Re-check restores membership in org list",
+      /captain/i.test(await orgOptionText(page, "TESTORG")),
+      "Re-check restores membership in org dropdown",
     );
     step("re-check restores membership");
   }
@@ -419,9 +449,11 @@ try {
     await page.getByTestId("handle-input").waitFor();
     await page.getByTestId("get-code").waitFor();
     await bob.page.getByTestId("handle-input").waitFor({ state: "detached" }).catch(() => undefined);
-    await page.getByTestId("sign-out").click();
-    await page.getByTestId("discord-login-page").waitFor();
+    await page.getByTestId("account-menu").click();
+    await page.getByTestId("account-menu-logout").click();
     assert((await context.cookies()).every((c) => c.name !== "sc_session"), "Sign out clears the session");
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
+    await page.getByTestId("discord-login-page").waitFor();
     await context.addCookies([{ name: "sc_session", value: "eyJzdWIiOiIxMDAxIn0.forged", url: site }]);
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await page.getByTestId("discord-login-page").waitFor();

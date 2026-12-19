@@ -100,7 +100,7 @@ export async function fetchDiscordUser(token: string): Promise<DiscordUser> {
     throw new DiscordError("profile_failed", "Could not read your Discord profile.");
   }
   return {
-    id: body.id,
+    id: String(body.id),
     username: body.username,
     globalName: body.global_name ?? null,
     avatar: body.avatar ?? null,

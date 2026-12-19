@@ -61,6 +61,10 @@ export type AccountView = {
   isAppOwner?: boolean;
   /** May use the beta channel (owner or redeemed invite). */
   betaAccess?: boolean;
+  /** This user's invite (or grant from that invite) was revoked. */
+  betaAccessRevoked?: boolean;
+  /** A renew request is waiting for the owner. */
+  betaRenewRequested?: boolean;
 };
 
 export type AccountState = {
@@ -128,6 +132,8 @@ export const DEMO_ACCOUNT: AccountView = {
   ],
   isAppOwner: false,
   betaAccess: false,
+  betaAccessRevoked: false,
+  betaRenewRequested: false,
   orgs: [
     {
       sid: "DEMO",

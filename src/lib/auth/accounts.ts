@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "@/lib/db";
+import { sharedSql } from "@/lib/db";
 import { authConfig, authEnabled, missingAuthEnv, orgCheckMaxAgeHours } from "./config";
 import { avatarUrl, type DiscordUser, type GuildMember } from "./discord";
 import { currentDiscordId } from "./session";
@@ -20,7 +20,7 @@ import type {
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
 import { isAppOwner } from "./app-owner";
-import { hasBetaAccess } from "./beta-access";
+import { getBetaAccessStanding } from "./beta-access";
 import {
   canEditOrgManageConfig,
   getAppOrg,
@@ -59,23 +59,40 @@ export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
-  const rows = await sql<AccountRow>(
+  const id = String(discordId);
+  const rows = await sharedSql<AccountRow>(
     `select ${COLUMNS} from member_accounts where discord_id = $1`,
-    [discordId],
+    [id],
   );
   return rows[0] ?? null;
 }
 
+/** Keep a signed-in Discord id usable even if the identity row is missing on this slot. */
+async function ensureAccountRow(discordId: string): Promise<AccountRow> {
+  const id = String(discordId);
+  const existing = await getAccountByDiscordId(id);
+  if (existing) return existing;
+  const rows = await sharedSql<AccountRow>(
+    `insert into member_accounts (id, discord_id, discord_username)
+     values ($1, $2, $3)
+     on conflict (discord_id) do update set updated_at = now()
+     returning ${COLUMNS}`,
+    [randomUUID(), id, `discord-${id}`],
+  );
+  return rows[0]!;
+}
+
 export async function currentAccount(): Promise<AccountRow | null> {
   const discordId = await currentDiscordId();
-  return discordId ? getAccountByDiscordId(discordId) : null;
+  if (!discordId) return null;
+  return (await getAccountByDiscordId(discordId)) ?? ensureAccountRow(discordId);
 }
 
 export async function upsertLogin(
   user: DiscordUser,
   guild: GuildMember | null,
 ): Promise<AccountRow> {
-  const rows = await sql<AccountRow>(
+  const rows = await sharedSql<AccountRow>(
     `insert into member_accounts (
        id, discord_id, discord_username, discord_global_name, avatar,
        guild_member, discord_roles
@@ -130,7 +147,7 @@ export async function verifiedRsiHandles(handles: string[]): Promise<Set<string>
   ];
   if (!unique.length) return new Set();
   const placeholders = unique.map((_, index) => `$${index + 1}`).join(", ");
-  const rows = await sql<{ rsi_handle: string }>(
+  const rows = await sharedSql<{ rsi_handle: string }>(
     `select rsi_handle from member_accounts
      where handle_verified_at is not null
        and lower(rsi_handle) in (${placeholders})`,
@@ -213,7 +230,7 @@ export async function applyOrgListCheck(
   }
 
   const check = membershipFromList(orgs, activeSid);
-  const rows = await sql<AccountRow>(
+  const rows = await sharedSql<AccountRow>(
     `update member_accounts
      set org_member = $2,
          org_status = $3,
@@ -328,7 +345,10 @@ export async function getAccountState(): Promise<AccountState> {
   account.orgs = orgs;
   account.rsiAvatarUrl = rsiAvatarUrl;
   account.isAppOwner = isAppOwner(account.discordId);
-  account.betaAccess = await hasBetaAccess(account.discordId);
+  const betaStanding = await getBetaAccessStanding(account.discordId);
+  account.betaAccess = betaStanding.allowed;
+  account.betaAccessRevoked = betaStanding.revoked;
+  account.betaRenewRequested = betaStanding.renewRequested;
 
   const selected = account.selectedOrgSid ?? null;
   const owner = account.isAppOwner;

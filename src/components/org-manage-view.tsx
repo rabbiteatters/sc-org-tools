@@ -8,6 +8,7 @@ import {
   saveRankPermissionsAction,
   type ActionResult,
 } from "@/app/account-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { OrgHomeManagePanel } from "@/components/org-home-manage";
@@ -27,13 +28,12 @@ type LocationOption = { name: string };
 
 function useManageAction(onDone?: () => void) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   function run(task: () => Promise<ActionResult>) {
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok ? { kind: "ok", text: result.notice } : { kind: "error", text: result.error },
       );
       notifyAuthChanged();
@@ -41,7 +41,7 @@ function useManageAction(onDone?: () => void) {
       router.refresh();
     });
   }
-  return { pending, message, run };
+  return { pending, run };
 }
 
 function RankPermissionsEditor({
@@ -182,7 +182,7 @@ export function OrgManageView({
   homeLayout: HomeLayout;
   announcements?: OrgAnnouncement[];
 }) {
-  const { pending, message, run } = useManageAction();
+  const { pending, run } = useManageAction();
   const [home, setHome] = useState(homeLocation ?? "");
   const [refinery, setRefinery] = useState(defaultRefineryLocation ?? "");
 
@@ -367,12 +367,6 @@ export function OrgManageView({
             announcements={announcements}
           />
         </Panel>
-      ) : null}
-
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
       ) : null}
 
       <p className="form-hint">

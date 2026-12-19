@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { completeCraftAction } from "@/app/craft-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { RecipeSelector } from "@/components/recipe-selector";
 import { VisibilityFields } from "@/components/visibility-fields";
 import type {
@@ -35,13 +36,13 @@ export function CraftPlanner({
 }: CraftPlannerProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { showNotice } = useNoticeToast();
   const viewOrg = orgSidFromPathname(pathname);
   const selectedOrgSid = viewOrg ?? selectedOrgSidProp ?? null;
   const blueprints = catalog.recipes;
   const [blueprintId, setBlueprintId] = useState(blueprints[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -79,7 +80,6 @@ export function CraftPlanner({
 
   function handleComplete(form: HTMLFormElement) {
     if (!selected) return;
-    setError(null);
     const formData = new FormData(form);
     formData.set("blueprintId", selected.id);
     formData.set("quantity", String(quantity));
@@ -87,7 +87,7 @@ export function CraftPlanner({
     startTransition(async () => {
       const result = await completeCraftAction(formData);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       setNotes("");
@@ -189,8 +189,6 @@ export function CraftPlanner({
       </div>
 
       <VisibilityFields orgs={orgs} selectedOrgSid={selectedOrgSid} />
-
-      {error ? <p className="form-error">{error}</p> : null}
 
       <div className="form-actions">
         <button

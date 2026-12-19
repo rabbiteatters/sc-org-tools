@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { reloadOrgHubAction } from "@/app/org-hub-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { ORG_HUB_TTL_MS } from "@/lib/org-hub-cache";
 
 function formatCachedAgo(fetchedAt: number, now: number): string {
@@ -37,9 +38,9 @@ export function OrgHubCacheControls({
   adminBypass?: boolean;
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState(() => Date.now());
-  const [message, setMessage] = useState<string | null>(null);
   const [availableAt, setAvailableAt] = useState<number | null>(reloadAvailableAt);
 
   useEffect(() => {
@@ -75,17 +76,24 @@ export function OrgHubCacheControls({
   })();
 
   function reload() {
-    setMessage(null);
     startTransition(async () => {
       const form = new FormData();
       form.set("orgSid", orgSid);
       const result = await reloadOrgHubAction(form);
       if (!result.ok) {
-        setMessage(result.error);
+        showNotice({
+          kind: "error",
+          text: result.error,
+          testId: "org-hub-reload-status",
+        });
         if (result.reloadAvailableAt) setAvailableAt(result.reloadAvailableAt);
         return;
       }
-      setMessage("Synced from RSI.");
+      showNotice({
+        kind: "ok",
+        text: "Synced from RSI.",
+        testId: "org-hub-reload-status",
+      });
       setAvailableAt(result.adminBypass ? null : result.fetchedAt + ORG_HUB_TTL_MS);
       router.refresh();
     });
@@ -107,9 +115,6 @@ export function OrgHubCacheControls({
         </span>
         <span>{pending ? "Syncing…" : "Sync"}</span>
       </button>
-      <span className="sr-only" role="status" data-testid="org-hub-reload-status">
-        {message ?? ""}
-      </span>
     </span>
   );
 }

@@ -6,6 +6,7 @@ import {
   applyGamePatchAction,
   dismissGamePatchAction,
 } from "@/app/game-version-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import type {
   GamePatchEvent,
   InventorySnapshotLine,
@@ -33,29 +34,26 @@ export function PatchUpdateBanner({
   canManage,
 }: PatchUpdateBannerProps) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pendingUi, startTransition] = useTransition();
   const [wipe, setWipe] = useState<boolean | null>(pending.wipe);
   const [homeAfter, setHomeAfter] = useState(pending.homeAfter ?? "");
   const [clearWiped, setClearWiped] = useState(false);
   const [showLost, setShowLost] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const lostCount =
     lostReport?.length ??
     (pending.wipe ? pending.lostItemCount : 0);
 
   function run(action: () => Promise<{ ok: true; notice: string } | { ok: false; error: string }>) {
-    setMessage(null);
-    setError(null);
     startTransition(async () => {
       const result = await action();
-      if (result.ok) {
-        setMessage(result.notice);
-        router.refresh();
-      } else {
-        setError(result.error);
-      }
+      showNotice(
+        result.ok
+          ? { kind: "ok", text: result.notice }
+          : { kind: "error", text: result.error },
+      );
+      if (result.ok) router.refresh();
     });
   }
 
@@ -210,16 +208,6 @@ export function PatchUpdateBanner({
         </div>
       ) : null}
 
-      {message ? (
-        <p className="form-notice" role="status">
-          {message}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
     </aside>
   );
 }

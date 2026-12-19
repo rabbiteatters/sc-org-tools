@@ -6,6 +6,7 @@ import {
   deleteReputationAction,
   type ActionResult,
 } from "@/app/rep-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { RepUpdateForm } from "@/components/rep-update-form";
 import type {
   Crewmate,
@@ -21,16 +22,15 @@ type RepLedgerProps = {
 
 export function RepLedger({ rows, crewmates, catalog }: RepLedgerProps) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   function handleDelete(id: string) {
-    setError(null);
     startTransition(async () => {
       const result: ActionResult = await deleteReputationAction(id);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       if (editingId === id) setEditingId(null);
@@ -48,7 +48,6 @@ export function RepLedger({ rows, crewmates, catalog }: RepLedgerProps) {
 
   return (
     <div className="entry-list">
-      {error ? <p className="form-error">{error}</p> : null}
       {rows.map((row) =>
         editingId === row.id ? (
           <div key={row.id} className="entry-row">
