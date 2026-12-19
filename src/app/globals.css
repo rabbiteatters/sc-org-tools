@@ -2926,7 +2926,9 @@ a {
 }
 
 .beta-code-actions .btn-secondary,
-.beta-invite-link-box .btn-secondary {
+.beta-code-actions .btn-danger,
+.beta-invite-link-box .btn-secondary,
+.profile-rsi-actions .btn-danger {
   padding: 0.4rem 0.8rem;
   font-size: var(--text-sm);
   white-space: nowrap;

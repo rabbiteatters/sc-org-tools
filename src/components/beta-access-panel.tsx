@@ -348,7 +348,7 @@ export function BetaAccessOwnerPanel({
                   ) : null}
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="btn-danger"
                     disabled={pending}
                     data-testid="beta-revoke-code"
                     onClick={() => {
@@ -431,7 +431,7 @@ export function BetaAccessOwnerPanel({
                 </div>
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="btn-danger"
                   disabled={pending}
                   data-testid="beta-revoke-grant"
                   onClick={() => {

@@ -729,7 +729,7 @@ export function AccountView({
                   <div className="profile-rsi-actions">
                     <button
                       type="button"
-                      className="btn-secondary"
+                      className="btn-danger"
                       data-testid="unlink-handle"
                       disabled={pending}
                       onClick={() => run(() => unlinkHandleAction())}
