@@ -2916,7 +2916,14 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+}
+
+.beta-code-actions .btn-secondary,
+.beta-invite-link-box .btn-secondary {
+  padding: 0.4rem 0.8rem;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .beta-invite-path {

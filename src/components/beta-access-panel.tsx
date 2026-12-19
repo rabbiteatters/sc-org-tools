@@ -44,7 +44,7 @@ function CopyInviteLinkButton({
   return (
     <button
       type="button"
-      className="btn-ghost"
+      className="btn-secondary"
       disabled={disabled}
       data-testid="beta-copy-invite-link"
       onClick={() => {
@@ -309,7 +309,7 @@ export function BetaAccessOwnerPanel({
                   {!invite.revokedAt ? (
                     <button
                       type="button"
-                      className="btn-ghost"
+                      className="btn-secondary"
                       disabled={pending}
                       data-testid="beta-revoke-code"
                       onClick={() => {
@@ -347,7 +347,7 @@ export function BetaAccessOwnerPanel({
                 </div>
                 <button
                   type="button"
-                  className="btn-ghost"
+                  className="btn-secondary"
                   disabled={pending}
                   data-testid="beta-revoke-grant"
                   onClick={() => {
