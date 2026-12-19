@@ -32,11 +32,6 @@ export type LinkResult =
   | { ok: true; notice: string }
   | { ok: false; error: string };
 
-function recheckCooldownMs(): number {
-  const seconds = Number(process.env.ORG_RECHECK_COOLDOWN_SECONDS);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : 30_000;
-}
-
 function isUniqueViolation(error: unknown): boolean {
   const e = error as { code?: string; message?: string } | null;
   return e?.code === "23505" || /duplicate key|unique constraint/i.test(e?.message ?? "");
@@ -235,11 +230,6 @@ export async function verifyHandle(row: AccountRow, sid: string | null): Promise
 export async function recheckOrg(row: AccountRow, sid: string | null): Promise<LinkResult> {
   if (!row.handle_verified_at || !row.rsi_handle) {
     return { ok: false, error: "Verify your RSI handle first." };
-  }
-  const checkedAt = row.org_checked_at ? new Date(row.org_checked_at).getTime() : 0;
-  const wait = recheckCooldownMs() - (Date.now() - checkedAt);
-  if (wait > 0) {
-    return { ok: false, error: `Checked just now. Try again in ${Math.ceil(wait / 1000)}s.` };
   }
   const limited = throttle(row);
   if (limited) return limited;

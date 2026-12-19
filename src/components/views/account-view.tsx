@@ -269,19 +269,17 @@ function RsiHandleForm({
  */
 function ProfileOrgsSection({
   account,
-  orgSid: orgSidProp,
   orgsLoading = false,
   orgsError = null,
   onRefresh,
 }: {
   account: Account;
-  orgSid: string | null;
   orgsLoading?: boolean;
   orgsError?: string | null;
   onRefresh?: () => void;
 }) {
   const { pending, run } = useAccountAction(onRefresh);
-  const savedSid = orgSidProp ?? account.selectedOrgSid ?? "";
+  const savedSid = account.selectedOrgSid ?? "";
   const [draftSid, setDraftSid] = useState(savedSid);
 
   useEffect(() => {
@@ -622,7 +620,7 @@ export function AccountView({
   betaGrants?: BetaAccessGrant[];
   betaRenewRequests?: BetaRenewRequest[];
 }) {
-  const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
+  const { account, demo = false, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
   const verified = Boolean(account?.handleVerified && account.rsiHandle);
 
@@ -739,7 +737,6 @@ export function AccountView({
             >
               <ProfileOrgsSection
                 account={account}
-                orgSid={account.selectedOrgSid ?? orgSid}
                 orgsLoading={orgsLoading}
                 orgsError={orgsError}
                 onRefresh={onRefresh}

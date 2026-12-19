@@ -74,7 +74,6 @@ Optional. When the Discord variables below are set, members sign in with Discord
 | `ORG_SIDS` | no | Comma-separated SIDs if more than one org is set up for this app. When set, it replaces `ORG_SID` for membership and the Account org list |
 | `DISCORD_GUILD_ID` | no | If set, users must be in this Discord server; their roles are stored and the `guilds.members.read` scope is requested |
 | `ORG_CHECK_MAX_AGE_HOURS` | no | How old an org check may be before access is withheld until a re-check (default 168) |
-| `ORG_RECHECK_COOLDOWN_SECONDS` | no | Minimum gap between RSI re-checks per user (default 30) |
 | `DISCORD_API_BASE`, `DISCORD_AUTHORIZE_URL`, `RSI_BASE_URL` | no | Override the Discord and RSI endpoints. Used by the mock servers in tests |
 
 Never commit these values. Set them in your host's environment.

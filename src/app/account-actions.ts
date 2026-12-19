@@ -20,6 +20,7 @@ import { clearSessionCookie } from "@/lib/auth/session";
 import { paths } from "@/lib/app-paths";
 import { resolveOrgSid } from "@/lib/org-sid";
 import { fetchOrgLogoMap } from "@/lib/rsi/client";
+import { SID_PATTERN } from "@/lib/rsi/parse";
 
 export type ActionResult = LinkResult;
 
@@ -58,7 +59,8 @@ export async function verifyHandleAction(formData?: FormData): Promise<ActionRes
 }
 
 export async function recheckOrgAction(formData?: FormData): Promise<ActionResult> {
-  const sid = resolveOrgSid(formData ? String(formData.get("orgSid") ?? "") : "");
+  const typed = formData ? String(formData.get("orgSid") ?? "").trim().toUpperCase() : "";
+  const sid = SID_PATTERN.test(typed) ? typed : null;
   return withAccount((row) => recheckOrg(row, sid));
 }
 

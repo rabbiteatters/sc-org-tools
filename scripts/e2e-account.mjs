@@ -49,7 +49,6 @@ const env = {
   SESSION_SECRET: "e2e-session-secret-e2e-session-secret",
   DISCORD_GUILD_ID: "guild-1",
   ORG_SID: "TESTORG",
-  ORG_RECHECK_COOLDOWN_SECONDS: "8",
   DISCORD_API_BASE: `${mock.url}/api/v10`,
   DISCORD_AUTHORIZE_URL: `${mock.url}/oauth2/authorize`,
   RSI_BASE_URL: mock.url,
@@ -386,8 +385,14 @@ try {
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: OTHERORG|Selected OTHERORG|OTHERORG/i);
     await page.getByTestId("recheck-org").click();
-    await flash(page, /Checked just now/);
-    step("re-check cooldown");
+    await flash(page, /member of OTHERORG|OTHERORG/i);
+    await selectProfileOrg(page, "OTHERORG");
+    assert(
+      /boss/i.test(await orgOptionText(page, "OTHERORG")),
+      "Recheck keeps the RSI org list in the profile dropdown",
+    );
+    await page.keyboard.press("Escape");
+    step("re-check refreshes the org list");
 
     state.orgMembers.TESTORG.push({ nick: "Wingman", rank: "Officer", main: false });
     state.profiles.get("wingman").affiliations = [
