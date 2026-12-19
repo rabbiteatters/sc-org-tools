@@ -308,6 +308,11 @@ function ProfileOrgsSection({
           disabled={selectDisabled}
           onChange={setDraftSid}
         />
+        {draftNeedsInit ? (
+          <p className="form-hint profile-org-init-hint" data-testid="profile-org-init-hint">
+            Not set up yet — any member can initialize.
+          </p>
+        ) : null}
         <div
           className="profile-org-toolbar"
           data-testid={draftOrg ? "profile-org-selected" : "profile-org-none"}
@@ -362,12 +367,6 @@ function ProfileOrgsSection({
         </p>
       ) : null}
 
-      {draftNeedsInit ? (
-        <p className="form-hint" data-testid="profile-org-init-hint">
-          Not set up yet — any member can initialize.
-        </p>
-      ) : null}
-
       <div className="profile-org-checked-row">
         <span className="profile-org-checked-label">Last checked</span>
         <span className="profile-org-checked-when">
@@ -409,6 +408,12 @@ function ProfileOrgsSection({
           </button>
         </span>
       </div>
+
+      {draftNeedsInit ? (
+        <p className="form-hint profile-org-init-hint-mobile">
+          Not set up yet — any member can initialize.
+        </p>
+      ) : null}
 
       {message ? (
         <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">

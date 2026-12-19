@@ -5300,10 +5300,25 @@ a {
 }
 
 .profile-org-select-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-3);
+}
+
+/* Out of flow so Last checked stays put when an unset-up org is selected. */
+.profile-org-init-hint {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  max-width: calc(100% - 11rem);
+  margin: 0;
+}
+
+.profile-org-init-hint-mobile {
+  display: none;
 }
 
 .profile-org-toolbar {
@@ -5527,6 +5542,15 @@ a {
 @media (max-width: 40rem) {
   .profile-org-select-row {
     grid-template-columns: 1fr;
+  }
+
+  .profile-org-init-hint {
+    display: none;
+  }
+
+  .profile-org-init-hint-mobile {
+    display: block;
+    margin: 0;
   }
 
   .profile-org-toolbar {
