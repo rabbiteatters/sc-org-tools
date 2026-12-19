@@ -7,7 +7,11 @@ import { normalizeBetaCode } from "@/lib/auth/beta-invite-path";
  */
 export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
-  const inviteParam = url.searchParams.get("invite") ?? url.searchParams.get("code");
+  // Discord OAuth returns `?code=` on the callback. Never treat that as an invite.
+  const oauthCallback = url.pathname.includes("/api/auth/");
+  const inviteParam = oauthCallback
+    ? null
+    : (url.searchParams.get("invite") ?? url.searchParams.get("code"));
   if (inviteParam) {
     const code = normalizeBetaCode(inviteParam);
     if (code.length >= 6) {

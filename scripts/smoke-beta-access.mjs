@@ -151,6 +151,7 @@ assert.match(landing, /Preview and temporary accounts are disabled/);
 const middleware = readFileSync(resolve("src/middleware.ts"), "utf8");
 assert.match(middleware, /x-sc-pathname/);
 assert.match(middleware, /invite/);
+assert.match(middleware, /\/api\/auth\//);
 
 const ownerPanel = readFileSync(resolve("src/components/beta-access-panel.tsx"), "utf8");
 assert.match(ownerPanel, /beta-copy-invite-link/);
