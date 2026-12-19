@@ -16,6 +16,7 @@ import {
   BetaAccessOwnerPanel,
   BetaAccessUserPanel,
 } from "@/components/beta-access-panel";
+import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { ProfileOrgSelect } from "@/components/profile-org-select";
@@ -51,13 +52,12 @@ function formatWhen(iso: string | null): string {
 
 function useAccountAction(onRefresh?: () => void) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   function run(task: () => Promise<ActionResult>) {
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
@@ -67,7 +67,7 @@ function useAccountAction(onRefresh?: () => void) {
       else router.refresh();
     });
   }
-  return { pending, message, setMessage, run };
+  return { pending, run };
 }
 
 function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
@@ -190,7 +190,7 @@ function RsiHandleForm({
   account: Account;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
+  const { pending, run } = useAccountAction(onRefresh);
   const [copied, setCopied] = useState(false);
   const code = account.verificationCode;
 
@@ -258,11 +258,6 @@ function RsiHandleForm({
           </div>
         </div>
       ) : null}
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -285,7 +280,7 @@ function ProfileOrgsSection({
   orgsError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
+  const { pending, run } = useAccountAction(onRefresh);
   const savedSid = orgSidProp ?? account.selectedOrgSid ?? "";
   const [draftSid, setDraftSid] = useState(savedSid);
 
@@ -419,11 +414,6 @@ function ProfileOrgsSection({
         </p>
       ) : null}
 
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
       {account.orgStatus === "hidden" ? (
         <p className="form-hint">
           RSI hides redacted members, so this cannot be confirmed until your main organization is
@@ -450,7 +440,7 @@ export function HandleSection({
   orgsError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
+  const { pending, run } = useAccountAction(onRefresh);
   const [orgSid, setOrgSid] = useState(orgSidProp ?? account.selectedOrgSid ?? "");
 
   useEffect(() => {
@@ -612,11 +602,6 @@ export function HandleSection({
         }}
       />
 
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }

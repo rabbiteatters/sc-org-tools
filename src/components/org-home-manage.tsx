@@ -15,6 +15,7 @@ import {
   type HomeWidgetEntry,
 } from "@/lib/home-widgets";
 import type { OrgAnnouncement } from "@/lib/auth/org-announcements";
+import { useNoticeToast } from "@/components/notice-toast";
 import { useRouter } from "@/lib/use-router";
 
 function moveEntry(widgets: HomeWidgetEntry[], index: number, delta: number): HomeWidgetEntry[] {
@@ -39,12 +40,12 @@ export function OrgHomeManagePanel({
   announcements: OrgAnnouncement[];
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
   const normalizedInitial = normalizeHomeLayout(initialLayout, "org");
   const layoutKey = JSON.stringify(normalizedInitial);
   const [layout, setLayout] = useState(normalizedInitial);
   const [layoutBaseline, setLayoutBaseline] = useState(layoutKey);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
@@ -56,10 +57,9 @@ export function OrgHomeManagePanel({
   }
 
   function run(task: () => Promise<HomeActionResult>) {
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok ? { kind: "ok", text: result.notice } : { kind: "error", text: result.error },
       );
       if (result.ok) {
@@ -280,11 +280,6 @@ export function OrgHomeManagePanel({
         </ul>
       )}
 
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }

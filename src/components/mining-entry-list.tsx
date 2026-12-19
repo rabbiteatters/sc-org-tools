@@ -4,6 +4,7 @@ import "./mining-runs.css";
 import { useRouter } from "@/lib/use-router";
 import { useMemo, useState, useTransition } from "react";
 import { deleteMiningRunAction } from "@/app/actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { BandRange } from "@/components/band-range";
 import { BandBadge } from "@/components/quality-band";
 import {
@@ -193,10 +194,10 @@ export function MiningEntryList({
   locations: LocationOption[];
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [bandFilter, setBandFilter] = useState<BandFilter>(ALL_BANDS);
   const [sortDir, setSortDir] = useState<EntrySortDir>("desc");
   const [dateFrom, setDateFrom] = useState("");
@@ -286,13 +287,12 @@ export function MiningEntryList({
   }, [visible, sortDir, groupBy]);
 
   function confirmDelete(run: MiningRun) {
-    setError(null);
     setPendingId(run.id);
     startTransition(async () => {
       const result = await deleteMiningRunAction(run.id);
       setPendingId(null);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       setDeletingId(null);
@@ -710,7 +710,6 @@ export function MiningEntryList({
         onUndo={refining.undo}
         onDismiss={refining.dismiss}
       />
-      {error ? <p className="form-error">{error}</p> : null}
 
       {visible.length === 0 ? (
         <p className="empty-state">

@@ -14,6 +14,7 @@ import {
 } from "@/components/material-selector";
 import { FormErrorDialog } from "@/components/form-error-dialog";
 import { LocationSelector } from "@/components/location-selector";
+import { useNoticeToast } from "@/components/notice-toast";
 import type { LocationOption } from "@/lib/location-types";
 import type { MinableMaterial, MinablesPayload } from "@/lib/minable-types";
 import {
@@ -168,13 +169,13 @@ export function MiningForm({
     return map;
   }, [minables.materials]);
 
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [added, setAdded] = useState<number | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const source: MiningSource = run?.source ?? newSource;
+  const pickedUp = source === "picked_up";
   const [location, setLocation] = useState(run?.location ?? "");
   const [sessionName, setSessionName] = useState(run?.session_name ?? "");
   const [notes, setNotes] = useState(run?.notes ?? "");
@@ -426,8 +427,6 @@ export function MiningForm({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-    setAdded(null);
     if (issues.messages.length > 0) {
       setShowErrors(true);
       setDialogOpen(true);
@@ -460,12 +459,17 @@ export function MiningForm({
         ? await updateMiningRunAction(run.id, input)
         : await addMiningRunAction(input);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       setShowErrors(false);
       if (!run) {
-        setAdded(lots.length);
+        showNotice({
+          kind: "ok",
+          text: `${pickedUp ? "Picked up stock added" : "Entry added"} (${lots.length} ${
+            lots.length === 1 ? "lot" : "lots"
+          }).`,
+        });
         setMaterials((current) =>
           current.map((draft) => ({
             ...draft,
@@ -480,8 +484,6 @@ export function MiningForm({
       router.refresh();
     });
   }
-
-  const pickedUp = source === "picked_up";
 
   return (
     <form onSubmit={handleSubmit} className="entry-form run-form" ref={formRef} noValidate>
@@ -703,19 +705,6 @@ export function MiningForm({
         defaultSharedOrgSids={selectedOrgSid ? [selectedOrgSid] : []}
       />
 
-      {error ? <p className="form-error">{error}</p> : null}
-      {added != null ? (
-        <p className="form-success" role="status">
-          {pickedUp ? "Picked up stock added" : "Entry added"} ({added}{" "}
-          {added === 1 ? "lot" : "lots"}).
-          {pickedUp ? null : (
-            <>
-              {" "}
-              <a href="#entry-list">View entry list</a>
-            </>
-          )}
-        </p>
-      ) : null}
 
       <div className="form-actions">
         <button

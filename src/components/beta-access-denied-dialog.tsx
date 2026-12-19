@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { redeemBetaCodeAction, requestBetaRenewAction } from "@/app/beta-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { paths } from "@/lib/app-paths";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { hrefPath, prodHref } from "@/lib/channel";
@@ -29,17 +30,14 @@ export function BetaAccessDeniedDialog({
   renewRequested?: boolean;
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [renewSent, setRenewSent] = useState(renewRequested);
 
   useEffect(() => {
     if (!open) return;
-    setError(null);
-    setNotice(null);
     setRenewSent(renewRequested);
     if (autoFocus && mode === "signed-in") {
       const t = window.setTimeout(() => inputRef.current?.focus(), 50);
@@ -129,16 +127,22 @@ export function BetaAccessDeniedDialog({
                     disabled={pending}
                     data-testid="beta-denied-request-renew"
                     onClick={() => {
-                      setError(null);
-                      setNotice(null);
                       startTransition(async () => {
                         const result = await requestBetaRenewAction();
                         if (!result.ok) {
-                          setError(result.error);
+                          showNotice({
+                            kind: "error",
+                            text: result.error,
+                            testId: "beta-denied-redeem-error",
+                          });
                           return;
                         }
                         setRenewSent(true);
-                        setNotice(result.notice);
+                        showNotice({
+                          kind: "ok",
+                          text: result.notice,
+                          testId: "beta-denied-redeem-ok",
+                        });
                         notifyAuthChanged();
                         router.refresh();
                       });
@@ -155,15 +159,21 @@ export function BetaAccessDeniedDialog({
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
-              setError(null);
-              setNotice(null);
               startTransition(async () => {
                 const result = await redeemBetaCodeAction(data);
                 if (!result.ok) {
-                  setError(result.error);
+                  showNotice({
+                    kind: "error",
+                    text: result.error,
+                    testId: "beta-denied-redeem-error",
+                  });
                   return;
                 }
-                setNotice(result.notice);
+                showNotice({
+                  kind: "ok",
+                  text: result.notice,
+                  testId: "beta-denied-redeem-ok",
+                });
                 notifyAuthChanged();
                 router.refresh();
                 // Stay on beta — refresh should lift the gate after grant.
@@ -186,16 +196,6 @@ export function BetaAccessDeniedDialog({
                 data-testid="beta-denied-code"
               />
             </label>
-            {error ? (
-              <p className="form-error" role="alert" data-testid="beta-denied-redeem-error">
-                {error}
-              </p>
-            ) : null}
-            {notice ? (
-              <p className="form-notice" role="status" data-testid="beta-denied-redeem-ok">
-                {notice}
-              </p>
-            ) : null}
             <div className="form-actions">
               <button
                 type="submit"

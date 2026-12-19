@@ -12,6 +12,7 @@ import {
   type HomeWidgetEntry,
   type HomeWidgetScope,
 } from "@/lib/home-widgets";
+import { useNoticeToast } from "@/components/notice-toast";
 import { useRouter } from "@/lib/use-router";
 
 function moveEntry(widgets: HomeWidgetEntry[], index: number, delta: number): HomeWidgetEntry[] {
@@ -40,11 +41,11 @@ export function HomeCustomizePanel({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
   const layoutKey = JSON.stringify(initialLayout);
   const [layout, setLayout] = useState(initialLayout);
   const [layoutBaseline, setLayoutBaseline] = useState(layoutKey);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const scope: HomeWidgetScope = orgSid ? "org" : "personal";
   const catalog = catalogForScope(scope);
 
@@ -56,10 +57,9 @@ export function HomeCustomizePanel({
   if (!open) return null;
 
   function run(task: () => Promise<HomeActionResult>) {
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok ? { kind: "ok", text: result.notice } : { kind: "error", text: result.error },
       );
       router.refresh();
@@ -175,11 +175,6 @@ export function HomeCustomizePanel({
         )}
       </div>
 
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </section>
   );
 }

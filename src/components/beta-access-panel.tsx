@@ -11,6 +11,7 @@ import {
   revokeBetaUserAction,
   type BetaActionResult,
 } from "@/app/beta-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { Panel } from "@/components/panel";
 import {
   BETA_ACCESS_DURATION_PRESETS,
@@ -69,19 +70,16 @@ function CopyInviteLinkButton({
 
 function useBetaAction(onDone?: () => void) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(
-    null,
-  );
   const [lastCode, setLastCode] = useState<string | null>(null);
-  function run(task: () => Promise<BetaActionResult>) {
-    setMessage(null);
+  function run(task: () => Promise<BetaActionResult>, testId?: string) {
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok
-          ? { kind: "ok", text: result.notice }
-          : { kind: "error", text: result.error },
+          ? { kind: "ok", text: result.notice, testId }
+          : { kind: "error", text: result.error, testId },
       );
       if (result.ok && result.code) setLastCode(result.code);
       notifyAuthChanged();
@@ -89,7 +87,7 @@ function useBetaAction(onDone?: () => void) {
       router.refresh();
     });
   }
-  return { pending, message, lastCode, run };
+  return { pending, lastCode, run };
 }
 
 /** Redeem + channel link for any signed-in user. */
@@ -104,7 +102,7 @@ export function BetaAccessUserPanel({
   betaRenewRequested?: boolean;
   narrow?: boolean;
 }) {
-  const { pending, message, run } = useBetaAction();
+  const { pending, run } = useBetaAction();
   const onBeta = isBetaChannel();
 
   return (
@@ -153,7 +151,9 @@ export function BetaAccessUserPanel({
                       className="btn-primary"
                       disabled={pending}
                       data-testid="beta-request-renew"
-                      onClick={() => run(() => requestBetaRenewAction())}
+                      onClick={() =>
+                        run(() => requestBetaRenewAction(), "beta-access-message")
+                      }
                     >
                       Request renew
                     </button>
@@ -167,7 +167,7 @@ export function BetaAccessUserPanel({
               onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
-                run(() => redeemBetaCodeAction(data));
+                run(() => redeemBetaCodeAction(data), "beta-access-message");
               }}
             >
               <label className="field">
@@ -195,15 +195,6 @@ export function BetaAccessUserPanel({
             </form>
           </>
         )}
-        {message ? (
-          <p
-            className={message.kind === "ok" ? "form-notice" : "form-error"}
-            role="status"
-            data-testid="beta-access-message"
-          >
-            {message.text}
-          </p>
-        ) : null}
       </div>
     </Panel>
   );
@@ -221,7 +212,7 @@ export function BetaAccessOwnerPanel({
   renewRequests?: BetaRenewRequest[];
   narrow?: boolean;
 }) {
-  const { pending, message, lastCode, run } = useBetaAction();
+  const { pending, lastCode, run } = useBetaAction();
 
   return (
     <Panel
@@ -237,7 +228,7 @@ export function BetaAccessOwnerPanel({
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
-            run(() => createBetaCodeAction(data));
+            run(() => createBetaCodeAction(data), "beta-owner-message");
             event.currentTarget.reset();
           }}
         >
@@ -293,16 +284,6 @@ export function BetaAccessOwnerPanel({
           </div>
         </form>
 
-        {message ? (
-          <p
-            className={message.kind === "ok" ? "form-notice" : "form-error"}
-            role="status"
-            data-testid="beta-owner-message"
-          >
-            {message.text}
-          </p>
-        ) : null}
-
         {lastCode ? (
           <div className="beta-invite-link-box" data-testid="beta-last-invite-link">
             <span className="form-hint">Shareable link</span>
@@ -354,7 +335,7 @@ export function BetaAccessOwnerPanel({
                     onClick={() => {
                       const data = new FormData();
                       data.set("inviteId", invite.id);
-                      run(() => revokeBetaCodeAction(data));
+                        run(() => revokeBetaCodeAction(data), "beta-owner-message");
                     }}
                   >
                     Revoke
@@ -387,7 +368,7 @@ export function BetaAccessOwnerPanel({
                     onClick={() => {
                       const data = new FormData();
                       data.set("discordId", request.discordId);
-                      run(() => approveBetaRenewAction(data));
+                      run(() => approveBetaRenewAction(data), "beta-owner-message");
                     }}
                   >
                     Approve
@@ -400,7 +381,7 @@ export function BetaAccessOwnerPanel({
                     onClick={() => {
                       const data = new FormData();
                       data.set("discordId", request.discordId);
-                      run(() => dismissBetaRenewAction(data));
+                      run(() => dismissBetaRenewAction(data), "beta-owner-message");
                     }}
                   >
                     Dismiss
@@ -437,7 +418,7 @@ export function BetaAccessOwnerPanel({
                   onClick={() => {
                     const data = new FormData();
                     data.set("discordId", grant.discordId);
-                    run(() => revokeBetaUserAction(data));
+                    run(() => revokeBetaUserAction(data), "beta-owner-message");
                   }}
                 >
                   Revoke
