@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 
 export const NOTICE_TOAST_MS = 5000;
 
@@ -31,6 +32,11 @@ export function NoticeToastProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<(NoticeToastInput & { id: number }) | null>(
     null,
   );
+  const [host, setHost] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setHost(document.getElementById("app-viewport"));
+  }, []);
 
   const showNotice = useCallback((next: NoticeToastInput) => {
     const text = next.text.trim();
@@ -49,16 +55,19 @@ export function NoticeToastProvider({ children }: { children: ReactNode }) {
   return (
     <NoticeToastContext.Provider value={value}>
       {children}
-      {notice ? (
-        <div
-          className={`notice-toast notice-toast-${notice.kind}`}
-          role={notice.kind === "ok" ? "status" : "alert"}
-          data-testid={notice.testId ?? "notice-toast"}
-          data-kind={notice.kind}
-        >
-          {notice.text}
-        </div>
-      ) : null}
+      {notice && host
+        ? createPortal(
+            <div
+              className={`notice-toast notice-toast-${notice.kind}`}
+              role={notice.kind === "ok" ? "status" : "alert"}
+              data-testid={notice.testId ?? "notice-toast"}
+              data-kind={notice.kind}
+            >
+              {notice.text}
+            </div>,
+            host,
+          )
+        : null}
     </NoticeToastContext.Provider>
   );
 }

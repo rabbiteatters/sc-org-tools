@@ -114,6 +114,7 @@ html[data-theme="light"] {
 }
 
 :root {
+  --app-chrome-top: 0px;
   --font: var(--font-outfit), "Segoe UI", system-ui, sans-serif;
 
   --text-xs: 0.75rem;
@@ -149,11 +150,15 @@ html[data-theme="light"] {
 
 html {
   scroll-behavior: smooth;
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
   margin: 0;
+  height: 100%;
   min-height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -206,7 +211,7 @@ a {
 
 .landing {
   position: relative;
-  min-height: 100vh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -805,6 +810,17 @@ a {
   border: 0;
 }
 
+/* Scrolling app surface under the beta strip. Fixed popups stay inside this box. */
+.app-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
 .site-main {
   flex: 1 0 auto;
   display: flex;
@@ -889,8 +905,8 @@ a {
 
 .app-update-toast {
   position: fixed;
-  z-index: 70;
-  top: max(var(--space-3), env(safe-area-inset-top, 0px));
+  z-index: 210;
+  top: calc(var(--app-chrome-top) + max(var(--space-3), env(safe-area-inset-top, 0px)));
   right: max(var(--space-3), env(safe-area-inset-right, 0px));
   display: grid;
   gap: var(--space-3);
@@ -940,7 +956,7 @@ a {
 
 .notice-toast {
   position: fixed;
-  z-index: 100;
+  z-index: 220;
   left: 50%;
   bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
@@ -2838,6 +2854,9 @@ a {
 /* Static preview banner */
 
 .beta-banner {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2996,7 +3015,10 @@ a {
 
 .beta-denied-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--app-chrome-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 80;
   display: flex;
   align-items: center;
@@ -3739,7 +3761,7 @@ a {
   .storage-detail-pane {
     position: sticky;
     top: var(--space-4);
-    max-height: calc(100vh - 2 * var(--space-4));
+    max-height: calc(100dvh - var(--app-chrome-top) - 2 * var(--space-4));
     overflow: auto;
   }
 }

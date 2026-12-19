@@ -1,3 +1,4 @@
+import { AppChromeOffset } from "@/components/app-chrome-offset";
 import { buildSha } from "@/lib/build-info";
 import { isBetaChannel } from "@/lib/channel";
 
@@ -30,6 +31,7 @@ export function BetaBanner() {
 
   return (
     <div className="beta-banner" role="status" data-testid="beta-banner">
+      <AppChromeOffset />
       <p>
         <strong>Beta</strong> — test build{" "}
         <code className="beta-banner-build" data-testid="beta-banner-build">

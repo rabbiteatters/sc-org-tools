@@ -62,12 +62,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <NoticeToastProvider>
             <BetaBanner />
-            <GameVersionChrome placement="banner" />
-            <AppUpdateToast />
-            <div className="site-main">
-              <BetaAccessGate>{children}</BetaAccessGate>
+            <div className="app-viewport" id="app-viewport" data-testid="app-viewport">
+              <GameVersionChrome placement="banner" />
+              <AppUpdateToast />
+              <div className="site-main">
+                <BetaAccessGate>{children}</BetaAccessGate>
+              </div>
+              <SiteFooter />
             </div>
-            <SiteFooter />
           </NoticeToastProvider>
         </ThemeProvider>
       </body>
