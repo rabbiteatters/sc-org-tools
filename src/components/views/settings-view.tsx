@@ -14,7 +14,11 @@ import { hrefPath, isBetaChannel } from "@/lib/channel";
 
 type SessionPayload = {
   enabled: boolean;
-  user: { betaAccess?: boolean } | null;
+  user: {
+    betaAccess?: boolean;
+    betaAccessRevoked?: boolean;
+    betaRenewRequested?: boolean;
+  } | null;
 };
 
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
@@ -59,7 +63,15 @@ function AppearancePanel() {
   );
 }
 
-function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
+function ChannelPanel({
+  betaAccess,
+  betaAccessRevoked = false,
+  betaRenewRequested = false,
+}: {
+  betaAccess: boolean;
+  betaAccessRevoked?: boolean;
+  betaRenewRequested?: boolean;
+}) {
   const onBeta = isBetaChannel();
   const sha = buildSha();
 
@@ -81,7 +93,9 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
             </code>
             .
             {!betaAccess
-              ? " Ask an admin for an invite code, then redeem it here or on Profile."
+              ? betaAccessRevoked
+                ? " Your beta invite was revoked. Request a renew on Profile, or redeem a new code."
+                : " Ask an admin for an invite code, then redeem it here or on Profile."
               : null}
           </p>
         </div>
@@ -104,7 +118,11 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
               >
                 Stable
               </span>
-              <BetaAccessPromptButton className="btn-secondary settings-choice">
+              <BetaAccessPromptButton
+                className="btn-secondary settings-choice"
+                revoked={betaAccessRevoked}
+                renewRequested={betaRenewRequested}
+              >
                 Beta
               </BetaAccessPromptButton>
             </div>
@@ -119,6 +137,8 @@ function ChannelPanel({ betaAccess }: { betaAccess: boolean }) {
 export function SettingsView() {
   const pathname = usePathname();
   const [betaAccess, setBetaAccess] = useState(false);
+  const [betaAccessRevoked, setBetaAccessRevoked] = useState(false);
+  const [betaRenewRequested, setBetaRenewRequested] = useState(false);
   const [ready, setReady] = useState(PREVIEW);
 
   useEffect(() => {
@@ -134,6 +154,8 @@ export function SettingsView() {
         .then((body: SessionPayload | null) => {
           if (cancelled || !body) return;
           setBetaAccess(Boolean(body.user?.betaAccess));
+          setBetaAccessRevoked(Boolean(body.user?.betaAccessRevoked));
+          setBetaRenewRequested(Boolean(body.user?.betaRenewRequested));
           setReady(true);
         })
         .catch(() => {
@@ -157,7 +179,13 @@ export function SettingsView() {
         description="Quick access preferences for theme and app channel."
       />
       <AppearancePanel />
-      {ready ? <ChannelPanel betaAccess={betaAccess} /> : null}
+      {ready ? (
+        <ChannelPanel
+          betaAccess={betaAccess}
+          betaAccessRevoked={betaAccessRevoked}
+          betaRenewRequested={betaRenewRequested}
+        />
+      ) : null}
     </div>
   );
 }

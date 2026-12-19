@@ -22,7 +22,11 @@ import { ProfileOrgSelect } from "@/components/profile-org-select";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
 import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
-import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
+import type {
+  BetaAccessGrant,
+  BetaInviteCode,
+  BetaRenewRequest,
+} from "@/lib/auth/beta-access";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
@@ -624,12 +628,14 @@ export function AccountView({
   onRefresh,
   betaInvites = [],
   betaGrants = [],
+  betaRenewRequests = [],
 }: {
   state: AccountState;
   authError?: string | null;
   onRefresh?: () => void;
   betaInvites?: BetaInviteCode[];
   betaGrants?: BetaAccessGrant[];
+  betaRenewRequests?: BetaRenewRequest[];
 }) {
   const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
@@ -756,9 +762,17 @@ export function AccountView({
             </Panel>
           ) : null}
 
-          <BetaAccessUserPanel betaAccess={Boolean(account.betaAccess)} />
+          <BetaAccessUserPanel
+            betaAccess={Boolean(account.betaAccess)}
+            betaAccessRevoked={Boolean(account.betaAccessRevoked)}
+            betaRenewRequested={Boolean(account.betaRenewRequested)}
+          />
           {account.isAppOwner ? (
-            <BetaAccessOwnerPanel invites={betaInvites} grants={betaGrants} />
+            <BetaAccessOwnerPanel
+              invites={betaInvites}
+              grants={betaGrants}
+              renewRequests={betaRenewRequests}
+            />
           ) : null}
         </>
       )}

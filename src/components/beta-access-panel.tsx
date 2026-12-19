@@ -2,8 +2,11 @@
 
 import { useState, useTransition } from "react";
 import {
+  approveBetaRenewAction,
   createBetaCodeAction,
+  dismissBetaRenewAction,
   redeemBetaCodeAction,
+  requestBetaRenewAction,
   revokeBetaCodeAction,
   revokeBetaUserAction,
   type BetaActionResult,
@@ -13,7 +16,11 @@ import {
   BETA_ACCESS_DURATION_PRESETS,
   formatAccessDuration,
 } from "@/lib/auth/beta-access-duration";
-import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
+import type {
+  BetaAccessGrant,
+  BetaInviteCode,
+  BetaRenewRequest,
+} from "@/lib/auth/beta-access";
 import { betaInviteHref } from "@/lib/auth/beta-invite-path";
 import { betaHref, isBetaChannel, prodHref } from "@/lib/channel";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
@@ -88,9 +95,13 @@ function useBetaAction(onDone?: () => void) {
 /** Redeem + channel link for any signed-in user. */
 export function BetaAccessUserPanel({
   betaAccess,
+  betaAccessRevoked = false,
+  betaRenewRequested = false,
   narrow = true,
 }: {
   betaAccess: boolean;
+  betaAccessRevoked?: boolean;
+  betaRenewRequested?: boolean;
   narrow?: boolean;
 }) {
   const { pending, message, run } = useBetaAction();
@@ -122,38 +133,67 @@ export function BetaAccessUserPanel({
             </div>
           </>
         ) : (
-          <form
-            className="beta-access-form"
-            data-testid="beta-redeem-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              run(() => redeemBetaCodeAction(data));
-            }}
-          >
-            <label className="field">
-              <span>Invite code</span>
-              <input
-                name="code"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="BETA-XXXX-XXXX"
-                required
-                data-testid="beta-redeem-code"
-              />
-            </label>
-            <div className="form-actions">
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={pending}
-                data-testid="beta-redeem-submit"
-              >
-                Redeem
-              </button>
-            </div>
-          </form>
+          <>
+            {betaAccessRevoked ? (
+              <div className="beta-revoked-notice" data-testid="beta-access-revoked">
+                <p className="form-error" role="status">
+                  Revoked
+                </p>
+                <p className="form-hint">
+                  The invite you used is no longer valid. Request a renew, or redeem a new code.
+                </p>
+                {betaRenewRequested ? (
+                  <p className="form-hint" data-testid="beta-renew-pending">
+                    Renew requested. Waiting for the app owner.
+                  </p>
+                ) : (
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={pending}
+                      data-testid="beta-request-renew"
+                      onClick={() => run(() => requestBetaRenewAction())}
+                    >
+                      Request renew
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
+            <form
+              className="beta-access-form"
+              data-testid="beta-redeem-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                run(() => redeemBetaCodeAction(data));
+              }}
+            >
+              <label className="field">
+                <span>Invite code</span>
+                <input
+                  name="code"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="BETA-XXXX-XXXX"
+                  required
+                  data-testid="beta-redeem-code"
+                />
+              </label>
+              <div className="form-actions">
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={pending}
+                  data-testid="beta-redeem-submit"
+                >
+                  Redeem
+                </button>
+              </div>
+            </form>
+          </>
         )}
         {message ? (
           <p
@@ -173,10 +213,12 @@ export function BetaAccessUserPanel({
 export function BetaAccessOwnerPanel({
   invites,
   grants,
+  renewRequests = [],
   narrow = true,
 }: {
   invites: BetaInviteCode[];
   grants: BetaAccessGrant[];
+  renewRequests?: BetaRenewRequest[];
   narrow?: boolean;
 }) {
   const { pending, message, lastCode, run } = useBetaAction();
@@ -284,43 +326,85 @@ export function BetaAccessOwnerPanel({
                   <code data-testid="beta-code-value">{invite.code}</code>
                   {invite.label ? <span className="form-hint"> · {invite.label}</span> : null}
                   <div className="form-hint">
-                    {invite.revokedAt
-                      ? "Revoked"
-                      : invite.exhausted
-                        ? "Exhausted"
-                        : invite.maxRedemptions === null
-                          ? `Reusable · ${invite.redemptionCount} used`
-                          : `${invite.redemptionCount}/${invite.maxRedemptions} used`}
+                    {invite.exhausted
+                      ? "Exhausted"
+                      : invite.maxRedemptions === null
+                        ? `Reusable · ${invite.redemptionCount} used`
+                        : `${invite.redemptionCount}/${invite.maxRedemptions} used`}
                     {" · "}
                     {formatAccessDuration(invite.accessDurationSeconds)} access
                     {" · "}
                     {formatWhen(invite.createdAt)}
                   </div>
-                  {!invite.revokedAt && !invite.exhausted ? (
+                  {!invite.exhausted ? (
                     <div className="form-hint beta-invite-path" data-testid="beta-invite-path">
                       {betaInviteHref(invite.code)}
                     </div>
                   ) : null}
                 </div>
                 <div className="beta-code-actions">
-                  {!invite.revokedAt && !invite.exhausted ? (
+                  {!invite.exhausted ? (
                     <CopyInviteLinkButton code={invite.code} disabled={pending} />
                   ) : null}
-                  {!invite.revokedAt ? (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={pending}
-                      data-testid="beta-revoke-code"
-                      onClick={() => {
-                        const data = new FormData();
-                        data.set("inviteId", invite.id);
-                        run(() => revokeBetaCodeAction(data));
-                      }}
-                    >
-                      Revoke
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={pending}
+                    data-testid="beta-revoke-code"
+                    onClick={() => {
+                      const data = new FormData();
+                      data.set("inviteId", invite.id);
+                      run(() => revokeBetaCodeAction(data));
+                    }}
+                  >
+                    Revoke
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h3 className="beta-access-subhead">Renew requests</h3>
+        {renewRequests.length === 0 ? (
+          <p className="form-hint" data-testid="beta-renew-empty">
+            No renew requests.
+          </p>
+        ) : (
+          <ul className="beta-code-list" data-testid="beta-renew-list">
+            {renewRequests.map((request) => (
+              <li key={request.discordId} className="beta-code-row" data-testid="beta-renew-row">
+                <div>
+                  <code>{request.discordId}</code>
+                  <div className="form-hint">Requested {formatWhen(request.requestedAt)}</div>
+                </div>
+                <div className="beta-code-actions">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={pending}
+                    data-testid="beta-approve-renew"
+                    onClick={() => {
+                      const data = new FormData();
+                      data.set("discordId", request.discordId);
+                      run(() => approveBetaRenewAction(data));
+                    }}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={pending}
+                    data-testid="beta-dismiss-renew"
+                    onClick={() => {
+                      const data = new FormData();
+                      data.set("discordId", request.discordId);
+                      run(() => dismissBetaRenewAction(data));
+                    }}
+                  >
+                    Dismiss
+                  </button>
                 </div>
               </li>
             ))}

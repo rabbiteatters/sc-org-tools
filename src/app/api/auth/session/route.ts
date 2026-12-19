@@ -22,6 +22,8 @@ export async function GET() {
             orgs: account.orgs ?? [],
             isAppOwner: Boolean(account.isAppOwner),
             betaAccess: Boolean(account.betaAccess),
+            betaAccessRevoked: Boolean(account.betaAccessRevoked),
+            betaRenewRequested: Boolean(account.betaRenewRequested),
           }
         : null,
     },

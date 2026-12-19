@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { redeemBetaCodeAction } from "@/app/beta-actions";
+import { redeemBetaCodeAction, requestBetaRenewAction } from "@/app/beta-actions";
 import { paths } from "@/lib/app-paths";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { hrefPath, prodHref } from "@/lib/channel";
@@ -18,11 +18,15 @@ export function BetaAccessDeniedDialog({
   onClose,
   mode,
   autoFocus = true,
+  revoked = false,
+  renewRequested = false,
 }: {
   open: boolean;
   onClose?: () => void;
   mode: Mode;
   autoFocus?: boolean;
+  revoked?: boolean;
+  renewRequested?: boolean;
 }) {
   const router = useRouter();
   const titleId = useId();
@@ -30,16 +34,18 @@ export function BetaAccessDeniedDialog({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [renewSent, setRenewSent] = useState(renewRequested);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
     setNotice(null);
+    setRenewSent(renewRequested);
     if (autoFocus && mode === "signed-in") {
       const t = window.setTimeout(() => inputRef.current?.focus(), 50);
       return () => window.clearTimeout(t);
     }
-  }, [open, autoFocus, mode]);
+  }, [open, autoFocus, mode, renewRequested]);
 
   useEffect(() => {
     if (!open) return;
@@ -85,11 +91,14 @@ export function BetaAccessDeniedDialog({
         </div>
 
         <p className="form-error" role="alert" data-testid="beta-denied-error">
-          You don’t have access to the beta build.
+          {revoked ? "Revoked" : "You don’t have access to the beta build."}
         </p>
         <p className="form-hint" data-testid="beta-denied-hint">
-          Ask an admin for an invite link or code, then enter it below
-          {mode === "guest" ? " after signing in with Discord" : ""}.
+          {revoked
+            ? "The invite you used is no longer valid. Request a renew, or enter a new code below."
+            : `Ask an admin for an invite link or code, then enter it below${
+                mode === "guest" ? " after signing in with Discord" : ""
+              }.`}
         </p>
 
         {mode === "guest" ? (
@@ -106,6 +115,40 @@ export function BetaAccessDeniedDialog({
             </a>
           </div>
         ) : (
+          <>
+            {revoked ? (
+              renewSent ? (
+                <p className="form-hint" data-testid="beta-denied-renew-pending">
+                  Renew requested. Waiting for the app owner.
+                </p>
+              ) : (
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={pending}
+                    data-testid="beta-denied-request-renew"
+                    onClick={() => {
+                      setError(null);
+                      setNotice(null);
+                      startTransition(async () => {
+                        const result = await requestBetaRenewAction();
+                        if (!result.ok) {
+                          setError(result.error);
+                          return;
+                        }
+                        setRenewSent(true);
+                        setNotice(result.notice);
+                        notifyAuthChanged();
+                        router.refresh();
+                      });
+                    }}
+                  >
+                    Request renew
+                  </button>
+                </div>
+              )
+            ) : null}
           <form
             className="beta-access-form"
             data-testid="beta-denied-redeem-form"
@@ -167,6 +210,7 @@ export function BetaAccessDeniedDialog({
               </a>
             </div>
           </form>
+          </>
         )}
       </div>
     </div>
@@ -174,12 +218,22 @@ export function BetaAccessDeniedDialog({
 }
 
 /** Auto-opens the denied dialog on the beta lock screen. */
-export function BetaAccessDeniedPopup({ mode }: { mode: Mode }) {
+export function BetaAccessDeniedPopup({
+  mode,
+  revoked = false,
+  renewRequested = false,
+}: {
+  mode: Mode;
+  revoked?: boolean;
+  renewRequested?: boolean;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <BetaAccessDeniedDialog
       open={open}
       mode={mode}
+      revoked={revoked}
+      renewRequested={renewRequested}
       onClose={() => setOpen(false)}
     />
   );
@@ -192,9 +246,13 @@ export function BetaAccessDeniedPopup({ mode }: { mode: Mode }) {
 export function BetaAccessPromptButton({
   className,
   children = "Beta",
+  revoked = false,
+  renewRequested = false,
 }: {
   className?: string;
   children?: React.ReactNode;
+  revoked?: boolean;
+  renewRequested?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -203,7 +261,7 @@ export function BetaAccessPromptButton({
         type="button"
         className={className ?? "btn-secondary settings-choice"}
         data-testid="settings-channel-beta-locked"
-        title="Beta requires an invite"
+        title={revoked ? "Beta access revoked" : "Beta requires an invite"}
         onClick={() => setOpen(true)}
       >
         {children}
@@ -211,6 +269,8 @@ export function BetaAccessPromptButton({
       <BetaAccessDeniedDialog
         open={open}
         mode="signed-in"
+        revoked={revoked}
+        renewRequested={renewRequested}
         onClose={() => setOpen(false)}
       />
     </>

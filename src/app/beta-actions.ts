@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 import { currentAccount } from "@/lib/auth/accounts";
 import { isAppOwner } from "@/lib/auth/app-owner";
 import {
+  approveBetaAccessRenew,
   createBetaInviteCode,
+  dismissBetaAccessRenew,
   redeemBetaInviteCode,
+  requestBetaAccessRenew,
   revokeBetaAccess,
   revokeBetaInviteCode,
 } from "@/lib/auth/beta-access";
@@ -105,5 +108,37 @@ export async function revokeBetaUserAction(formData: FormData): Promise<BetaActi
     });
     if (!result.ok) return result;
     return { ok: true, notice: "Beta access revoked for that user." };
+  });
+}
+
+export async function requestBetaRenewAction(): Promise<BetaActionResult> {
+  return withSignedIn(async (discordId) => {
+    const result = await requestBetaAccessRenew({ discordId });
+    if (!result.ok) return result;
+    return { ok: true, notice: "Renew requested. The app owner can restore your beta access." };
+  });
+}
+
+export async function approveBetaRenewAction(formData: FormData): Promise<BetaActionResult> {
+  return withSignedIn(async (discordId) => {
+    const target = String(formData.get("discordId") ?? "").trim();
+    const result = await approveBetaAccessRenew({
+      actorDiscordId: discordId,
+      targetDiscordId: target,
+    });
+    if (!result.ok) return result;
+    return { ok: true, notice: "Beta access restored for that user." };
+  });
+}
+
+export async function dismissBetaRenewAction(formData: FormData): Promise<BetaActionResult> {
+  return withSignedIn(async (discordId) => {
+    const target = String(formData.get("discordId") ?? "").trim();
+    const result = await dismissBetaAccessRenew({
+      actorDiscordId: discordId,
+      targetDiscordId: target,
+    });
+    if (!result.ok) return result;
+    return { ok: true, notice: "Renew request dismissed." };
   });
 }

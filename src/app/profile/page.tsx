@@ -5,8 +5,10 @@ import { getAccountState } from "@/lib/auth/accounts";
 import {
   listActiveBetaGrants,
   listBetaInviteCodes,
+  listPendingBetaRenewRequests,
   type BetaAccessGrant,
   type BetaInviteCode,
+  type BetaRenewRequest,
 } from "@/lib/auth/beta-access";
 import { fetchOrgLogoMap } from "@/lib/rsi/client";
 
@@ -31,16 +33,19 @@ export default async function AccountPage({
   const owner = Boolean(state.account?.isAppOwner);
   let betaInvites: BetaInviteCode[] = [];
   let betaGrants: BetaAccessGrant[] = [];
+  let betaRenewRequests: BetaRenewRequest[] = [];
   if (owner) {
     // Don't let owner invite listing (e.g. pending migration) blank the whole Profile.
     try {
-      [betaInvites, betaGrants] = await Promise.all([
+      [betaInvites, betaGrants, betaRenewRequests] = await Promise.all([
         listBetaInviteCodes(),
         listActiveBetaGrants(),
+        listPendingBetaRenewRequests(),
       ]);
     } catch {
       betaInvites = [];
       betaGrants = [];
+      betaRenewRequests = [];
     }
   }
   const account = state.account
@@ -52,6 +57,7 @@ export default async function AccountPage({
       authError={authErrorMessage(Array.isArray(auth) ? auth[0] : auth)}
       betaInvites={betaInvites}
       betaGrants={betaGrants}
+      betaRenewRequests={betaRenewRequests}
     />
   );
 }

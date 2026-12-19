@@ -2876,6 +2876,12 @@ a {
   gap: var(--space-3);
 }
 
+.beta-revoked-notice {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
 .beta-access-subhead {
   margin: var(--space-4) 0 var(--space-2);
   font-size: var(--text-sm);

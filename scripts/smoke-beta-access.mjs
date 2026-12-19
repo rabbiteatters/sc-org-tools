@@ -24,6 +24,12 @@ assert.ok(
   "migration 020_beta_access_duration.sql should exist",
 );
 assert.ok(
+  migrations.includes("021_beta_access_renew.sql"),
+  "migration 021_beta_access_renew.sql should exist",
+);
+const sql021 = readFileSync(resolve("migrations/021_beta_access_renew.sql"), "utf8");
+assert.match(sql021, /beta_access_renew_requests/);
+assert.ok(
   existsSync(resolve("scripts/smoke-beta-invite-persist.mjs")),
   "smoke-beta-invite-persist.mjs should exist",
 );
@@ -124,6 +130,7 @@ assert.match(gate, /BetaAccessDeniedPopup/);
 assert.match(gate, /x-sc-pathname/);
 assert.match(gate, /currentDiscordId/);
 assert.match(gate, /hasBetaAccess\(discordId\)/);
+assert.match(gate, /getBetaAccessStanding/);
 
 const sessionSrc = readFileSync(resolve("src/lib/auth/session.ts"), "utf8");
 assert.match(sessionSrc, /PROD_SESSION_COOKIE/);
@@ -142,6 +149,8 @@ assert.match(deniedDialog, /You don.t have access to the beta build/);
 assert.match(deniedDialog, /Ask an admin for an invite/);
 assert.match(deniedDialog, /BetaAccessPromptButton/);
 assert.match(deniedDialog, /redeemBetaCodeAction/);
+assert.match(deniedDialog, /requestBetaRenewAction/);
+assert.match(deniedDialog, /Request renew/);
 
 const settingsView = readFileSync(
   resolve("src/components/views/settings-view.tsx"),
@@ -171,6 +180,10 @@ assert.match(ownerPanel, /beta-create-duration/);
 assert.match(ownerPanel, /BETA_ACCESS_DURATION_PRESETS/);
 assert.match(ownerPanel, /formatAccessDuration/);
 assert.match(ownerPanel, /beta-access-duration/);
+assert.match(ownerPanel, /beta-access-revoked/);
+assert.match(ownerPanel, /beta-request-renew/);
+assert.match(ownerPanel, /beta-approve-renew/);
+assert.doesNotMatch(ownerPanel, /invite\.revokedAt\s*\?\s*"Revoked"/);
 
 const durationLib = readFileSync(
   resolve("src/lib/auth/beta-access-duration.ts"),
@@ -184,6 +197,10 @@ assert.match(betaLib, /access_duration_seconds/);
 assert.match(betaLib, /expires_at/);
 assert.match(betaLib, /expires_at is null or expires_at > now/);
 assert.match(betaLib, /sharedSql/);
+assert.match(betaLib, /where revoked_at is null/);
+assert.match(betaLib, /requestBetaAccessRenew/);
+assert.match(betaLib, /approveBetaAccessRenew/);
+assert.match(betaLib, /invite_code_id = \$1/);
 assert.ok(
   existsSync(resolve("scripts/smoke-shared-identity-db.mjs")),
   "smoke-shared-identity-db.mjs should exist",

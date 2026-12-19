@@ -5,7 +5,7 @@ import { BetaAccessUserPanel } from "@/components/beta-access-panel";
 import { PageHeader } from "@/components/page-header";
 import { SiteNav } from "@/components/site-nav";
 import { getAccountState } from "@/lib/auth/accounts";
-import { hasBetaAccess } from "@/lib/auth/beta-access";
+import { getBetaAccessStanding, hasBetaAccess } from "@/lib/auth/beta-access";
 import { currentDiscordId } from "@/lib/auth/session";
 import {
   isBetaAccountPathname,
@@ -89,15 +89,26 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
   }
 
   const state = await getAccountState();
+  const standing = discordId
+    ? await getBetaAccessStanding(discordId)
+    : { allowed: false, revoked: false, renewRequested: false };
 
   return (
     <div className="app-shell" data-testid="beta-access-locked">
       <SiteNav />
       <PageHeader
         title="Beta access required"
-        description="This test build is invite-only. Redeem a code, open an invite link, or use the stable site."
+        description={
+          standing.revoked
+            ? "The invite you used was revoked. Request a renew, or redeem a new code."
+            : "This test build is invite-only. Redeem a code, open an invite link, or use the stable site."
+        }
       />
-      <BetaAccessUserPanel betaAccess={false} />
+      <BetaAccessUserPanel
+        betaAccess={false}
+        betaAccessRevoked={standing.revoked}
+        betaRenewRequested={standing.renewRequested}
+      />
       <p className="access-note" role="status">
         <a href={prodHref("/")} className="btn-secondary">
           Open stable
@@ -112,7 +123,11 @@ export async function BetaAccessGate({ children }: { children: React.ReactNode }
           </a>
         )}
       </p>
-      <BetaAccessDeniedPopup mode="signed-in" />
+      <BetaAccessDeniedPopup
+        mode="signed-in"
+        revoked={standing.revoked}
+        renewRequested={standing.renewRequested}
+      />
     </div>
   );
 }

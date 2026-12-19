@@ -42,6 +42,20 @@ export type BetaAccessGrant = {
   expired: boolean;
 };
 
+export type BetaRenewRequest = {
+  discordId: string;
+  inviteCodeId: string | null;
+  requestedAt: string;
+};
+
+/** Signed-in user's current beta standing, including a revoked invite. */
+export type BetaAccessStanding = {
+  allowed: boolean;
+  /** True when this user redeemed a code that (or whose grant) was revoked. */
+  revoked: boolean;
+  renewRequested: boolean;
+};
+
 type InviteRow = {
   id: string;
   code: string;
@@ -133,6 +147,44 @@ export async function hasBetaAccess(discordId: string | null | undefined): Promi
   return rows.length > 0;
 }
 
+async function pendingRenewRequested(discordId: string): Promise<boolean> {
+  try {
+    const rows = await sharedSql<{ discord_id: string }>(
+      `select discord_id
+       from beta_access_renew_requests
+       where discord_id = $1
+         and resolved_at is null
+       limit 1`,
+      [discordId],
+    );
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Access plus whether this user should see Revoked after their invite was pulled.
+ * Never-invited and duration-expired users are not marked revoked.
+ */
+export async function getBetaAccessStanding(
+  discordId: string | null | undefined,
+): Promise<BetaAccessStanding> {
+  if (!discordId) return { allowed: false, revoked: false, renewRequested: false };
+  const id = String(discordId);
+  if (isAppOwner(id)) return { allowed: true, revoked: false, renewRequested: false };
+  const allowed = await hasBetaAccess(id);
+  if (allowed) return { allowed: true, revoked: false, renewRequested: false };
+  const grant = await getBetaGrant(id);
+  // Code revoke also marks the grant revoked; a later approved renew clears that.
+  const revoked = Boolean(grant?.revokedAt);
+  return {
+    allowed: false,
+    revoked,
+    renewRequested: revoked ? await pendingRenewRequested(id) : false,
+  };
+}
+
 export async function getBetaGrant(
   discordId: string,
 ): Promise<BetaAccessGrant | null> {
@@ -150,9 +202,38 @@ export async function listBetaInviteCodes(): Promise<BetaInviteCode[]> {
   const rows = await sharedSql<InviteRow>(
     `select ${INVITE_SELECT}
      from beta_invite_codes
+     where revoked_at is null
      order by created_at desc`,
   );
   return rows.map(mapInvite);
+}
+
+export async function listPendingBetaRenewRequests(): Promise<BetaRenewRequest[]> {
+  const rows = await sharedSql<{
+    discord_id: string;
+    invite_code_id: string | null;
+    requested_at: string;
+  }>(
+    `select discord_id, invite_code_id, requested_at
+     from beta_access_renew_requests
+     where resolved_at is null
+     order by requested_at desc`,
+  );
+  return rows.map((row) => ({
+    discordId: row.discord_id,
+    inviteCodeId: row.invite_code_id,
+    requestedAt: row.requested_at,
+  }));
+}
+
+async function resolveRenewRequest(discordId: string): Promise<void> {
+  await sharedSql(
+    `update beta_access_renew_requests
+     set resolved_at = coalesce(resolved_at, now())
+     where discord_id = $1
+       and resolved_at is null`,
+    [discordId],
+  );
 }
 
 export async function listActiveBetaGrants(): Promise<BetaAccessGrant[]> {
@@ -237,6 +318,13 @@ export async function revokeBetaInviteCode(input: {
     [input.inviteId],
   );
   if (!rows[0]) return { ok: false, error: "Invite code not found." };
+  await sharedSql(
+    `update beta_access_grants
+     set revoked_at = coalesce(revoked_at, now())
+     where invite_code_id = $1
+       and revoked_at is null`,
+    [input.inviteId],
+  );
   return { ok: true };
 }
 
@@ -258,6 +346,99 @@ export async function revokeBetaAccess(input: {
     [input.targetDiscordId],
   );
   if (!rows[0]) return { ok: false, error: "No beta grant for that user." };
+  return { ok: true };
+}
+
+/** Signed-in user whose invite was revoked asks the owner to restore access. */
+export async function requestBetaAccessRenew(input: {
+  discordId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const standing = await getBetaAccessStanding(input.discordId);
+  if (standing.allowed) {
+    return { ok: false, error: "You already have beta access." };
+  }
+  if (!standing.revoked) {
+    return { ok: false, error: "Only revoked beta access can request a renew." };
+  }
+  const grant = await getBetaGrant(input.discordId);
+  await sharedSql(
+    `insert into beta_access_renew_requests (
+       discord_id, invite_code_id, requested_at, resolved_at
+     ) values ($1, $2, now(), null)
+     on conflict (discord_id) do update set
+       invite_code_id = excluded.invite_code_id,
+       requested_at = now(),
+       resolved_at = null`,
+    [input.discordId, grant?.inviteCodeId ?? null],
+  );
+  return { ok: true };
+}
+
+export async function approveBetaAccessRenew(input: {
+  actorDiscordId: string;
+  targetDiscordId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isAppOwner(input.actorDiscordId)) {
+    return { ok: false, error: "Only the app owner can approve a beta renew." };
+  }
+  if (isAppOwner(input.targetDiscordId)) {
+    return { ok: false, error: "The app owner always has beta access." };
+  }
+  const pending = await sharedSql<{
+    discord_id: string;
+    invite_code_id: string | null;
+  }>(
+    `select discord_id, invite_code_id
+     from beta_access_renew_requests
+     where discord_id = $1
+       and resolved_at is null
+     limit 1`,
+    [input.targetDiscordId],
+  );
+  if (!pending[0]) return { ok: false, error: "No renew request for that user." };
+
+  const grant = await getBetaGrant(input.targetDiscordId);
+  if (!grant) return { ok: false, error: "No beta grant for that user." };
+
+  const inviteId = grant.inviteCodeId ?? pending[0].invite_code_id;
+  let duration: number | null = null;
+  if (inviteId) {
+    const invites = await sharedSql<{ access_duration_seconds: number | null }>(
+      `select access_duration_seconds from beta_invite_codes where id = $1 limit 1`,
+      [inviteId],
+    );
+    duration = invites[0]?.access_duration_seconds ?? null;
+  }
+
+  await sharedSql(
+    `update beta_access_grants
+     set revoked_at = null,
+         granted_at = now(),
+         expires_at = case when $2::integer is null then null
+           else now() + ($2::double precision * interval '1 second') end
+     where discord_id = $1`,
+    [input.targetDiscordId, duration],
+  );
+  await resolveRenewRequest(input.targetDiscordId);
+  return { ok: true };
+}
+
+export async function dismissBetaAccessRenew(input: {
+  actorDiscordId: string;
+  targetDiscordId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isAppOwner(input.actorDiscordId)) {
+    return { ok: false, error: "Only the app owner can dismiss a beta renew." };
+  }
+  const rows = await sharedSql<{ discord_id: string }>(
+    `update beta_access_renew_requests
+     set resolved_at = coalesce(resolved_at, now())
+     where discord_id = $1
+       and resolved_at is null
+     returning discord_id`,
+    [input.targetDiscordId],
+  );
+  if (!rows[0]) return { ok: false, error: "No renew request for that user." };
   return { ok: true };
 }
 
@@ -328,6 +509,8 @@ export async function redeemBetaInviteCode(input: {
        revoked_at = null`,
     [input.discordId, invite.id, duration],
   );
+
+  await resolveRenewRequest(input.discordId);
 
   const durationLabel = formatAccessDuration(duration);
   return {
