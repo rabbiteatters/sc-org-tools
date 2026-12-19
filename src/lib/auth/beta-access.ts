@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { sql } from "@/lib/db";
+import { sharedSql } from "@/lib/db";
 import { isAppOwner } from "./app-owner";
 import { formatAccessDuration } from "./beta-access-duration";
 import { normalizeBetaCode } from "./beta-invite-path";
@@ -120,7 +120,7 @@ const GRANT_SELECT = `discord_id, invite_code_id, granted_at, expires_at, revoke
 export async function hasBetaAccess(discordId: string | null | undefined): Promise<boolean> {
   if (!discordId) return false;
   if (isAppOwner(discordId)) return true;
-  const rows = await sql<GrantRow>(
+  const rows = await sharedSql<GrantRow>(
     `select ${GRANT_SELECT}
      from beta_access_grants
      where discord_id = $1
@@ -135,7 +135,7 @@ export async function hasBetaAccess(discordId: string | null | undefined): Promi
 export async function getBetaGrant(
   discordId: string,
 ): Promise<BetaAccessGrant | null> {
-  const rows = await sql<GrantRow>(
+  const rows = await sharedSql<GrantRow>(
     `select ${GRANT_SELECT}
      from beta_access_grants
      where discord_id = $1
@@ -146,7 +146,7 @@ export async function getBetaGrant(
 }
 
 export async function listBetaInviteCodes(): Promise<BetaInviteCode[]> {
-  const rows = await sql<InviteRow>(
+  const rows = await sharedSql<InviteRow>(
     `select ${INVITE_SELECT}
      from beta_invite_codes
      order by created_at desc`,
@@ -155,7 +155,7 @@ export async function listBetaInviteCodes(): Promise<BetaInviteCode[]> {
 }
 
 export async function listActiveBetaGrants(): Promise<BetaAccessGrant[]> {
-  const rows = await sql<GrantRow>(
+  const rows = await sharedSql<GrantRow>(
     `select ${GRANT_SELECT}
      from beta_access_grants
      where revoked_at is null
@@ -204,7 +204,7 @@ export async function createBetaInviteCode(input: {
   }
   const label = input.label?.trim() || null;
   try {
-    const rows = await sql<InviteRow>(
+    const rows = await sharedSql<InviteRow>(
       `insert into beta_invite_codes (
          id, code, label, max_redemptions, access_duration_seconds, created_by
        ) values ($1, $2, $3, $4, $5, $6)
@@ -228,7 +228,7 @@ export async function revokeBetaInviteCode(input: {
   if (!isAppOwner(input.actorDiscordId)) {
     return { ok: false, error: "Only the app owner can revoke beta invite codes." };
   }
-  const rows = await sql<{ id: string }>(
+  const rows = await sharedSql<{ id: string }>(
     `update beta_invite_codes
      set revoked_at = coalesce(revoked_at, now())
      where id = $1
@@ -249,7 +249,7 @@ export async function revokeBetaAccess(input: {
   if (isAppOwner(input.targetDiscordId)) {
     return { ok: false, error: "The app owner always has beta access." };
   }
-  const rows = await sql<{ discord_id: string }>(
+  const rows = await sharedSql<{ discord_id: string }>(
     `update beta_access_grants
      set revoked_at = coalesce(revoked_at, now())
      where discord_id = $1
@@ -279,7 +279,7 @@ export async function redeemBetaInviteCode(input: {
     return { ok: true, notice: "You already have beta access." };
   }
 
-  const invites = await sql<InviteRow>(
+  const invites = await sharedSql<InviteRow>(
     `select ${INVITE_SELECT}
      from beta_invite_codes
      where lower(code) = lower($1)
@@ -297,7 +297,7 @@ export async function redeemBetaInviteCode(input: {
     return { ok: false, error: "That invite code has no redemptions left." };
   }
 
-  const claimed = await sql<InviteRow>(
+  const claimed = await sharedSql<InviteRow>(
     `update beta_invite_codes
      set redemption_count = redemption_count + 1
      where id = $1
@@ -311,7 +311,7 @@ export async function redeemBetaInviteCode(input: {
   }
 
   const duration = claimed[0].access_duration_seconds;
-  await sql(
+  await sharedSql(
     `insert into beta_access_grants (
        discord_id, invite_code_id, granted_at, expires_at, revoked_at
      ) values (

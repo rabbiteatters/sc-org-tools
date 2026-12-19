@@ -172,6 +172,11 @@ const betaLib = readFileSync(resolve("src/lib/auth/beta-access.ts"), "utf8");
 assert.match(betaLib, /access_duration_seconds/);
 assert.match(betaLib, /expires_at/);
 assert.match(betaLib, /expires_at is null or expires_at > now/);
+assert.match(betaLib, /sharedSql/);
+assert.ok(
+  existsSync(resolve("scripts/smoke-shared-identity-db.mjs")),
+  "smoke-shared-identity-db.mjs should exist",
+);
 
 const reserved = readFileSync(resolve("src/lib/app-paths.ts"), "utf8");
 assert.match(reserved, /"invite"/);

@@ -43,7 +43,7 @@ npm run verify:apis
 node scripts/smoke-local.mjs
 ```
 
-Without `DATABASE_URL`, the app uses embedded PGlite. In production it persists under `PGLITE_DATA_DIR` (default `./data/pglite`) so Discord-linked RSI handles survive restarts; in development it is in-memory unless `PGLITE_DATA_DIR` is set. With `DATABASE_URL` set, it uses Postgres and `npm run build` applies migrations via `scripts/migrate.mjs`.
+Without `DATABASE_URL`, the app uses embedded PGlite. In production it persists under `PGLITE_DATA_DIR` (default `./data/pglite`) so Discord-linked RSI handles survive restarts; in development it is in-memory unless `PGLITE_DATA_DIR` is set. With `DATABASE_URL` set, it uses Postgres and `npm run build` applies migrations via `scripts/migrate.mjs`. Discord accounts, RSI links, and beta invite/grant tables use `SHARED_DATABASE_URL` when set (otherwise the same store as `DATABASE_URL`) so the live and beta slots can share identity while keeping slot tool data separate. Sessions stay per slot.
 
 ## Ore quality model
 

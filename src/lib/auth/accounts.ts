@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "@/lib/db";
+import { sharedSql } from "@/lib/db";
 import { authConfig, authEnabled, missingAuthEnv, orgCheckMaxAgeHours } from "./config";
 import { avatarUrl, type DiscordUser, type GuildMember } from "./discord";
 import { currentDiscordId } from "./session";
@@ -59,7 +59,7 @@ export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
-  const rows = await sql<AccountRow>(
+  const rows = await sharedSql<AccountRow>(
     `select ${COLUMNS} from member_accounts where discord_id = $1`,
     [discordId],
   );
@@ -75,7 +75,7 @@ export async function upsertLogin(
   user: DiscordUser,
   guild: GuildMember | null,
 ): Promise<AccountRow> {
-  const rows = await sql<AccountRow>(
+  const rows = await sharedSql<AccountRow>(
     `insert into member_accounts (
        id, discord_id, discord_username, discord_global_name, avatar,
        guild_member, discord_roles
@@ -130,7 +130,7 @@ export async function verifiedRsiHandles(handles: string[]): Promise<Set<string>
   ];
   if (!unique.length) return new Set();
   const placeholders = unique.map((_, index) => `$${index + 1}`).join(", ");
-  const rows = await sql<{ rsi_handle: string }>(
+  const rows = await sharedSql<{ rsi_handle: string }>(
     `select rsi_handle from member_accounts
      where handle_verified_at is not null
        and lower(rsi_handle) in (${placeholders})`,
@@ -213,7 +213,7 @@ export async function applyOrgListCheck(
   }
 
   const check = membershipFromList(orgs, activeSid);
-  const rows = await sql<AccountRow>(
+  const rows = await sharedSql<AccountRow>(
     `update member_accounts
      set org_member = $2,
          org_status = $3,

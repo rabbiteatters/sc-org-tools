@@ -31,12 +31,12 @@ git reset --hard "$REMOTE/$BRANCH"
 # `data/` is gitignored; -e data is belt-and-suspenders. Do not add -x.
 git clean -fd -e .env.production.local -e data -e data/pglite -e node_modules -e .next
 
-# Prefer DATABASE_URL (shared with prod) so invite codes/grants survive and match.
-# Without it, production/beta use on-disk PGlite under ./data/pglite (kept above).
+# Identity (accounts + beta invites/grants) uses SHARED_DATABASE_URL, else
+# DATABASE_URL. Tool data stays on DATABASE_URL / this checkout's PGlite dir.
 if [[ -f .env.production.local ]]; then
-  if ! grep -Eq '^[[:space:]]*DATABASE_URL=.+' .env.production.local \
-    && ! grep -Eq '^[[:space:]]*PGLITE_DATA_DIR=.+' .env.production.local; then
-    echo "refresh-beta: warning — no DATABASE_URL or PGLITE_DATA_DIR in .env.production.local; using ./data/pglite under cwd. Prefer shared Postgres so invites match prod." >&2
+  if ! grep -Eq '^[[:space:]]*(SHARED_)?DATABASE_URL=.+' .env.production.local \
+    && ! grep -Eq '^[[:space:]]*(SHARED_)?PGLITE_DATA_DIR=.+' .env.production.local; then
+    echo "refresh-beta: warning — no DATABASE_URL / SHARED_DATABASE_URL or PGlite dir in .env.production.local; using ./data/pglite under cwd. Point identity at the same Postgres as prod so invites match." >&2
   fi
 fi
 

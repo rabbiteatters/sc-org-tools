@@ -1,4 +1,4 @@
-import { sql } from "@/lib/db";
+import { sharedSql } from "@/lib/db";
 import { takeToken } from "@/lib/rate-limit";
 import {
   bioHasCode,
@@ -72,7 +72,7 @@ export async function claimHandle(row: AccountRow, input: string): Promise<LinkR
     return { ok: true, notice: "Your code is unchanged. Paste it into your RSI bio." };
   }
 
-  const owner = await sql<{ discord_id: string; handle_verified_at: string | null }>(
+  const owner = await sharedSql<{ discord_id: string; handle_verified_at: string | null }>(
     `select discord_id, handle_verified_at from member_accounts
      where lower(rsi_handle) = $1 and discord_id <> $2`,
     [lower, row.discord_id],
@@ -84,7 +84,7 @@ export async function claimHandle(row: AccountRow, input: string): Promise<LinkR
     };
   }
   // An unverified claim is only a pending request: whoever proves ownership wins.
-  await sql(
+  await sharedSql(
     `update member_accounts
      set rsi_handle = null, verification_code = null, verification_issued_at = null,
          updated_at = now()
@@ -92,7 +92,7 @@ export async function claimHandle(row: AccountRow, input: string): Promise<LinkR
     [lower, row.discord_id],
   );
   try {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set rsi_handle = $2, verification_code = $3, verification_issued_at = now(),
            updated_at = now()
@@ -110,7 +110,7 @@ export async function claimHandle(row: AccountRow, input: string): Promise<LinkR
 
 async function saveOrgCheck(row: AccountRow, check: OrgCheck): Promise<void> {
   if (check.status === "member") {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set org_member = true, org_status = 'member', org_rank = $2,
            org_checked_at = now(), updated_at = now()
@@ -122,7 +122,7 @@ async function saveOrgCheck(row: AccountRow, check: OrgCheck): Promise<void> {
     check.status === "hidden" ||
     check.status === "not_found"
   ) {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set org_member = false, org_status = $2, org_rank = null,
            org_checked_at = now(), updated_at = now()
@@ -132,7 +132,7 @@ async function saveOrgCheck(row: AccountRow, check: OrgCheck): Promise<void> {
   } else if (check.status === "not_configured") {
     // Still stamp last-checked so the Account UI never shows "never" after a
     // successful verify when only the org list (not ORG_SID) was used.
-    await sql(
+    await sharedSql(
       `update member_accounts
        set org_checked_at = now(), updated_at = now()
        where discord_id = $1`,
@@ -188,7 +188,7 @@ export async function verifyHandle(row: AccountRow, sid: string | null): Promise
     };
   }
   try {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set rsi_handle = $2, verification_code = null, verification_issued_at = null,
            handle_verified_at = now(), org_member = false, org_status = null,
@@ -246,7 +246,7 @@ export async function recheckOrg(row: AccountRow, sid: string | null): Promise<L
 
   const activeSid = sid ?? row.selected_org_sid;
   if (activeSid && activeSid !== row.selected_org_sid) {
-    await sql(
+    await sharedSql(
       `update member_accounts set selected_org_sid = $2, updated_at = now()
        where discord_id = $1`,
       [row.discord_id, activeSid],
@@ -312,7 +312,7 @@ export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkRe
 
   // Empty selection = personal mode (tools work without an org).
   if (!sid) {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set selected_org_sid = null, updated_at = now()
        where discord_id = $1`,
@@ -337,7 +337,7 @@ export async function selectOrg(row: AccountRow, sidRaw: string): Promise<LinkRe
     };
   }
 
-  await sql(
+  await sharedSql(
     `update member_accounts
      set selected_org_sid = $2, org_member = true, org_status = 'member',
          org_rank = $3, org_checked_at = now(), updated_at = now()
@@ -392,7 +392,7 @@ export async function initSelectedOrg(
       memberRank = hit.rank;
       isMember = true;
       if (row.selected_org_sid?.toUpperCase() !== sid) {
-        await sql(
+        await sharedSql(
           `update member_accounts
            set selected_org_sid = $2, org_member = true, org_status = 'member',
                org_rank = $3, org_checked_at = now(), updated_at = now()
@@ -421,7 +421,7 @@ export async function initSelectedOrg(
   }
 
   if ((owner || isMember) && row.selected_org_sid?.toUpperCase() !== sid) {
-    await sql(
+    await sharedSql(
       `update member_accounts
        set selected_org_sid = $2, org_member = true, org_status = 'member',
            org_rank = coalesce($3, org_rank), org_checked_at = now(), updated_at = now()
@@ -482,7 +482,7 @@ export async function updateOrgLocations(
 }
 
 export async function unlinkHandle(row: AccountRow): Promise<LinkResult> {
-  await sql(
+  await sharedSql(
     `update member_accounts
      set rsi_handle = null, verification_code = null, verification_issued_at = null,
          handle_verified_at = null, org_member = false, org_status = null,
