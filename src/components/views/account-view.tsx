@@ -574,6 +574,7 @@ export function AccountView({
   const { account, demo = false, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
   const verified = Boolean(account?.handleVerified && account.rsiHandle);
+  const [editing, setEditing] = useState(false);
 
   return (
     <div className="app-shell">
@@ -581,6 +582,37 @@ export function AccountView({
       <PageHeader
         title="Profile"
         description="RSI handle and organisation memberships."
+        actions={
+          account ? (
+            <div className="profile-mode-bar" data-testid="profile-mode-bar">
+              <button
+                type="button"
+                className={editing ? "btn-secondary" : "btn-secondary active"}
+                data-testid="profile-mode-view"
+                aria-pressed={!editing}
+                onClick={() => setEditing(false)}
+              >
+                View
+              </button>
+              <button
+                type="button"
+                className={editing ? "btn-secondary active" : "btn-secondary"}
+                data-testid="profile-mode-edit"
+                aria-pressed={editing}
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </button>
+              <a
+                href={hrefPath(paths.settings)}
+                className="btn-secondary"
+                data-testid="profile-open-settings"
+              >
+                Settings
+              </a>
+            </div>
+          ) : null
+        }
       />
 
       {demo ? (
@@ -659,7 +691,7 @@ export function AccountView({
                     Signed in via Discord as {account.globalName ?? account.username}
                   </span>
                 </div>
-                {verified ? (
+                {verified && editing ? (
                   <div className="profile-rsi-actions">
                     <button
                       type="button"
@@ -673,8 +705,13 @@ export function AccountView({
                   </div>
                 ) : null}
               </div>
-              {!verified ? (
+              {!verified && editing ? (
                 <RsiHandleForm account={account} onRefresh={onRefresh} />
+              ) : null}
+              {!verified && !editing ? (
+                <p className="form-hint" data-testid="profile-view-unverified">
+                  RSI handle is not verified yet. Use Edit to add it.
+                </p>
               ) : null}
             </div>
           </Panel>

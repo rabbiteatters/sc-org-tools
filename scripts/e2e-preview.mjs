@@ -594,6 +594,16 @@ try {
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }
+  if (await page.getByTestId("unlink-handle").count()) {
+    throw new Error("View mode must not show Unlink");
+  }
+  await page.getByTestId("profile-open-settings").waitFor();
+  await page.getByTestId("profile-mode-edit").click();
+  await page.getByTestId("unlink-handle").waitFor();
+  await page.getByTestId("profile-mode-view").click();
+  if (await page.getByTestId("unlink-handle").count()) {
+    throw new Error("Leaving Edit must hide Unlink");
+  }
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
   }

@@ -145,11 +145,19 @@ async function assertLastChecked(page) {
   assert(text !== "never", `Last checked should be stamped, got "${text}"`);
 }
 
+async function openProfileEdit(page) {
+  await page.getByTestId("profile-mode-edit").click();
+  await page.getByTestId("profile-mode-edit").waitFor();
+}
+
 async function claimAndVerify(page, handle) {
   const previous = await page
     .getByTestId("verification-code")
     .innerText({ timeout: 500 })
     .catch(() => null);
+  if ((await page.getByTestId("handle-input").count()) === 0) {
+    await openProfileEdit(page);
+  }
   await page.getByTestId("handle-input").fill(handle);
   await page.getByTestId("get-code").click();
   await page.waitForFunction(
@@ -370,6 +378,7 @@ try {
   {
     const { page } = bob;
     await signIn(page, "bob");
+    await openProfileEdit(page);
     await page.getByTestId("handle-input").fill("pilot_one");
     await page.getByTestId("get-code").click();
     await flash(page, /already verified by another Discord account/);
@@ -458,6 +467,7 @@ try {
   // 6. Unlink frees the handle; sign out; forged cookies are ignored.
   {
     const { page, context } = alice;
+    await openProfileEdit(page);
     await page.getByTestId("unlink-handle").click();
     await page.getByTestId("handle-input").waitFor();
     await page.getByTestId("get-code").waitFor();
@@ -476,6 +486,7 @@ try {
   {
     const { page } = bob;
     await page.goto(`${site}/profile`, { waitUntil: "load" });
+    await openProfileEdit(page);
     await page.getByTestId("unlink-handle").click();
     await page.getByTestId("get-code").waitFor();
     await page.getByTestId("handle-input").fill("Pilot_One");
