@@ -322,13 +322,6 @@ function ProfileOrgMembership({
                   className="profile-org-dd-rank"
                 />
               </span>
-              <Link
-                href={orgPath(org.sid, "org")}
-                className="btn-secondary"
-                data-testid={`profile-org-link-${org.sid}`}
-              >
-                Open hub
-              </Link>
             </li>
           ))}
         </ul>
