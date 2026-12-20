@@ -5370,6 +5370,23 @@ a {
   gap: var(--space-3);
 }
 
+.profile-org-memberships {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.profile-org-membership {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
 .profile-org-select-row {
   position: relative;
   display: grid;

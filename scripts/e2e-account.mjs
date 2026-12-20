@@ -190,6 +190,9 @@ async function openVentureCoreDetail(page) {
 
 async function recheck(page) {
   await sleep(8300);
+  if (!(await page.getByTestId("recheck-org").count())) {
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
+  }
   await page.getByTestId("recheck-org").click();
 }
 
@@ -255,8 +258,8 @@ try {
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
     assert(
-      /captain/i.test(await orgOptionText(page, "TESTORG")),
-      "Org dropdown shows rank after verify",
+      /captain/i.test(await page.getByTestId("profile-org-TESTORG").innerText()),
+      "Profile org list shows rank after verify",
     );
     assert(
       /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
@@ -278,6 +281,9 @@ try {
         "Header verified tag uses green badge",
       );
     }
+    await page.getByTestId("profile-org-memberships").waitFor();
+    await assertLastChecked(page);
+    await page.goto(`${site}/settings`, { waitUntil: "load" });
     await page.getByTestId("account-org-list").waitFor();
     assert(
       (await (await orgOption(page, "TESTORG")).getAttribute("data-configured")) === "true",
@@ -289,7 +295,6 @@ try {
     );
     // Close listbox after option checks.
     await page.keyboard.press("Escape");
-    await assertLastChecked(page);
     await page.getByTestId("org-select").waitFor();
     assert(
       (await page.getByTestId("org-select").getAttribute("data-value")) === "",
@@ -309,7 +314,7 @@ try {
       step("personal mode can add stock");
     }
 
-    await page.goto(`${site}/profile`, { waitUntil: "load" });
+    await page.goto(`${site}/settings`, { waitUntil: "load" });
     await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
@@ -380,18 +385,17 @@ try {
       step("non-TESTORG member works in personal mode");
     }
 
-    await page.goto(`${site}/profile`, { waitUntil: "load" });
+    await page.goto(`${site}/settings`, { waitUntil: "load" });
     await selectProfileOrg(page, "OTHERORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: OTHERORG|Selected OTHERORG|OTHERORG/i);
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
     await page.getByTestId("recheck-org").click();
     await flash(page, /member of OTHERORG|OTHERORG/i);
-    await selectProfileOrg(page, "OTHERORG");
     assert(
-      /boss/i.test(await orgOptionText(page, "OTHERORG")),
-      "Recheck keeps the RSI org list in the profile dropdown",
+      /boss/i.test(await page.getByTestId("profile-org-OTHERORG").innerText()),
+      "Recheck keeps the RSI org list on Profile",
     );
-    await page.keyboard.press("Escape");
     step("re-check refreshes the org list");
 
     state.orgMembers.TESTORG.push({ nick: "Wingman", rank: "Officer", main: false });
@@ -400,20 +404,21 @@ try {
       { sid: "TESTORG", name: "Test Org", rank: "Officer" },
     ];
     await recheck(page);
+    assert(
+      /officer/i.test(await page.getByTestId("profile-org-TESTORG").innerText()),
+      "Affiliate appears in the Profile org list with rank",
+    );
+    await page.goto(`${site}/settings`, { waitUntil: "load" });
     await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
-    assert(
-      /officer/i.test(await orgOptionText(page, "TESTORG")),
-      "Affiliate appears in org dropdown with rank",
-    );
-    await page.keyboard.press("Escape");
     step("affiliate found in the member list");
 
     state.rsiMode = "blocked";
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
     await flash(page, /RSI refused the request/);
     assert(
-      /officer/i.test(await orgOptionText(page, "TESTORG")),
+      /officer/i.test(await page.getByTestId("profile-org-TESTORG").innerText()),
       "A blocked check must not revoke membership",
     );
     state.rsiMode = "ok";
@@ -436,8 +441,8 @@ try {
     await page.goto(`${site}/profile`, { waitUntil: "load" });
     await recheck(page);
     assert(
-      /captain/i.test(await orgOptionText(page, "TESTORG")),
-      "Re-check restores membership in org dropdown",
+      /captain/i.test(await page.getByTestId("profile-org-TESTORG").innerText()),
+      "Re-check restores membership in the Profile org list",
     );
     step("re-check restores membership");
   }

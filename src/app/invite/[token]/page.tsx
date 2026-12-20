@@ -130,8 +130,8 @@ export default async function BetaInvitePage({ params }: PageProps) {
             {result.error}
           </p>
           <div className="form-actions">
-            <Link href={paths.profile} className="btn-primary" data-testid="beta-invite-profile">
-              Enter a code on Profile
+            <Link href={paths.settings} className="btn-primary" data-testid="beta-invite-settings">
+              Enter a code on Settings
             </Link>
             <a href={betaHome} className="btn-ghost">
               Try beta

@@ -12,22 +12,12 @@ import {
   type ActionResult,
 } from "@/app/account-actions";
 import Link from "next/link";
-import {
-  BetaAccessOwnerPanel,
-  BetaAccessUserPanel,
-} from "@/components/beta-access-panel";
 import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
-import { ProfileOrgSelect } from "@/components/profile-org-select";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
-import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
-import type {
-  BetaAccessGrant,
-  BetaInviteCode,
-  BetaRenewRequest,
-} from "@/lib/auth/beta-access";
+import type { AccountOrg, AccountState, AccountView as Account } from "@/lib/auth/account-types";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
@@ -262,12 +252,30 @@ function RsiHandleForm({
   );
 }
 
-/**
- * Orgs panel for `/profile`: custom dropdown (org name + stars + rank name;
- * `-None-` → personal), Set as default, Init for the selected unset org,
- * last check, Recheck. Rank editing stays on manage.
- */
-function ProfileOrgsSection({
+function OrgLogo({ org }: { org: Pick<AccountOrg, "sid" | "logoUrl"> }) {
+  if (org.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- RSI CDN logo; no next/image remote config
+      <img
+        className="profile-org-dd-logo"
+        src={org.logoUrl}
+        alt=""
+        width={36}
+        height={36}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return (
+    <span className="profile-org-dd-logo profile-org-dd-logo-fallback" aria-hidden="true">
+      {org.sid.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+/** RSI organisations for the signed-in player. Default org and setup live on Settings. */
+function ProfileOrgMembership({
   account,
   orgsLoading = false,
   orgsError = null,
@@ -279,81 +287,12 @@ function ProfileOrgsSection({
   onRefresh?: () => void;
 }) {
   const { pending, run } = useAccountAction(onRefresh);
-  const savedSid = account.selectedOrgSid ?? "";
-  const [draftSid, setDraftSid] = useState(savedSid);
-
-  useEffect(() => {
-    setDraftSid(savedSid);
-  }, [savedSid]);
-
   const orgs = account.orgs ?? [];
-  const dirty = draftSid.toUpperCase() !== savedSid.toUpperCase();
-  const draftOrg =
-    draftSid === ""
-      ? null
-      : (orgs.find((org) => org.sid.toUpperCase() === draftSid.toUpperCase()) ?? null);
-  const draftNeedsInit = Boolean(draftOrg && !draftOrg.configured);
-  const selectDisabled = pending || (orgs.length === 0 && !orgsLoading);
+  const allRanks = orgs.map((org) => org.rank).filter((rank): rank is string => Boolean(rank));
+  const savedSid = account.selectedOrgSid ?? "";
 
   return (
     <div className="account-block profile-orgs" data-testid="handle-verified">
-      <div className="profile-org-select-row">
-        <ProfileOrgSelect
-          value={draftSid}
-          orgs={orgs}
-          defaultSid={savedSid}
-          disabled={selectDisabled}
-          onChange={setDraftSid}
-        />
-        {draftNeedsInit ? (
-          <p className="form-hint profile-org-init-hint" data-testid="profile-org-init-hint">
-            Not set up yet — any member can initialize.
-          </p>
-        ) : null}
-        <div
-          className="profile-org-toolbar"
-          data-testid={draftOrg ? "profile-org-selected" : "profile-org-none"}
-        >
-          {draftNeedsInit && draftOrg ? (
-            <button
-              type="button"
-              className="btn-primary profile-org-init"
-              data-testid={`init-org-${draftOrg.sid}`}
-              disabled={pending}
-              onClick={() => {
-                const data = new FormData();
-                data.set("orgSid", draftOrg.sid);
-                run(() => initOrgAction(data));
-              }}
-            >
-              {pending ? "Working…" : "Initialize"}
-            </button>
-          ) : null}
-          {draftOrg ? (
-            <Link
-              href={orgPath(draftOrg.sid, "org")}
-              className="btn-secondary"
-              data-testid={`account-org-link-${draftOrg.sid}`}
-            >
-              Open hub
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            className="btn-secondary"
-            data-testid="set-default-org"
-            disabled={pending || !dirty}
-            onClick={() => {
-              const data = new FormData();
-              data.set("orgSid", draftSid);
-              run(() => selectOrgAction(data));
-            }}
-          >
-            Set as default
-          </button>
-        </div>
-      </div>
-
       {orgs.length === 0 ? (
         <p className="form-hint" data-testid="account-orgs-empty">
           {orgsLoading
@@ -362,7 +301,38 @@ function ProfileOrgsSection({
               ? orgsError
               : "No public organisations listed on RSI yet."}
         </p>
-      ) : null}
+      ) : (
+        <ul className="profile-org-memberships" data-testid="profile-org-memberships">
+          {orgs.map((org) => (
+            <li
+              key={org.sid}
+              className="profile-org-membership"
+              data-testid={`profile-org-${org.sid}`}
+            >
+              <OrgLogo org={org} />
+              <span className="profile-org-dd-body">
+                <span className="profile-org-dd-name">
+                  {org.name ?? org.sid}
+                  {org.main ? <span className="badge">Main</span> : null}
+                </span>
+                <RankDisplay
+                  rank={org.rank}
+                  allRanks={allRanks}
+                  empty="—"
+                  className="profile-org-dd-rank"
+                />
+              </span>
+              <Link
+                href={orgPath(org.sid, "org")}
+                className="btn-secondary"
+                data-testid={`profile-org-link-${org.sid}`}
+              >
+                Open hub
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="profile-org-checked-row">
         <span className="profile-org-checked-label">Last checked</span>
@@ -405,12 +375,6 @@ function ProfileOrgsSection({
           </button>
         </span>
       </div>
-
-      {draftNeedsInit ? (
-        <p className="form-hint profile-org-init-hint-mobile">
-          Not set up yet — any member can initialize.
-        </p>
-      ) : null}
 
       {account.orgStatus === "hidden" ? (
         <p className="form-hint">
@@ -604,21 +568,15 @@ export function HandleSection({
   );
 }
 
-/** User profile: RSI profile + Orgs only. Org hub UI stays on `/{ORG}`. */
+/** User profile: RSI profile and organisation memberships. Defaults and beta access live on Settings. */
 export function AccountView({
   state,
   authError,
   onRefresh,
-  betaInvites = [],
-  betaGrants = [],
-  betaRenewRequests = [],
 }: {
   state: AccountState;
   authError?: string | null;
   onRefresh?: () => void;
-  betaInvites?: BetaInviteCode[];
-  betaGrants?: BetaAccessGrant[];
-  betaRenewRequests?: BetaRenewRequest[];
 }) {
   const { account, demo = false, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
@@ -629,7 +587,7 @@ export function AccountView({
       <SiteNav active="profile" />
       <PageHeader
         title="Profile"
-        description="RSI handle, organisations, and beta access."
+        description="RSI handle and organisation memberships."
       />
 
       {demo ? (
@@ -732,29 +690,16 @@ export function AccountView({
             <Panel
               headingId="orgs-heading"
               title="Orgs"
-              description="Default for the header. -None- is personal."
+              description="Organisations listed on your RSI profile."
               narrow
             >
-              <ProfileOrgsSection
+              <ProfileOrgMembership
                 account={account}
                 orgsLoading={orgsLoading}
                 orgsError={orgsError}
                 onRefresh={onRefresh}
               />
             </Panel>
-          ) : null}
-
-          <BetaAccessUserPanel
-            betaAccess={Boolean(account.betaAccess)}
-            betaAccessRevoked={Boolean(account.betaAccessRevoked)}
-            betaRenewRequested={Boolean(account.betaRenewRequested)}
-          />
-          {account.isAppOwner ? (
-            <BetaAccessOwnerPanel
-              invites={betaInvites}
-              grants={betaGrants}
-              renewRequests={betaRenewRequests}
-            />
           ) : null}
         </>
       )}

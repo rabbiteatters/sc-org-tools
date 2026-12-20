@@ -29,6 +29,7 @@ async function withSignedIn(
     if (!row) return { ok: false, error: "Sign in with Discord first." };
     const result = await task(row.discord_id);
     revalidatePath(paths.profile);
+    revalidatePath(paths.settings);
     revalidatePath(paths.home);
     return result;
   } catch (error) {

@@ -578,35 +578,40 @@ try {
   if (!(await profileTag.getAttribute("class"))?.includes("badge-verified")) {
     throw new Error("Profile verified tag should use badge-verified");
   }
-  await page.getByTestId("account-org-list").waitFor();
-  if (!/Test Organization/.test(await orgOptionText(page, "TESTORG"))) {
-    throw new Error("Org dropdown should use names from the RSI organizations page");
+  await page.getByTestId("profile-org-memberships").waitFor();
+  if (!/Test Organization/.test(await page.getByTestId("profile-org-TESTORG").innerText())) {
+    throw new Error("Profile org list should use names from the RSI organizations page");
   }
-  if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
-    throw new Error("Orgs not set up for the app should be marked not set up");
-  }
-  await page.keyboard.press("Escape");
   const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
   if (lastChecked === "never") {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
-  await selectProfileOrg(page, "TESTORG");
-  await page.getByTestId("set-default-org").click();
-  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("Default organisation belongs on Settings, not Profile");
+  }
+  await page.getByTestId("recheck-org").click();
+  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
   }
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
   }
-  // Init belongs on `/org` manage, not the static profile preview.
-  if (await page.getByTestId("init-org").count()) {
-    throw new Error("User profile must not show org Init (manage-only)");
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-settings").click();
+  await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+  await page.getByTestId("account-org-list").waitFor();
+  if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be marked not set up");
   }
-  await page.getByTestId("recheck-org").click();
-  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
-  // Cached dropdown options should still be present after re-check (same fixture orgs).
-  await orgOption(page, "TESTORG");
+  await page.keyboard.press("Escape");
+  await selectProfileOrg(page, "TESTORG");
+  await page.getByTestId("set-default-org").click();
+  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
+  // Init belongs on `/org` manage, not the settings default picker in preview.
+  if (await page.getByTestId("init-org").count()) {
+    throw new Error("Settings preview must not show org Init (manage-only)");
+  }
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();
