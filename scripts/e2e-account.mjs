@@ -243,7 +243,14 @@ try {
     assert(session?.httpOnly && session.sameSite === "Lax", "Session cookie must be httpOnly + Lax");
     assert(!(await page.evaluate(() => document.cookie)).includes("sc_session"), "Session cookie must not be script-readable");
     await page.getByTestId("account-menu").waitFor();
-    assert(/unverified/i.test(await page.getByTestId("account-menu").innerText()), "Nav shows unverified");
+    assert(
+      (await page.getByTestId("account-menu").getByTestId("account-verify-tag").count()) === 0,
+      "Header chip should not show verified or unverified",
+    );
+    assert(
+      (await page.getByTestId("account-menu-name").innerText()).trim().length > 0,
+      "Header chip shows the display name",
+    );
 
     await claimAndVerify(page, "Ghost_Pilot");
     await page.getByTestId("verify-handle").click();
@@ -274,12 +281,10 @@ try {
       );
     }
     {
-      const navTag = page.getByTestId("account-menu").getByTestId("account-verify-tag");
-      assert(/verified/i.test(await navTag.innerText()), "Header chip shows verified tag");
-      assert(
-        (await navTag.getAttribute("class"))?.includes("badge-verified"),
-        "Header verified tag uses green badge",
-      );
+      const chip = page.getByTestId("account-menu");
+      assert((await chip.getByTestId("account-verify-tag").count()) === 0, "Header chip has no verified badge");
+      assert(/Pilot_One/.test(await chip.getByTestId("account-menu-name").innerText()), "Header chip shows the display name");
+      assert(!/verified|unverified/i.test(await chip.innerText()), "Header chip text is picture and name only");
     }
     await page.getByTestId("profile-org-memberships").waitFor();
     await assertLastChecked(page);
@@ -353,7 +358,10 @@ try {
     await form.locator("input[name=quantity]").fill("2");
     await form.getByRole("button", { name: "Add stock" }).click();
     await page.getByTestId("items-detail").getByTestId("holdings-list").waitFor();
-    assert(/verified/i.test(await page.getByTestId("account-verify-tag").innerText()), "Nav shows verified");
+    assert(
+      (await page.getByTestId("account-menu").getByTestId("account-verify-tag").count()) === 0,
+      "Header chip still has no verified badge",
+    );
     step("verified member can add stock");
   }
 

@@ -96,12 +96,6 @@ function SignedInMenu({
       >
         <Avatar url={avatarUrl} name={label} />
         <span data-testid="account-menu-name">{label}</span>
-        <span
-          className={verified ? "badge badge-verified" : "badge badge-unverified"}
-          data-testid="account-verify-tag"
-        >
-          {verified ? "verified" : "unverified"}
-        </span>
         <span className="account-menu-caret" aria-hidden="true">
           ▾
         </span>
