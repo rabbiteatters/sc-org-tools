@@ -1153,7 +1153,7 @@ a {
 
   .account-chip {
     width: min(
-      calc(1.55rem + 30ch + 0.75rem + (var(--space-2) * 2) + 0.85rem + 2px),
+      calc(1.55rem + 31ch + 0.75rem + (var(--space-2) * 2) + 0.85rem + 2px),
       100%
     );
   }
@@ -5068,7 +5068,7 @@ a {
   gap: var(--space-2);
   min-height: 2.25rem;
   /* Avatar, gaps, caret, padding, and a name slot sized to the 30-character RSI handle limit. */
-  width: calc(1.55rem + 30ch + 0.75rem + (var(--space-2) * 2) + 0.85rem + 2px);
+  width: calc(1.55rem + 31ch + 0.75rem + (var(--space-2) * 2) + 0.85rem + 2px);
   max-width: 100%;
   padding: 0.2rem 0.55rem 0.2rem 0.3rem;
   border: 1px solid var(--border-strong);
@@ -5092,8 +5092,9 @@ a {
 .account-chip [data-testid="account-menu-name"] {
   flex: 1 1 auto;
   min-width: 0;
-  width: 30ch;
-  max-width: 30ch;
+  /* 31ch leaves room for a 30-character handle in this proportional font. */
+  width: 31ch;
+  max-width: 31ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
