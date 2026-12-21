@@ -1,17 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import {
-  initOrgAction,
-  selectOrgAction,
-  type ActionResult,
-} from "@/app/account-actions";
+import { selectOrgAction, type ActionResult } from "@/app/account-actions";
 import { useNoticeToast } from "@/components/notice-toast";
 import { ProfileOrgSelect } from "@/components/profile-org-select";
 import type { AccountView as Account } from "@/lib/auth/account-types";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
-import { orgPath } from "@/lib/app-paths";
 import { useRouter } from "@/lib/use-router";
 
 function useAccountAction(onRefresh?: () => void) {
@@ -34,7 +28,7 @@ function useAccountAction(onRefresh?: () => void) {
   return { pending, run };
 }
 
-/** Default organisation for the header, plus setup for an org that is not initialized yet. */
+/** Character default organisation for the header. Hub open and initialize stay on app Settings. */
 export function DefaultOrgSettings({
   account,
   orgsLoading = false,
@@ -57,11 +51,6 @@ export function DefaultOrgSettings({
 
   const orgs = account.orgs ?? [];
   const dirty = draftSid.toUpperCase() !== savedSid.toUpperCase();
-  const draftOrg =
-    draftSid === ""
-      ? null
-      : (orgs.find((org) => org.sid.toUpperCase() === draftSid.toUpperCase()) ?? null);
-  const draftNeedsInit = Boolean(draftOrg && !draftOrg.configured);
   const selectDisabled = pending || (orgs.length === 0 && !orgsLoading);
 
   return (
@@ -74,39 +63,10 @@ export function DefaultOrgSettings({
           disabled={selectDisabled}
           onChange={setDraftSid}
         />
-        {draftNeedsInit ? (
-          <p className="form-hint profile-org-init-hint" data-testid="profile-org-init-hint">
-            Not set up yet — any member can initialize.
-          </p>
-        ) : null}
         <div
           className="profile-org-toolbar"
-          data-testid={draftOrg ? "profile-org-selected" : "profile-org-none"}
+          data-testid={draftSid ? "profile-org-selected" : "profile-org-none"}
         >
-          {draftNeedsInit && draftOrg ? (
-            <button
-              type="button"
-              className="btn-primary profile-org-init"
-              data-testid={`init-org-${draftOrg.sid}`}
-              disabled={pending}
-              onClick={() => {
-                const data = new FormData();
-                data.set("orgSid", draftOrg.sid);
-                run(() => initOrgAction(data));
-              }}
-            >
-              {pending ? "Working…" : "Initialize"}
-            </button>
-          ) : null}
-          {draftOrg ? (
-            <Link
-              href={orgPath(draftOrg.sid, "org")}
-              className="btn-secondary"
-              data-testid={`account-org-link-${draftOrg.sid}`}
-            >
-              Open hub
-            </Link>
-          ) : null}
           <button
             type="button"
             className="btn-secondary"
@@ -130,12 +90,6 @@ export function DefaultOrgSettings({
             : orgsError
               ? orgsError
               : "No public organisations listed on RSI yet."}
-        </p>
-      ) : null}
-
-      {draftNeedsInit ? (
-        <p className="form-hint profile-org-init-hint-mobile">
-          Not set up yet — any member can initialize.
         </p>
       ) : null}
     </div>

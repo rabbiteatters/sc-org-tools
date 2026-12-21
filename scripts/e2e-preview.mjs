@@ -625,9 +625,11 @@ try {
   if (await page.getByTestId("settings-theme").count()) {
     throw new Error("Profile Settings must not include app theme controls");
   }
-  // Init belongs on `/org` manage, not the Profile default picker in preview.
-  if (await page.getByTestId("init-org").count()) {
-    throw new Error("Profile Settings preview must not show org Init (manage-only)");
+  if (await page.getByRole("link", { name: "Open hub" }).count()) {
+    throw new Error("Open hub belongs on app Settings, not Profile Settings");
+  }
+  if (await page.getByRole("button", { name: "Initialize" }).count()) {
+    throw new Error("Initialize belongs on app Settings, not Profile Settings");
   }
   await page.getByTestId("account-menu").click();
   await page.getByTestId("account-menu-settings").click();
@@ -638,6 +640,12 @@ try {
   }
   if (await page.getByTestId("settings-default-org").count()) {
     throw new Error("App Settings must not show the character default organisation");
+  }
+  await page.getByTestId("settings-org-hub").waitFor();
+  await page.getByRole("link", { name: "Open hub" }).waitFor();
+  // Init belongs on `/org` manage when the preview org is already set up.
+  if (await page.getByTestId("init-org").count()) {
+    throw new Error("Settings preview must not show org Init (manage-only)");
   }
   step("account-demo");
 

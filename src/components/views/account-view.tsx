@@ -275,7 +275,7 @@ function OrgLogo({ org }: { org: Pick<AccountOrg, "sid" | "logoUrl"> }) {
   );
 }
 
-/** RSI organisations for the signed-in player. Default org and setup live on Settings. */
+/** RSI organisations for the signed-in player. Default org is on Profile Settings; hub actions are on app Settings. */
 function ProfileOrgMembership({
   account,
   orgsLoading = false,

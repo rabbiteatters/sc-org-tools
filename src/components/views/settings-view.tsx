@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BetaAccessOwnerPanel, BetaAccessUserPanel } from "@/components/beta-access-panel";
 import { BetaAccessPromptButton } from "@/components/beta-access-denied-dialog";
 import { BetaChannelToggle } from "@/components/beta-channel-toggle";
+import { OrgHubSettings } from "@/components/org-hub-settings";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -140,17 +141,19 @@ function ChannelPanel({
   );
 }
 
-/** App settings: theme, channel, and beta access. Character defaults live on Profile. */
+/** App settings: theme, channel, organisation hub actions, and beta access. Default org lives on Profile. */
 export function SettingsView({
   account = null,
   betaInvites = [],
   betaGrants = [],
   betaRenewRequests = [],
+  onRefresh,
 }: {
   account?: AccountView | null;
   betaInvites?: BetaInviteCode[];
   betaGrants?: BetaAccessGrant[];
   betaRenewRequests?: BetaRenewRequest[];
+  onRefresh?: () => void;
 }) {
   const pathname = usePathname();
   const [betaAccess, setBetaAccess] = useState(Boolean(account?.betaAccess));
@@ -192,7 +195,7 @@ export function SettingsView({
       <SiteNav active="settings" />
       <PageHeader
         title="Settings"
-        description="Theme, app channel, and beta access."
+        description="Theme, app channel, organisation hub, and beta access."
       />
       <AppearancePanel />
       {ready ? (
@@ -201,6 +204,16 @@ export function SettingsView({
           betaAccessRevoked={betaAccessRevoked}
           betaRenewRequested={betaRenewRequested}
         />
+      ) : null}
+      {account ? (
+        <Panel
+          headingId="settings-org-hub-heading"
+          title="Organisation hub"
+          description="Open or initialize the default organisation. The default itself is set on Profile."
+          narrow
+        >
+          <OrgHubSettings account={account} onRefresh={onRefresh} />
+        </Panel>
       ) : null}
       {account ? (
         <BetaAccessUserPanel
