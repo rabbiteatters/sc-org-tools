@@ -289,6 +289,21 @@ try {
       "Verified RSI handle is shown",
     );
     await page.getByTestId("profile-picture").waitFor();
+    assert(
+      (await page.getByTestId("profile-picture-cycle").getAttribute("data-avatar-source")) === "rsi",
+      "Verified profile starts on the RSI picture",
+    );
+    await page.getByTestId("profile-picture-cycle").click();
+    await page.getByTestId("profile-picture-source").filter({ hasText: "Discord" }).waitFor();
+    await page.reload({ waitUntil: "load" });
+    assert(
+      (await page.getByTestId("profile-picture-cycle").getAttribute("data-avatar-source")) ===
+        "discord",
+      "Discord picture choice survives reload",
+    );
+    await page.getByTestId("profile-picture-cycle").click();
+    await page.getByTestId("profile-picture-source").filter({ hasText: "RSI" }).waitFor();
+    step("profile picture cycles between RSI and Discord");
     {
       const profileTag = page.getByTestId("account-identity").getByTestId("account-verify-tag");
       assert(/verified/i.test(await profileTag.innerText()), "Profile shows verified tag");
@@ -306,6 +321,38 @@ try {
     await page.getByTestId("profile-org-memberships").waitFor();
     await assertLastChecked(page);
     await openProfileSettings(page);
+    await page.getByTestId("profile-visibility").waitFor();
+    assert(
+      (await page.getByTestId("profile-visibility-private").getAttribute("aria-pressed")) === "true",
+      "New profiles start private",
+    );
+    {
+      const guest = await browser.newContext();
+      const guestPage = await guest.newPage();
+      await guestPage.goto(`${site}/profile/Pilot_One`, { waitUntil: "load" });
+      await guestPage.getByTestId("public-profile-unavailable").waitFor();
+      await guest.close();
+    }
+    await page.getByTestId("profile-visibility-public").click();
+    await page.getByText(/Profile is public/).waitFor();
+    {
+      const guest = await browser.newContext();
+      const guestPage = await guest.newPage();
+      await guestPage.goto(`${site}/profile/Pilot_One`, { waitUntil: "load" });
+      await guestPage.getByTestId("public-profile-handle").waitFor();
+      assert(
+        /Pilot_One/.test(await guestPage.getByTestId("public-profile-handle").innerText()),
+        "Public profile shows the RSI handle",
+      );
+      assert(
+        (await guestPage.getByTestId("discord-identity").count()) === 0,
+        "Public profile hides Discord identity",
+      );
+      await guest.close();
+    }
+    await page.getByTestId("profile-visibility-private").click();
+    await page.getByText(/Profile is private/).waitFor();
+    step("profile visibility private and public");
     await page.getByTestId("account-org-list").waitFor();
     assert(
       (await (await orgOption(page, "TESTORG")).getAttribute("data-configured")) === "true",
@@ -397,6 +444,23 @@ try {
     state.profiles.get("wingman").bio = code;
     await page.getByTestId("verify-handle").click();
     await page.getByTestId("handle-verified").waitFor();
+    {
+      const { page: alicePage } = alice;
+      await alicePage.goto(`${site}/profile`, { waitUntil: "load" });
+      await openProfileSettings(alicePage);
+      await alicePage.getByTestId("profile-visibility-org").click();
+      await alicePage.getByText(/org \/ friends/).waitFor();
+      await page.goto(`${site}/profile/Pilot_One`, { waitUntil: "load" });
+      await page.getByTestId("public-profile-handle").waitFor();
+      const guest = await browser.newContext();
+      const guestPage = await guest.newPage();
+      await guestPage.goto(`${site}/profile/Pilot_One`, { waitUntil: "load" });
+      await guestPage.getByTestId("public-profile-unavailable").waitFor();
+      await guest.close();
+      await alicePage.getByTestId("profile-visibility-private").click();
+      await alicePage.getByText(/Profile is private/).waitFor();
+      step("org / friends can open a shared-org profile");
+    }
     // Personal mode: Wingman is not in TESTORG but can still manage personal holdings.
     {
       const form = await openVentureCoreDetail(page);

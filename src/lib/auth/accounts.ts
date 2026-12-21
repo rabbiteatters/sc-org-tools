@@ -20,6 +20,7 @@ import type {
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
 import { isAppOwner } from "./app-owner";
+import { normalizeAvatarSource, normalizeProfileVisibility } from "./profile-prefs";
 import { getBetaAccessStanding } from "./beta-access";
 import {
   canEditOrgManageConfig,
@@ -48,15 +49,30 @@ export type AccountRow = {
   selected_org_sid: string | null;
   last_login_at: string;
   previous_login_at: string | null;
+  avatar_source: string | null;
+  profile_visibility: string | null;
 };
 
 const COLUMNS = `id, discord_id, discord_username, discord_global_name, avatar,
   guild_member, discord_roles, rsi_handle, verification_code,
   verification_issued_at, handle_verified_at, org_member, org_status,
-  org_checked_at, org_rank, selected_org_sid, last_login_at, previous_login_at`;
+  org_checked_at, org_rank, selected_org_sid, last_login_at, previous_login_at,
+  avatar_source, profile_visibility`;
 
 export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
+
+export async function getVerifiedAccountByHandle(handle: string): Promise<AccountRow | null> {
+  const trimmed = handle.trim();
+  if (!trimmed) return null;
+  const rows = await sharedSql<AccountRow>(
+    `select ${COLUMNS} from member_accounts
+     where handle_verified_at is not null
+       and lower(rsi_handle) = lower($1)`,
+    [trimmed],
+  );
+  return rows[0] ?? null;
+}
 
 export async function getAccountByDiscordId(discordId: string): Promise<AccountRow | null> {
   const id = String(discordId);
@@ -176,6 +192,8 @@ export function toView(row: AccountRow): AccountView {
     lastLoginAt: row.last_login_at,
     previousLoginAt: row.previous_login_at,
     accountKind: "discord",
+    avatarSource: normalizeAvatarSource(row.avatar_source),
+    profileVisibility: normalizeProfileVisibility(row.profile_visibility),
   };
 }
 

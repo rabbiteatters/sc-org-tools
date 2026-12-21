@@ -258,6 +258,8 @@ function StaticLandingVerify() {
     orgsError: null,
     orgsFetchedAt: null,
     appOrgs: {},
+    avatarSource: "rsi",
+    profileVisibility: "private",
   }));
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);

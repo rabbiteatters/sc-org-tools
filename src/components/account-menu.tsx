@@ -7,9 +7,10 @@ import { logoutAction } from "@/app/account-actions";
 import { paths } from "@/lib/app-paths";
 import { AUTH_CHANGED_EVENT, notifyAuthChanged } from "@/lib/auth/session-events";
 import { displayName } from "@/lib/auth/display-name";
+import { profilePictureSrc } from "@/lib/auth/profile-prefs";
 import { hrefPath } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
-import { getLandingAuth } from "@/preview/landing-auth";
+import { accountStateFromLanding, getLandingAuth } from "@/preview/landing-auth";
 
 type SessionSummary = {
   enabled: boolean;
@@ -17,6 +18,7 @@ type SessionSummary = {
     username: string;
     avatarUrl: string | null;
     rsiAvatarUrl: string | null;
+    avatarSource?: "rsi" | "discord";
     rsiHandle: string | null;
     handleVerified: boolean;
     orgMember: boolean;
@@ -205,8 +207,12 @@ export function AccountMenu() {
       fallback: "Account",
     });
     const verified = auth.handleVerified && Boolean(auth.rsiHandle);
+    const state = accountStateFromLanding(auth);
+    const avatarUrl = state.account
+      ? profilePictureSrc({ ...state.account, avatarSource: auth.avatarSource })
+      : null;
     return (
-      <SignedInMenu label={label} verified={verified} avatarUrl={null} />
+      <SignedInMenu label={label} verified={verified} avatarUrl={avatarUrl} />
     );
   }
   if (session === null) {
@@ -238,7 +244,13 @@ export function AccountMenu() {
     fallback: "Profile",
   });
   const verified = user.handleVerified && Boolean(user.rsiHandle);
-  const avatarUrl = verified ? user.rsiAvatarUrl : null;
+  const avatarUrl = profilePictureSrc({
+    avatarSource: user.avatarSource,
+    avatarUrl: user.avatarUrl,
+    rsiAvatarUrl: user.rsiAvatarUrl,
+    handleVerified: user.handleVerified,
+    rsiHandle: user.rsiHandle,
+  });
   return (
     <SignedInMenu label={label} verified={verified} avatarUrl={avatarUrl} />
   );

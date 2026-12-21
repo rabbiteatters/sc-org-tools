@@ -1,6 +1,7 @@
 /** Client-safe shapes for the account page, the nav menu and storage gating. */
 
 import type { RankPermissionRow } from "./org-permissions";
+import type { AvatarSource, ProfileVisibility } from "./profile-prefs";
 
 export type OrgStatus =
   | "member"
@@ -28,6 +29,10 @@ export type AccountView = {
   avatarUrl: string | null;
   /** Public RSI citizen thumbnail when the handle is verified. */
   rsiAvatarUrl?: string | null;
+  /** Chosen picture: RSI citizen thumbnail or Discord avatar. */
+  avatarSource?: AvatarSource;
+  /** Who may open `/profile/{handle}`. */
+  profileVisibility?: ProfileVisibility;
   guildMember: boolean;
   rsiHandle: string | null;
   handleVerified: boolean;
@@ -96,6 +101,8 @@ export const DEMO_ACCOUNT: AccountView = {
   username: "demo-pilot",
   globalName: "Demo Pilot",
   avatarUrl: null,
+  avatarSource: "rsi",
+  profileVisibility: "private",
   guildMember: true,
   rsiHandle: "Demo_Pilot",
   handleVerified: true,

@@ -16,6 +16,7 @@ import {
 } from "@/lib/auth/linking";
 import { searchOrganisations, type OrgSearchHit } from "@/lib/auth/org-access";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
+import { setAvatarSource, setProfileVisibility } from "@/lib/auth/profile-access";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { paths } from "@/lib/app-paths";
 import { resolveOrgSid } from "@/lib/org-sid";
@@ -95,6 +96,16 @@ export async function saveOrgLocationsAction(formData: FormData): Promise<Action
       homeLocation: homeRaw == null ? undefined : String(homeRaw),
       defaultRefineryLocation: refineryRaw == null ? undefined : String(refineryRaw),
     }),
+  );
+}
+
+export async function setAvatarSourceAction(formData: FormData): Promise<ActionResult> {
+  return withAccount((row) => setAvatarSource(row, String(formData.get("avatarSource") ?? "")));
+}
+
+export async function setProfileVisibilityAction(formData: FormData): Promise<ActionResult> {
+  return withAccount((row) =>
+    setProfileVisibility(row, String(formData.get("visibility") ?? "")),
   );
 }
 

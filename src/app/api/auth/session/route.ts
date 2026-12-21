@@ -15,6 +15,7 @@ export async function GET() {
             username: account.rsiHandle ?? account.globalName ?? account.username,
             avatarUrl: account.avatarUrl,
             rsiAvatarUrl: account.rsiAvatarUrl ?? null,
+            avatarSource: account.avatarSource ?? "rsi",
             rsiHandle: account.rsiHandle,
             handleVerified: account.handleVerified,
             orgMember: account.orgMember,

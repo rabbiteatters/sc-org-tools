@@ -570,6 +570,10 @@ try {
   if ((await page.getByTestId("profile-picture").count()) !== 1) {
     throw new Error("Profile page should show the profile picture");
   }
+  await page.getByTestId("profile-picture-cycle").click();
+  await page.getByTestId("profile-picture-source").filter({ hasText: "Discord" }).waitFor();
+  await page.getByTestId("profile-picture-cycle").click();
+  await page.getByTestId("profile-picture-source").filter({ hasText: "RSI" }).waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account should show the landing login handle");
   }
@@ -617,6 +621,9 @@ try {
     throw new Error("Profile Settings must mark the Settings tab selected");
   }
   await page.getByTestId("settings-default-org").waitFor();
+  await page.getByTestId("profile-visibility-private").waitFor();
+  await page.getByTestId("profile-visibility-public").click();
+  await page.getByText(/Profile is public/).waitFor();
   await page.getByTestId("account-org-list").waitFor();
   if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
     throw new Error("Orgs not set up for the app should be marked not set up");

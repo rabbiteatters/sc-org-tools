@@ -13,6 +13,8 @@ import {
 } from "@/app/account-actions";
 import Link from "next/link";
 import { DefaultOrgSettings } from "@/components/default-org-settings";
+import { ProfilePictureCycle } from "@/components/profile-picture";
+import { ProfileVisibilitySettings } from "@/components/profile-visibility-settings";
 import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -250,38 +252,6 @@ function RsiHandleForm({
         </div>
       ) : null}
     </div>
-  );
-}
-
-function ProfilePicture({ account, name }: { account: Account; name: string }) {
-  const src =
-    account.handleVerified && account.rsiHandle
-      ? (account.rsiAvatarUrl ?? null)
-      : account.avatarUrl;
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- RSI/Discord avatar hosts are not in next/image config
-      <img
-        className="account-avatar profile-rsi-avatar"
-        src={src}
-        alt=""
-        width={64}
-        height={64}
-        data-testid="profile-picture"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return (
-    <span
-      className="account-avatar account-avatar-fallback profile-rsi-avatar"
-      data-testid="profile-picture"
-      aria-hidden="true"
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
   );
 }
 
@@ -698,37 +668,48 @@ export function AccountView({
           </div>
         </Panel>
       ) : mode === "settings" ? (
-        <Panel
-          headingId="profile-default-org-heading"
-          title="Default organisation"
-          description="Used by the header. -None- is personal."
-          narrow
-        >
-          {verified ? (
-            <DefaultOrgSettings
-              account={account}
-              orgsLoading={orgsLoading}
-              orgsError={orgsError}
-              onRefresh={onRefresh}
-            />
-          ) : (
-            <p className="form-hint" data-testid="profile-settings-unverified">
-              Verify your RSI handle in Edit before choosing a default organisation.
-            </p>
-          )}
-        </Panel>
+        <>
+          <Panel
+            headingId="profile-default-org-heading"
+            title="Default organisation"
+            description="Used by the header. -None- is personal."
+            narrow
+          >
+            {verified ? (
+              <DefaultOrgSettings
+                account={account}
+                orgsLoading={orgsLoading}
+                orgsError={orgsError}
+                onRefresh={onRefresh}
+              />
+            ) : (
+              <p className="form-hint" data-testid="profile-settings-unverified">
+                Verify your RSI handle in Edit before choosing a default organisation.
+              </p>
+            )}
+          </Panel>
+          <Panel
+            headingId="profile-visibility-heading"
+            title="Profile visibility"
+            description="Private, org / friends, or public."
+            narrow
+          >
+            <ProfileVisibilitySettings account={account} onRefresh={onRefresh} />
+          </Panel>
+        </>
       ) : (
         <>
           <Panel headingId="rsi-heading" title="RSI profile" narrow>
             <div className="account-block" data-testid="account-identity">
               <div className="profile-rsi-row">
                 <div className="profile-rsi-main">
-                  <ProfilePicture
+                  <ProfilePictureCycle
                     account={account}
                     name={displayName({
                       rsiHandle: account.rsiHandle,
                       fallback: account.globalName ?? account.username ?? "Pilot",
                     })}
+                    onRefresh={onRefresh}
                   />
                   <div className="profile-rsi-copy">
                   <div
