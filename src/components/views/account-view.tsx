@@ -12,6 +12,7 @@ import {
   type ActionResult,
 } from "@/app/account-actions";
 import Link from "next/link";
+import { DefaultOrgSettings } from "@/components/default-org-settings";
 import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -561,7 +562,9 @@ export function HandleSection({
   );
 }
 
-/** User profile: RSI profile and organisation memberships. Defaults and beta access live on Settings. */
+type ProfileMode = "view" | "edit" | "settings";
+
+/** User profile: RSI handle, organisation memberships, and character settings such as default org. */
 export function AccountView({
   state,
   authError,
@@ -574,42 +577,45 @@ export function AccountView({
   const { account, demo = false, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
   const verified = Boolean(account?.handleVerified && account.rsiHandle);
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<ProfileMode>("view");
+  const editing = mode === "edit";
 
   return (
     <div className="app-shell">
       <SiteNav active="profile" />
       <PageHeader
         title="Profile"
-        description="RSI handle and organisation memberships."
+        description="RSI handle, organisation memberships, and character settings."
         actions={
           account ? (
             <div className="profile-mode-bar" data-testid="profile-mode-bar">
               <button
                 type="button"
-                className={editing ? "btn-secondary" : "btn-secondary active"}
+                className={mode === "view" ? "btn-secondary active" : "btn-secondary"}
                 data-testid="profile-mode-view"
-                aria-pressed={!editing}
-                onClick={() => setEditing(false)}
+                aria-pressed={mode === "view"}
+                onClick={() => setMode("view")}
               >
                 View
               </button>
               <button
                 type="button"
-                className={editing ? "btn-secondary active" : "btn-secondary"}
+                className={mode === "edit" ? "btn-secondary active" : "btn-secondary"}
                 data-testid="profile-mode-edit"
-                aria-pressed={editing}
-                onClick={() => setEditing(true)}
+                aria-pressed={mode === "edit"}
+                onClick={() => setMode("edit")}
               >
                 Edit
               </button>
-              <a
-                href={hrefPath(paths.settings)}
-                className="btn-secondary"
+              <button
+                type="button"
+                className={mode === "settings" ? "btn-secondary active" : "btn-secondary"}
                 data-testid="profile-open-settings"
+                aria-pressed={mode === "settings"}
+                onClick={() => setMode("settings")}
               >
                 Settings
-              </a>
+              </button>
             </div>
           ) : null
         }
@@ -658,6 +664,26 @@ export function AccountView({
               </a>
             )}
           </div>
+        </Panel>
+      ) : mode === "settings" ? (
+        <Panel
+          headingId="profile-default-org-heading"
+          title="Default organisation"
+          description="Used by the header. -None- is personal."
+          narrow
+        >
+          {verified ? (
+            <DefaultOrgSettings
+              account={account}
+              orgsLoading={orgsLoading}
+              orgsError={orgsError}
+              onRefresh={onRefresh}
+            />
+          ) : (
+            <p className="form-hint" data-testid="profile-settings-unverified">
+              Verify your RSI handle in Edit before choosing a default organisation.
+            </p>
+          )}
         </Panel>
       ) : (
         <>

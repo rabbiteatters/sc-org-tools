@@ -1,5 +1,4 @@
 import { SettingsView } from "@/components/views/settings-view";
-import type { AccountOrg } from "@/lib/auth/account-types";
 import { getAccountState } from "@/lib/auth/accounts";
 import {
   listActiveBetaGrants,
@@ -9,18 +8,8 @@ import {
   type BetaInviteCode,
   type BetaRenewRequest,
 } from "@/lib/auth/beta-access";
-import { fetchOrgLogoMap } from "@/lib/rsi/client";
 
 export const dynamic = "force-dynamic";
-
-async function withOrgLogos(orgs: AccountOrg[]): Promise<AccountOrg[]> {
-  if (!orgs.length) return orgs;
-  const logos = await fetchOrgLogoMap(orgs.map((org) => org.sid));
-  return orgs.map((org) => ({
-    ...org,
-    logoUrl: logos[org.sid.toUpperCase()] ?? org.logoUrl ?? null,
-  }));
-}
 
 export default async function SettingsPage() {
   const state = await getAccountState();
@@ -41,14 +30,9 @@ export default async function SettingsPage() {
       betaRenewRequests = [];
     }
   }
-  const account = state.account
-    ? { ...state.account, orgs: await withOrgLogos(state.account.orgs ?? []) }
-    : null;
   return (
     <SettingsView
-      account={account}
-      orgsLoading={state.orgsLoading}
-      orgsError={state.orgsError}
+      account={state.account}
       betaInvites={betaInvites}
       betaGrants={betaGrants}
       betaRenewRequests={betaRenewRequests}

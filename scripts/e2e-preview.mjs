@@ -587,7 +587,7 @@ try {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
   if (await page.getByTestId("set-default-org").count()) {
-    throw new Error("Default organisation belongs on Settings, not Profile");
+    throw new Error("Default organisation belongs on Profile Settings, not View");
   }
   await page.getByTestId("recheck-org").click();
   await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
@@ -597,9 +597,11 @@ try {
   if (await page.getByTestId("unlink-handle").count()) {
     throw new Error("View mode must not show Unlink");
   }
-  await page.getByTestId("profile-open-settings").waitFor();
   await page.getByTestId("profile-mode-edit").click();
   await page.getByTestId("unlink-handle").waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("Default organisation belongs on Profile Settings, not Edit");
+  }
   await page.getByTestId("profile-mode-view").click();
   if (await page.getByTestId("unlink-handle").count()) {
     throw new Error("Leaving Edit must hide Unlink");
@@ -607,9 +609,11 @@ try {
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
   }
-  await page.getByTestId("account-menu").click();
-  await page.getByTestId("account-menu-settings").click();
-  await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+  await page.getByTestId("profile-open-settings").click();
+  if ((await page.getByTestId("profile-open-settings").getAttribute("aria-pressed")) !== "true") {
+    throw new Error("Profile Settings must mark the Settings tab selected");
+  }
+  await page.getByTestId("settings-default-org").waitFor();
   await page.getByTestId("account-org-list").waitFor();
   if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
     throw new Error("Orgs not set up for the app should be marked not set up");
@@ -618,9 +622,22 @@ try {
   await selectProfileOrg(page, "TESTORG");
   await page.getByTestId("set-default-org").click();
   await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
-  // Init belongs on `/org` manage, not the settings default picker in preview.
+  if (await page.getByTestId("settings-theme").count()) {
+    throw new Error("Profile Settings must not include app theme controls");
+  }
+  // Init belongs on `/org` manage, not the Profile default picker in preview.
   if (await page.getByTestId("init-org").count()) {
-    throw new Error("Settings preview must not show org Init (manage-only)");
+    throw new Error("Profile Settings preview must not show org Init (manage-only)");
+  }
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-settings").click();
+  await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+  await page.getByTestId("settings-theme").waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("App Settings must not own the default organisation");
+  }
+  if (await page.getByTestId("settings-default-org").count()) {
+    throw new Error("App Settings must not show the character default organisation");
   }
   step("account-demo");
 

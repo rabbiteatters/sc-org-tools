@@ -150,6 +150,14 @@ async function openProfileEdit(page) {
   await page.getByTestId("profile-mode-edit").waitFor();
 }
 
+async function openProfileSettings(page) {
+  if (!page.url().includes("/profile")) {
+    await page.goto(`${site}/profile`, { waitUntil: "load" });
+  }
+  await page.getByTestId("profile-open-settings").click();
+  await page.getByTestId("settings-default-org").waitFor();
+}
+
 async function claimAndVerify(page, handle) {
   const previous = await page
     .getByTestId("verification-code")
@@ -296,7 +304,7 @@ try {
     }
     await page.getByTestId("profile-org-memberships").waitFor();
     await assertLastChecked(page);
-    await page.goto(`${site}/settings`, { waitUntil: "load" });
+    await openProfileSettings(page);
     await page.getByTestId("account-org-list").waitFor();
     assert(
       (await (await orgOption(page, "TESTORG")).getAttribute("data-configured")) === "true",
@@ -327,7 +335,7 @@ try {
       step("personal mode can add stock");
     }
 
-    await page.goto(`${site}/settings`, { waitUntil: "load" });
+    await openProfileSettings(page);
     await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: TESTORG|Selected TESTORG|TESTORG/i);
@@ -402,7 +410,7 @@ try {
       step("non-TESTORG member works in personal mode");
     }
 
-    await page.goto(`${site}/settings`, { waitUntil: "load" });
+    await openProfileSettings(page);
     await selectProfileOrg(page, "OTHERORG");
     await page.getByTestId("set-default-org").click();
     await flash(page, /Org view: OTHERORG|Selected OTHERORG|OTHERORG/i);
@@ -425,7 +433,7 @@ try {
       /officer/i.test(await page.getByTestId("profile-org-TESTORG").innerText()),
       "Affiliate appears in the Profile org list with rank",
     );
-    await page.goto(`${site}/settings`, { waitUntil: "load" });
+    await openProfileSettings(page);
     await selectProfileOrg(page, "TESTORG");
     await page.getByTestId("set-default-org").click();
     step("affiliate found in the member list");

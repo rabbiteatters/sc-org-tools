@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BetaAccessOwnerPanel, BetaAccessUserPanel } from "@/components/beta-access-panel";
 import { BetaAccessPromptButton } from "@/components/beta-access-denied-dialog";
 import { BetaChannelToggle } from "@/components/beta-channel-toggle";
-import { DefaultOrgSettings } from "@/components/default-org-settings";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { SiteNav } from "@/components/site-nav";
@@ -18,7 +16,6 @@ import type {
   BetaRenewRequest,
 } from "@/lib/auth/beta-access";
 import { AUTH_CHANGED_EVENT } from "@/lib/auth/session-events";
-import { paths } from "@/lib/app-paths";
 import { buildSha } from "@/lib/build-info";
 import { hrefPath, isBetaChannel } from "@/lib/channel";
 
@@ -143,23 +140,17 @@ function ChannelPanel({
   );
 }
 
-/** App settings: theme, channel, default organisation, and beta access. */
+/** App settings: theme, channel, and beta access. Character defaults live on Profile. */
 export function SettingsView({
   account = null,
-  orgsLoading = false,
-  orgsError = null,
   betaInvites = [],
   betaGrants = [],
   betaRenewRequests = [],
-  onRefresh,
 }: {
   account?: AccountView | null;
-  orgsLoading?: boolean;
-  orgsError?: string | null;
   betaInvites?: BetaInviteCode[];
   betaGrants?: BetaAccessGrant[];
   betaRenewRequests?: BetaRenewRequest[];
-  onRefresh?: () => void;
 }) {
   const pathname = usePathname();
   const [betaAccess, setBetaAccess] = useState(Boolean(account?.betaAccess));
@@ -196,14 +187,12 @@ export function SettingsView({
     };
   }, [pathname]);
 
-  const verified = Boolean(account?.handleVerified && account.rsiHandle);
-
   return (
     <div className="app-shell" data-testid="settings-page">
       <SiteNav active="settings" />
       <PageHeader
         title="Settings"
-        description="Theme, app channel, default organisation, and beta access."
+        description="Theme, app channel, and beta access."
       />
       <AppearancePanel />
       {ready ? (
@@ -212,34 +201,6 @@ export function SettingsView({
           betaAccessRevoked={betaAccessRevoked}
           betaRenewRequested={betaRenewRequested}
         />
-      ) : null}
-      {account && verified ? (
-        <Panel
-          headingId="settings-default-org-heading"
-          title="Default organisation"
-          description="Used by the header. -None- is personal."
-          narrow
-        >
-          <DefaultOrgSettings
-            account={account}
-            orgsLoading={orgsLoading}
-            orgsError={orgsError}
-            onRefresh={onRefresh}
-          />
-        </Panel>
-      ) : account ? (
-        <Panel
-          headingId="settings-default-org-heading"
-          title="Default organisation"
-          description="Used by the header. -None- is personal."
-          narrow
-        >
-          <p className="form-hint">
-            Verify your RSI handle on{" "}
-            <Link href={hrefPath(paths.profile)}>Profile</Link> before choosing a default
-            organisation.
-          </p>
-        </Panel>
       ) : null}
       {account ? (
         <BetaAccessUserPanel
