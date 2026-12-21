@@ -253,6 +253,38 @@ function RsiHandleForm({
   );
 }
 
+function ProfilePicture({ account, name }: { account: Account; name: string }) {
+  const src =
+    account.handleVerified && account.rsiHandle
+      ? (account.rsiAvatarUrl ?? null)
+      : account.avatarUrl;
+  const [failed, setFailed] = useState(false);
+  if (src && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- RSI/Discord avatar hosts are not in next/image config
+      <img
+        className="account-avatar profile-rsi-avatar"
+        src={src}
+        alt=""
+        width={64}
+        height={64}
+        data-testid="profile-picture"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <span
+      className="account-avatar account-avatar-fallback profile-rsi-avatar"
+      data-testid="profile-picture"
+      aria-hidden="true"
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
 function OrgLogo({ org }: { org: Pick<AccountOrg, "sid" | "logoUrl"> }) {
   if (org.logoUrl) {
     return (
@@ -691,6 +723,14 @@ export function AccountView({
             <div className="account-block" data-testid="account-identity">
               <div className="profile-rsi-row">
                 <div className="profile-rsi-main">
+                  <ProfilePicture
+                    account={account}
+                    name={displayName({
+                      rsiHandle: account.rsiHandle,
+                      fallback: account.globalName ?? account.username ?? "Pilot",
+                    })}
+                  />
+                  <div className="profile-rsi-copy">
                   <div
                     className="profile-rsi-name-row"
                     data-testid="verified-rsi-handle"
@@ -716,6 +756,7 @@ export function AccountView({
                   <span className="account-sub" data-testid="discord-identity">
                     Signed in via Discord as {account.globalName ?? account.username}
                   </span>
+                  </div>
                 </div>
                 {verified && editing ? (
                   <div className="profile-rsi-actions">

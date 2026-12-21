@@ -288,6 +288,7 @@ try {
       /Pilot_One/.test(await page.getByTestId("account-display-name").innerText()),
       "Verified RSI handle is shown",
     );
+    await page.getByTestId("profile-picture").waitFor();
     {
       const profileTag = page.getByTestId("account-identity").getByTestId("account-verify-tag");
       assert(/verified/i.test(await profileTag.innerText()), "Profile shows verified tag");

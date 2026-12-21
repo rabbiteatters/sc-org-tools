@@ -567,6 +567,9 @@ try {
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account identity should be the RSI handle");
   }
+  if ((await page.getByTestId("profile-picture").count()) !== 1) {
+    throw new Error("Profile page should show the profile picture");
+  }
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account should show the landing login handle");
   }
