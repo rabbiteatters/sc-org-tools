@@ -6,6 +6,7 @@ import {
   upsertReputationAction,
   type ActionResult,
 } from "@/app/rep-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import type {
   Crewmate,
   CrewmateReputation,
@@ -27,8 +28,8 @@ export function RepUpdateForm({
   onDone,
 }: RepUpdateFormProps) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [crewmateId, setCrewmateId] = useState(
     editing?.crewmate_id ?? crewmates[0]?.id ?? "",
   );
@@ -53,7 +54,6 @@ export function RepUpdateForm({
   }, [selectedFaction, repValue]);
 
   function handleSubmit(formData: FormData) {
-    setError(null);
     formData.set("crewmateId", crewmateId);
     formData.set("factionId", factionId);
     formData.set("factionName", selectedFaction?.name ?? "");
@@ -63,7 +63,7 @@ export function RepUpdateForm({
     startTransition(async () => {
       const result: ActionResult = await upsertReputationAction(formData);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       onDone?.();
@@ -171,7 +171,6 @@ export function RepUpdateForm({
             .join(" · ")}
         </p>
       ) : null}
-      {error ? <p className="form-error">{error}</p> : null}
       <div className="form-actions">
         <button type="submit" className="btn-primary" disabled={pending}>
           {pending

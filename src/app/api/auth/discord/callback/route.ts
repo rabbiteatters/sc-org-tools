@@ -34,7 +34,10 @@ export async function GET(request: NextRequest) {
     response.cookies.set(NEXT_COOKIE, "", cleared);
     return response;
   };
-  const back = (auth: string, next = "/home") => {
+  const savedNext = request.cookies.get(NEXT_COOKIE)?.value ?? "/home";
+  const returnTo =
+    savedNext.startsWith("/") && !savedNext.startsWith("//") ? savedNext : "/home";
+  const back = (auth: string, next = returnTo) => {
     const url = channelUrl(next, config.origin);
     if (auth) url.searchParams.set("auth", auth);
     return clearOauthCookies(NextResponse.redirect(url));
@@ -60,9 +63,7 @@ export async function GET(request: NextRequest) {
       if (!guild) return back("not_in_guild");
     }
     await upsertLogin(user, guild);
-    const rawNext = request.cookies.get(NEXT_COOKIE)?.value ?? "/home";
-    const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/home";
-    const response = back("", next);
+    const response = back("", returnTo);
     response.cookies.set(
       SESSION_COOKIE,
       createSessionToken(user.id, config.sessionSecret),

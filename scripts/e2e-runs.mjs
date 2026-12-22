@@ -260,7 +260,7 @@ try {
     "preview should show 1.53 SCU",
   );
   await dialog.getByTestId("refine-confirm").click();
-  await detail.getByTestId("refine-notice").waitFor({ timeout: 15_000 });
+  await page.getByTestId("refine-notice").waitFor({ timeout: 15_000 });
   await page.waitForFunction(
     () => !document.querySelector("[data-testid=storage-detail] [data-testid=refine-lot]"),
   );

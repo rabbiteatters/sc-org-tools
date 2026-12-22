@@ -11,11 +11,12 @@ import {
   type ActionResult,
 } from "@/app/account-actions";
 import { BrandMark } from "@/components/brand-mark";
+import { useNoticeToast } from "@/components/notice-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { AccountState } from "@/lib/auth/account-types";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
 import { paths } from "@/lib/app-paths";
-import { hrefPath } from "@/lib/channel";
+import { hrefPath, isBetaChannel } from "@/lib/channel";
 import { useRouter } from "@/lib/use-router";
 import {
   claimLandingHandle,
@@ -36,13 +37,11 @@ const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
 function VerifiedLanding({
   auth,
   pending,
-  message,
   onSignOut,
   onOrgs,
 }: {
   auth: LandingAuthState;
   pending: boolean;
-  message: { kind: "ok" | "error"; text: string } | null;
   onSignOut: () => void;
   onOrgs: (state: LandingAuthState) => void;
 }) {
@@ -136,7 +135,6 @@ function VerifiedLanding({
           Sign out
         </button>
       </div>
-      <Message message={message} />
     </div>
   );
 }
@@ -144,10 +142,10 @@ function VerifiedLanding({
 /** Open browser-only tools: personal by default, optional guest org. */
 function GuestOrgOpen() {
   const router = useNextRouter();
+  const { showNotice } = useNoticeToast();
   const [asking, setAsking] = useState(false);
   const [orgSid, setOrgSid] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   if (!asking) {
     return (
@@ -173,10 +171,9 @@ function GuestOrgOpen() {
       onSubmit={(event) => {
         event.preventDefault();
         setPending(true);
-        setError(null);
         const result = setGuestOrg(orgSid);
         if (!result.ok) {
-          setError(result.error);
+          showNotice({ kind: "error", text: result.error });
           setPending(false);
           return;
         }
@@ -212,37 +209,27 @@ function GuestOrgOpen() {
           disabled={pending}
           onClick={() => {
             setAsking(false);
-            setError(null);
           }}
         >
           Cancel
         </button>
       </div>
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : (
-        <p className="landing-note">
-          Needed only without Discord. Sign in above to skip this.
-        </p>
-      )}
+      <p className="landing-note">
+        Needed only without Discord. Sign in above to skip this.
+      </p>
     </form>
   );
 }
 
 function useLandingAction(demo: boolean) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(
-    null,
-  );
   function run(task: () => Promise<ActionResult>) {
     if (demo) return;
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
@@ -251,24 +238,12 @@ function useLandingAction(demo: boolean) {
       router.refresh();
     });
   }
-  return { pending: pending || demo, message, setMessage, run };
-}
-
-function Message({
-  message,
-}: {
-  message: { kind: "ok" | "error"; text: string } | null;
-}) {
-  if (!message) return null;
-  return (
-    <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-      {message.text}
-    </p>
-  );
+  return { pending: pending || demo, run };
 }
 
 /** Static preview: local Discord demo + org/handle bio-code flow in localStorage. */
 function StaticLandingVerify() {
+  const { showNotice } = useNoticeToast();
   const [ready, setReady] = useState(false);
   const [auth, setAuth] = useState<LandingAuthState>(() => ({
     signedIn: false,
@@ -283,13 +258,13 @@ function StaticLandingVerify() {
     orgsError: null,
     orgsFetchedAt: null,
     appOrgs: {},
+    avatarSource: "rsi",
+    profileVisibility: "private",
+    profileFields: { picture: true, handle: true, orgs: true, discord: false },
   }));
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(
-    null,
-  );
 
   useEffect(() => {
     const next = getLandingAuth();
@@ -305,7 +280,7 @@ function StaticLandingVerify() {
   ) {
     setAuth(result.state);
     setHandle(result.state.rsiHandle ?? handle);
-    setMessage(
+    showNotice(
       result.ok
         ? { kind: "ok", text: result.notice }
         : { kind: "error", text: result.error },
@@ -344,7 +319,6 @@ function StaticLandingVerify() {
           your RSI handle for a one-time bio code you can verify locally. Without
           Discord, Try preview opens tools in personal mode (no org required).
         </p>
-        <Message message={message} />
       </div>
     );
   }
@@ -354,7 +328,6 @@ function StaticLandingVerify() {
       <VerifiedLanding
         auth={auth}
         pending={pending}
-        message={message}
         onSignOut={() => {
           setPending(true);
           apply(signOutLandingDemo());
@@ -469,7 +442,6 @@ function StaticLandingVerify() {
           </div>
         </div>
       ) : null}
-      <Message message={message} />
       <button
         type="button"
         className="btn-ghost landing-signout-inline"
@@ -490,7 +462,7 @@ function StaticLandingVerify() {
 function SignedInVerify({ state }: { state: AccountState }) {
   const account = state.account!;
   const demo = Boolean(state.demo);
-  const { pending, message, run } = useLandingAction(demo);
+  const { pending, run } = useLandingAction(demo);
   const [copied, setCopied] = useState(false);
   const code = account.verificationCode;
 
@@ -555,7 +527,6 @@ function SignedInVerify({ state }: { state: AccountState }) {
             Sign out
           </button>
         </div>
-        <Message message={message} />
       </div>
     );
   }
@@ -604,13 +575,15 @@ function SignedInVerify({ state }: { state: AccountState }) {
           >
             {pending ? "Working…" : code ? "Issue a new code" : "Get verification code"}
           </button>
-          <Link
-            href={paths.home}
-            className="btn-secondary landing-cta"
-            data-testid="landing-enter-preview"
-          >
-            Try preview
-          </Link>
+          {!isBetaChannel() ? (
+            <Link
+              href={paths.home}
+              className="btn-secondary landing-cta"
+              data-testid="landing-enter-preview"
+            >
+              Try preview
+            </Link>
+          ) : null}
         </div>
       </form>
       {code ? (
@@ -651,7 +624,6 @@ function SignedInVerify({ state }: { state: AccountState }) {
           </div>
         </div>
       ) : null}
-      <Message message={message} />
       <button
         type="button"
         className="btn-ghost landing-signout-inline"
@@ -681,16 +653,18 @@ function formatSince(iso: string | null | undefined): string {
 
 /** Scaffold: temporary user+password accounts are not wired to the Discord session yet. */
 function TempAccountScaffold() {
-  const [message, setMessage] = useState<string | null>(null);
+  const { showNotice } = useNoticeToast();
   return (
     <form
       className="landing-form landing-temp-form"
       data-testid="landing-temp-login"
       onSubmit={(event) => {
         event.preventDefault();
-        setMessage(
-          "Temporary accounts are not connected yet — use Discord for a permanent login, or Try preview.",
-        );
+        showNotice({
+          kind: "warning",
+          text: "Temporary accounts are not connected yet — use Discord for a permanent login, or Try preview.",
+          testId: "landing-temp-note",
+        });
       }}
     >
       <p className="landing-auth-status">
@@ -721,21 +695,49 @@ function TempAccountScaffold() {
           Continue with temporary account
         </button>
       </div>
-      {message ? (
-        <p className="landing-note" role="status" data-testid="landing-temp-note">
-          {message}
-        </p>
-      ) : (
-        <p className="landing-note">
-          Password login needs a dedicated store and session subject (not Discord id). UI is ready;
-          backend wiring is still outstanding.
-        </p>
-      )}
+      <p className="landing-note">
+        Password login needs a dedicated store and session subject (not Discord id). UI is ready;
+        backend wiring is still outstanding.
+      </p>
     </form>
   );
 }
 
 function SignInGate({ state }: { state: AccountState }) {
+  const onBeta = isBetaChannel();
+
+  // Beta is invite-only: Discord sign-in only — no temp accounts or guest preview.
+  if (onBeta) {
+    return (
+      <div className="landing-auth" data-testid="landing-sign-in">
+        <div className="landing-signin-panel" data-testid="landing-discord-panel">
+          <p className="landing-auth-status">
+            <strong>Beta — invite only</strong> — Sign in with Discord, then redeem an invite
+            link or code. Preview and temporary accounts are disabled on this build.
+          </p>
+          <div className="landing-actions">
+            {state.enabled ? (
+              <a
+                href={hrefPath(paths.discordLogin(paths.landing))}
+                className="btn-primary landing-cta"
+                data-testid="landing-discord-login"
+              >
+                Sign in with Discord
+              </a>
+            ) : (
+              <p className="landing-note" data-testid="landing-auth-disabled">
+                Discord login is not configured on this server.
+              </p>
+            )}
+          </div>
+          <p className="landing-note" data-testid="landing-beta-invite-hint">
+            Have an invite link? Open it after signing in, or use the code on the access gate.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="landing-auth" data-testid="landing-sign-in">
       <div className="landing-signin-grid">
@@ -809,7 +811,7 @@ function WelcomeBack({
 
 function LandingHome({ state }: { state: AccountState }) {
   const account = state.account!;
-  const { pending, message, run } = useLandingAction(Boolean(state.demo));
+  const { pending, run } = useLandingAction(Boolean(state.demo));
   const orgs = account.orgs ?? [];
   const name =
     account.rsiHandle ?? account.globalName ?? account.username ?? "pilot";
@@ -880,7 +882,6 @@ function LandingHome({ state }: { state: AccountState }) {
           Sign out
         </button>
       </div>
-      <Message message={message} />
     </div>
   );
 }
@@ -936,8 +937,9 @@ export function LandingPage({ state }: { state: AccountState }) {
           <h1 className="landing-brand">SC Org Tools</h1>
         </div>
         <p className="landing-lead">
-          Sign in for a permanent Discord account or a temporary user id, verify your RSI
-          handle, then pick an organisation and open the tools.
+          {isBetaChannel()
+            ? "Beta is invite-only. Sign in with Discord, redeem your invite, then verify your RSI handle and open the tools."
+            : "Sign in for a permanent Discord account or a temporary user id, verify your RSI handle, then pick an organisation and open the tools."}
         </p>
         {PREVIEW ? (
           <StaticLandingVerify />

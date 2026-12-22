@@ -3,6 +3,7 @@
 import { useRouter } from "@/lib/use-router";
 import { useState, useTransition } from "react";
 import { deleteCraftAction } from "@/app/craft-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import type { CraftCompletion } from "@/lib/blueprint-types";
 
 function formatWhen(iso: string): string {
@@ -19,8 +20,8 @@ function formatWhen(iso: string): string {
 
 export function CraftHistory({ crafts }: { crafts: CraftCompletion[] }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   function handleDelete(id: string) {
@@ -31,13 +32,12 @@ export function CraftHistory({ crafts }: { crafts: CraftCompletion[] }) {
     ) {
       return;
     }
-    setError(null);
     setPendingId(id);
     startTransition(async () => {
       const result = await deleteCraftAction(id);
       setPendingId(null);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       router.refresh();
@@ -52,7 +52,6 @@ export function CraftHistory({ crafts }: { crafts: CraftCompletion[] }) {
 
   return (
     <div className="entry-list">
-      {error ? <p className="form-error">{error}</p> : null}
       {crafts.map((craft) => (
         <article key={craft.id} className="entry-row">
           <div className="entry-main">

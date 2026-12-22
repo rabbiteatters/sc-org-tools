@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { searchOrgsAction } from "@/app/account-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { RankDisplay } from "@/components/rank-display";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { OrgSearchHit } from "@/lib/auth/org-access";
@@ -224,9 +225,9 @@ export function OrgSearch({
   /** Orgs from the viewer’s RSI list (shown above search). */
   memberships?: AccountOrg[];
 }) {
+  const { showNotice } = useNoticeToast();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<OrgSearchHit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [pendingOrg, setPendingOrg] = useState<BriefOrg | null>(null);
 
@@ -241,17 +242,15 @@ export function OrgSearch({
     setPendingOrg(null);
     if (!value.trim()) {
       setHits(null);
-      setError(null);
       return;
     }
     startTransition(async () => {
       const result = await searchOrgsAction(value);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         setHits([]);
         return;
       }
-      setError(null);
       setHits(result.hits);
     });
   }
@@ -293,11 +292,6 @@ export function OrgSearch({
         />
       </label>
       {pending ? <p className="form-hint">Searching…</p> : null}
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
       {hits ? (
         hits.length === 0 ? (
           <p className="form-hint" data-testid="org-search-empty">

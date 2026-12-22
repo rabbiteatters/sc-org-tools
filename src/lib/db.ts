@@ -2,21 +2,46 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { sharedDatabaseUrl } from "./shared-identity-url";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 
 /**
  * On-disk directory for embedded PGlite when `DATABASE_URL` is unset.
- * - Explicit `PGLITE_DATA_DIR` always wins.
- * - In production, default to `./data/pglite` so Discord-linked RSI handles
- *   and verification survive restarts (e.g. Oracle systemd deploys).
- * - In development, omit the env var for a fresh in-memory DB each process.
+ * - Explicit `PGLITE_DATA_DIR` always wins (prefer an absolute path shared by
+ *   prod + beta so invite codes / grants match across slots).
+ * - Live slots (production NODE_ENV, or beta channel / `/beta` basePath)
+ *   default to `./data/pglite` so Discord accounts, RSI handles, and beta
+ *   invites survive `systemctl restart` / refresh rebuilds.
+ * - Plain `next dev` without those signals stays in-memory unless
+ *   `PGLITE_DATA_DIR` is set.
  */
 function localDataDir(): string | null {
   const dir = process.env.PGLITE_DATA_DIR?.trim() ?? "";
-  if (dir !== "") return resolve(dir);
+  if (dir !== "") return resolve(/* turbopackIgnore: true */ dir);
   if (process.env.NODE_ENV === "production") return resolve("data/pglite");
+  const channel = process.env.NEXT_PUBLIC_CHANNEL?.trim().toLowerCase() ?? "";
+  const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").trim().replace(/\/$/, "");
+  if (channel === "beta" || base === "/beta") {
+    return resolve("data/pglite");
+  }
   return null;
+}
+
+/**
+ * PGlite dir for the shared identity store when Postgres is not configured.
+ * `SHARED_PGLITE_DATA_DIR` lets a slot keep tool data in its own
+ * `PGLITE_DATA_DIR` while reading accounts/invites from a shared path.
+ * Two live processes must not open the same PGlite directory; use Postgres.
+ */
+function sharedLocalDataDir(): string | null {
+  const dir = process.env.SHARED_PGLITE_DATA_DIR?.trim() ?? "";
+  if (dir !== "") return resolve(/* turbopackIgnore: true */ dir);
+  return localDataDir();
+}
+
+function sameResolvedDir(a: string | null, b: string | null): boolean {
+  return a === b;
 }
 
 /**
@@ -28,8 +53,11 @@ function localDataDir(): string | null {
 const shared = globalThis as typeof globalThis & {
   __scOrgPool?: pg.Pool;
   __scOrgLocal?: Promise<PGlite>;
+  __scOrgSharedPool?: pg.Pool;
+  __scOrgSharedLocal?: Promise<PGlite>;
 };
 
+/** Slot database: mining, storage, orgs, home layouts, and other tool tables. */
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
@@ -38,15 +66,44 @@ export async function sql<T = Record<string, unknown>>(
     shared.__scOrgPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     return (await shared.__scOrgPool.query(text, params)).rows as T[];
   }
-  shared.__scOrgLocal ??= startLocal().catch((error: unknown) => {
+  shared.__scOrgLocal ??= startLocal(localDataDir()).catch((error: unknown) => {
     shared.__scOrgLocal = undefined;
     throw error;
   });
   return (await (await shared.__scOrgLocal).query<T>(text, params)).rows;
 }
 
-async function startLocal(): Promise<PGlite> {
-  const dir = localDataDir();
+/**
+ * Shared identity database: `member_accounts`, `beta_invite_codes`,
+ * `beta_access_grants`. On beta, identity defaults to the prod Postgres so
+ * invite codes and grants match the live site. Falls back to the slot store
+ * when no shared URL/dir is set, which keeps a single `npm run dev` on one DB.
+ */
+export async function sharedSql<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const url = sharedDatabaseUrl();
+  if (url !== "") {
+    if (url === databaseUrl) return sql<T>(text, params);
+    shared.__scOrgSharedPool ??= new pg.Pool({ connectionString: url, max: 5 });
+    return (await shared.__scOrgSharedPool.query(text, params)).rows as T[];
+  }
+
+  const identityDir = sharedLocalDataDir();
+  const slotDir = localDataDir();
+  if (databaseUrl === "" && sameResolvedDir(identityDir, slotDir)) {
+    return sql<T>(text, params);
+  }
+
+  shared.__scOrgSharedLocal ??= startLocal(identityDir).catch((error: unknown) => {
+    shared.__scOrgSharedLocal = undefined;
+    throw error;
+  });
+  return (await (await shared.__scOrgSharedLocal).query<T>(text, params)).rows;
+}
+
+async function startLocal(dir: string | null): Promise<PGlite> {
   if (dir) await mkdir(dir, { recursive: true });
   const db = new PGlite(dir ?? undefined);
   const files = (await readdir("migrations").catch(() => []))

@@ -1,45 +1,79 @@
 import { readdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import pg from "pg";
+import { loadEnvFile, sharedDatabaseUrl } from "./shared-identity-url.mjs";
 
-const url = process.env.DATABASE_URL?.trim() ?? "";
+for (const file of [
+  ".env.production.local",
+  ".env.local",
+  ".env.production",
+  ".env",
+]) {
+  loadEnvFile(resolve(file));
+}
+
 const files = (await readdir("migrations").catch(() => []))
   .filter((f) => f.endsWith(".sql"))
   .sort();
-if (url === "" || files.length === 0) {
+
+const slotUrl = process.env.DATABASE_URL?.trim() ?? "";
+const sharedUrl = sharedDatabaseUrl();
+
+/** @type {{ name: string, connect: string }[]} */
+const targets = [];
+if (slotUrl !== "") {
+  targets.push({
+    name: "slot",
+    connect: process.env.DATABASE_URL_UNPOOLED?.trim() || slotUrl,
+  });
+}
+if (sharedUrl !== "" && sharedUrl !== slotUrl) {
+  targets.push({
+    name: "shared",
+    connect: process.env.SHARED_DATABASE_URL_UNPOOLED?.trim() || sharedUrl,
+  });
+}
+
+if (targets.length === 0 || files.length === 0) {
   console.log("migrate: nothing to do");
   process.exit(0);
 }
-// The session lock needs a direct connection: DATABASE_URL may go through a
-// transaction pooler, which would keep the lock after this script exits.
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url,
-});
-await client.connect();
-try {
-  await client.query("set lock_timeout = '60s'");
-  await client.query("select pg_advisory_lock(7272741)");
-  await client.query(
-    "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
-  );
-  const done = new Set(
-    (await client.query("select name from schema_migrations")).rows.map(
-      (r) => r.name,
-    ),
-  );
-  for (const file of files.filter((f) => !done.has(f))) {
-    await client.query("begin");
-    try {
-      await client.query(await readFile(`migrations/${file}`, "utf8"));
-      await client.query("insert into schema_migrations (name) values ($1)", [
-        file,
-      ]);
-      await client.query("commit");
-      console.log(`migrate: applied ${file}`);
-    } catch (error) {
-      await client.query("rollback");
-      throw error;
+
+async function migrateOne(target) {
+  // The session lock needs a direct connection: DATABASE_URL may go through a
+  // transaction pooler, which would keep the lock after this script exits.
+  const client = new pg.Client({ connectionString: target.connect });
+  await client.connect();
+  try {
+    await client.query("set lock_timeout = '60s'");
+    await client.query("select pg_advisory_lock(7272741)");
+    await client.query(
+      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+    );
+    const done = new Set(
+      (await client.query("select name from schema_migrations")).rows.map(
+        (r) => r.name,
+      ),
+    );
+    for (const file of files.filter((f) => !done.has(f))) {
+      await client.query("begin");
+      try {
+        await client.query(await readFile(`migrations/${file}`, "utf8"));
+        await client.query("insert into schema_migrations (name) values ($1)", [
+          file,
+        ]);
+        await client.query("commit");
+        console.log(`migrate: ${target.name} applied ${file}`);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
     }
+  } finally {
+    await client.end();
   }
-} finally {
-  await client.end();
+}
+
+for (const target of targets) {
+  await migrateOne(target);
 }

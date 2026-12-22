@@ -9,6 +9,7 @@ import {
   setHoldingAction,
 } from "@/app/stock-actions";
 import { useHoldingAccess } from "@/components/holding-access";
+import { useNoticeToast } from "@/components/notice-toast";
 import { VisibilityFields } from "@/components/visibility-fields";
 import type { AccountOrg } from "@/lib/auth/account-types";
 import type { Crewmate } from "@/lib/faction-types";
@@ -29,20 +30,19 @@ export function crewLabel(crewmates: Crewmate[], id: string | null): string {
 
 function useAction() {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   function run(task: () => Promise<{ ok: true } | { ok: false; error: string }>) {
-    setError(null);
     startTransition(async () => {
       const result = await task();
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       router.refresh();
     });
   }
-  return { pending, error, run };
+  return { pending, run };
 }
 
 function MemberSelect({
@@ -88,7 +88,7 @@ function TakeControl({
   crewmates: Crewmate[];
   onDone?: () => void;
 }) {
-  const { pending: busy, error, run } = useAction();
+  const { pending: busy, run } = useAction();
   const { canManage, reason } = useHoldingAccess();
   const pending = busy || !canManage;
   const [claimer, setClaimer] = useState("");
@@ -120,7 +120,6 @@ function TakeControl({
       >
         Take
       </button>
-      {error ? <span className="form-error">{error}</span> : null}
     </span>
   );
 }
@@ -134,7 +133,7 @@ function HoldingRow({
   crewmates: Crewmate[];
   showItem?: boolean;
 }) {
-  const { pending: busy, error, run } = useAction();
+  const { pending: busy, run } = useAction();
   const { canManage, reason } = useHoldingAccess();
   const pending = busy || !canManage;
   const canDelete = holding.kind === "stock";
@@ -183,7 +182,6 @@ function HoldingRow({
           </button>
         ) : null}
       </div>
-      {error ? <p className="form-error">{error}</p> : null}
     </li>
   );
 }
@@ -235,7 +233,7 @@ export function AddStockForm({
   allowAnyItem?: boolean;
   onAdded?: () => void;
 }) {
-  const { pending: busy, error, run } = useAction();
+  const { pending: busy, run } = useAction();
   const { canManage, reason } = useHoldingAccess();
   const pending = busy || !canManage;
   const formRef = useRef<HTMLFormElement>(null);
@@ -338,7 +336,6 @@ export function AddStockForm({
         defaultVisibility={selectedOrgSid ? "shared" : "private"}
         defaultSharedOrgSids={selectedOrgSid ? [selectedOrgSid] : []}
       />
-      {error ? <p className="form-error">{error}</p> : null}
       <div className="form-actions">
         <button
           type="submit"

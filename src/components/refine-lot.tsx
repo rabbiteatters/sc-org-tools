@@ -15,6 +15,7 @@ import {
   setBaseLocationAction,
   undoRefineAction,
 } from "@/app/actions";
+import { useNoticeToast } from "@/components/notice-toast";
 import { BandBadge } from "@/components/quality-band";
 import { baseMaterialName } from "@/lib/material-form";
 import type { MinablesPayload } from "@/lib/minable-types";
@@ -93,6 +94,7 @@ function formatQty(value: number): string {
 /** Refine and undo calls, the open dialog, and the feedback line they leave behind. */
 export function useRefine() {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<RefineNotice | null>(null);
   const [request, setRequest] = useState<RefineRequest | null>(null);
@@ -103,14 +105,26 @@ export function useRefine() {
     setRequest(null);
     try {
       const result = await refineLotsAction(items);
-      if (result.ok) {
-        setNotice({ kind: "success", message: result.message, undo: result.undo });
+      if (result.undo) {
+        setNotice(
+          result.ok
+            ? { kind: "success", message: result.message, undo: result.undo }
+            : { kind: "error", message: result.error, undo: result.undo },
+        );
       } else {
-        setNotice({ kind: "error", message: result.error, undo: result.undo });
+        showNotice(
+          result.ok
+            ? { kind: "ok", text: result.message, testId: "refine-notice" }
+            : { kind: "error", text: result.error, testId: "refine-notice" },
+        );
       }
       if (result.ok || result.undo) router.refresh();
     } catch {
-      setNotice({ kind: "error", message: "Could not refine. Try again." });
+      showNotice({
+        kind: "error",
+        text: "Could not refine. Try again.",
+        testId: "refine-notice",
+      });
     } finally {
       setBusy(false);
     }
@@ -122,14 +136,19 @@ export function useRefine() {
     setBusy(true);
     try {
       const result = await undoRefineAction(steps);
-      setNotice(
+      setNotice(null);
+      showNotice(
         result.ok
-          ? { kind: "success", message: "Undid the refine." }
-          : { kind: "error", message: result.error },
+          ? { kind: "ok", text: "Undid the refine.", testId: "refine-notice" }
+          : { kind: "error", text: result.error, testId: "refine-notice" },
       );
       router.refresh();
     } catch {
-      setNotice({ kind: "error", message: "Could not undo. Try again." });
+      showNotice({
+        kind: "error",
+        text: "Could not undo. Try again.",
+        testId: "refine-notice",
+      });
     } finally {
       setBusy(false);
     }
@@ -254,7 +273,7 @@ function RefineDialogBody({
   const [refineryName, setRefineryName] = useState("");
   const [methodId, setMethodId] = useState(storedMethodId);
   const [outputs, setOutputs] = useState<Record<string, string>>({});
-  const [baseError, setBaseError] = useState<string | null>(null);
+  const { showNotice } = useNoticeToast();
   const [savingBase, setSavingBase] = useState(false);
   const firstField = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
 
@@ -323,13 +342,12 @@ function RefineDialogBody({
 
   async function saveBase(location: string | null) {
     setSavingBase(true);
-    setBaseError(null);
     try {
       const result = await setBaseLocationAction(location);
       if (result.ok) router.refresh();
-      else setBaseError(result.error);
+      else showNotice({ kind: "error", text: result.error });
     } catch {
-      setBaseError("Could not save the base location.");
+      showNotice({ kind: "error", text: "Could not save the base location." });
     } finally {
       setSavingBase(false);
     }
@@ -513,11 +531,6 @@ function RefineDialogBody({
               </>
             ) : null}
           </p>
-          {baseError ? (
-            <p className="form-error" role="alert">
-              {baseError}
-            </p>
-          ) : null}
         </div>
 
         <div className="refine-field">

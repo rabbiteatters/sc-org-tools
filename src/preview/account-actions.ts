@@ -9,7 +9,10 @@ import {
   initLandingOrg,
   invalidateLandingOrgs,
   saveLandingRankPermissions,
+  setLandingAvatarSource,
   setLandingOrgSid,
+  setLandingProfileField,
+  setLandingProfileVisibility,
   signOutLandingDemo,
   unlinkHandle,
   verifyLandingHandle,
@@ -176,6 +179,23 @@ export async function saveRankPermissionsAction(formData: FormData): Promise<Act
     return { ok: false, error: "Invalid rank permissions payload." };
   }
   return fromLanding(saveLandingRankPermissions(sid, ranks));
+}
+
+export async function setAvatarSourceAction(formData: FormData): Promise<ActionResult> {
+  return fromLanding(setLandingAvatarSource(String(formData.get("avatarSource") ?? "")));
+}
+
+export async function setProfileVisibilityAction(formData: FormData): Promise<ActionResult> {
+  return fromLanding(setLandingProfileVisibility(String(formData.get("visibility") ?? "")));
+}
+
+export async function setProfileFieldAction(formData: FormData): Promise<ActionResult> {
+  return fromLanding(
+    setLandingProfileField(
+      String(formData.get("field") ?? ""),
+      String(formData.get("visible") ?? ""),
+    ),
+  );
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {

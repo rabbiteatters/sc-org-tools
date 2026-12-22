@@ -56,6 +56,31 @@ page.on("request", (request) => {
 });
 page.on("pageerror", (error) => offenders.push(`pageerror: ${error.message}`));
 
+/** Profile Orgs use a custom listbox — open it before reading options. */
+async function openOrgSelect(page) {
+  const trigger = page.getByTestId("org-select");
+  await trigger.waitFor();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+}
+
+async function orgOption(page, sid) {
+  await openOrgSelect(page);
+  const option = page.getByTestId(`account-org-${sid}`);
+  await option.waitFor();
+  return option;
+}
+
+async function orgOptionText(page, sid) {
+  return (await (await orgOption(page, sid)).innerText()) ?? "";
+}
+
+async function selectProfileOrg(page, sid) {
+  await openOrgSelect(page);
+  await page.getByTestId(`account-org-${sid}`).click();
+}
+
 function step(name) {
   console.log(JSON.stringify({ ok: true, step: name }));
 }
@@ -536,11 +561,19 @@ try {
     throw new Error("Nav should show the RSI handle as the account name");
   }
   await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-profile").click();
   await page.getByRole("heading", { name: "Profile", level: 1 }).waitFor();
   await page.getByTestId("demo-account-note").waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account identity should be the RSI handle");
   }
+  if ((await page.getByTestId("profile-picture").count()) !== 1) {
+    throw new Error("Profile page should show the profile picture");
+  }
+  await page.getByTestId("profile-picture-cycle").click();
+  await page.getByTestId("profile-picture-source").filter({ hasText: "Discord" }).waitFor();
+  await page.getByTestId("profile-picture-cycle").click();
+  await page.getByTestId("profile-picture-source").filter({ hasText: "RSI" }).waitFor();
   if (!/Local_Pilot/.test(await page.getByTestId("account-display-name").innerText())) {
     throw new Error("Account should show the landing login handle");
   }
@@ -552,36 +585,82 @@ try {
   if (!(await profileTag.getAttribute("class"))?.includes("badge-verified")) {
     throw new Error("Profile verified tag should use badge-verified");
   }
-  await page.getByTestId("account-org-list").waitFor();
-  await page.getByTestId("account-org-TESTORG").waitFor();
-  await page.getByTestId("account-org-OTHERORG").waitFor();
-  if (!/Test Organization/.test(await page.getByTestId("account-org-TESTORG").innerText())) {
-    throw new Error("Org list should use names from the RSI organizations page");
-  }
-  if ((await page.getByTestId("account-org-OTHERORG").getAttribute("data-configured")) !== "false") {
-    throw new Error("Orgs not set up for the app should be muted");
+  await page.getByTestId("profile-org-memberships").waitFor();
+  if (!/Test Organization/.test(await page.getByTestId("profile-org-TESTORG").innerText())) {
+    throw new Error("Profile org list should use names from the RSI organizations page");
   }
   const lastChecked = (await page.getByTestId("org-last-checked").innerText()).trim();
   if (lastChecked === "never") {
     throw new Error("Last checked must show a real timestamp when orgs are listed");
   }
-  await page.getByTestId("org-select").selectOption("TESTORG");
-  await page.getByTestId("set-default-org").click();
-  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("Default organisation belongs on Profile Settings, not View");
+  }
+  await page.getByTestId("recheck-org").click();
+  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
   if (await page.getByTestId("get-code").count()) {
     throw new Error("Verified account must not ask for a new bio code");
+  }
+  if (await page.getByTestId("unlink-handle").count()) {
+    throw new Error("View mode must not show Unlink");
+  }
+  await page.getByTestId("profile-mode-edit").click();
+  await page.getByTestId("unlink-handle").waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("Default organisation belongs on Profile Settings, not Edit");
+  }
+  await page.getByTestId("profile-mode-view").click();
+  if (await page.getByTestId("unlink-handle").count()) {
+    throw new Error("Leaving Edit must hide Unlink");
   }
   if (await page.getByTestId("org-input").count()) {
     throw new Error("Handle verify must not require an organisation SID field");
   }
-  // Init belongs on `/org` manage, not the static profile preview.
-  if (await page.getByTestId("init-org").count()) {
-    throw new Error("User profile must not show org Init (manage-only)");
+  await page.getByTestId("profile-open-settings").click();
+  if ((await page.getByTestId("profile-open-settings").getAttribute("aria-pressed")) !== "true") {
+    throw new Error("Profile Settings must mark the Settings tab selected");
   }
-  await page.getByTestId("recheck-org").click();
-  await page.getByText(/Confirmed: Local_Pilot/i).waitFor();
-  // Cached list should still be present after re-check (same fixture orgs).
-  await page.getByTestId("account-org-TESTORG").waitFor();
+  await page.getByTestId("settings-default-org").waitFor();
+  await page.getByTestId("profile-visibility-private").waitFor();
+  await page.getByTestId("profile-visibility-public").click();
+  await page.getByText(/Profile is public/).waitFor();
+  await page.getByTestId("profile-field-picture").waitFor();
+  if ((await page.getByTestId("profile-field-discord").getAttribute("aria-pressed")) !== "false") {
+    throw new Error("Discord identity should start hidden from other viewers");
+  }
+  await page.getByTestId("account-org-list").waitFor();
+  if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
+    throw new Error("Orgs not set up for the app should be marked not set up");
+  }
+  await page.keyboard.press("Escape");
+  await selectProfileOrg(page, "TESTORG");
+  await page.getByTestId("set-default-org").click();
+  await page.getByText(/Org view: TESTORG|TESTORG/i).waitFor();
+  if (await page.getByTestId("settings-theme").count()) {
+    throw new Error("Profile Settings must not include app theme controls");
+  }
+  if (await page.getByRole("link", { name: "Open hub" }).count()) {
+    throw new Error("Open hub belongs on app Settings, not Profile Settings");
+  }
+  if (await page.getByRole("button", { name: "Initialize" }).count()) {
+    throw new Error("Initialize belongs on app Settings, not Profile Settings");
+  }
+  await page.getByTestId("account-menu").click();
+  await page.getByTestId("account-menu-settings").click();
+  await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+  await page.getByTestId("settings-theme").waitFor();
+  if (await page.getByTestId("set-default-org").count()) {
+    throw new Error("App Settings must not own the default organisation");
+  }
+  if (await page.getByTestId("settings-default-org").count()) {
+    throw new Error("App Settings must not show the character default organisation");
+  }
+  await page.getByTestId("settings-org-hub").waitFor();
+  await page.getByRole("link", { name: "Open hub" }).waitFor();
+  // Init belongs on `/org` manage when the preview org is already set up.
+  if (await page.getByTestId("init-org").count()) {
+    throw new Error("Settings preview must not show org Init (manage-only)");
+  }
   step("account-demo");
 
   await page.getByRole("link", { name: "Mining", exact: true }).click();

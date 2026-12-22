@@ -13,10 +13,15 @@ type SessionPayload = {
 const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === "1";
 
 /**
- * Header control: switches between stable `/` and `/beta` when the signed-in
- * user has beta access (app owner or redeemed invite).
+ * Switches between stable `/` and `/beta` when the signed-in user has beta
+ * access (app owner or redeemed invite). Used on Settings (and optionally elsewhere).
  */
-export function BetaChannelToggle() {
+export function BetaChannelToggle({
+  layout = "compact",
+}: {
+  /** `settings` = labeled Stable/Beta pair; `compact` = single toggle link. */
+  layout?: "compact" | "settings";
+} = {}) {
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [allowed, setAllowed] = useState(false);
@@ -52,9 +57,51 @@ export function BetaChannelToggle() {
 
   if (!ready || !allowed) return null;
 
-  const target = onBeta ? prodHref(pathname || "/") : betaHref(pathname || "/");
-  const label = onBeta ? "Stable" : "Beta";
+  const stableHref = prodHref(pathname || "/");
+  const betaPath = betaHref(pathname || "/");
   const title = onBeta ? "Open the stable build" : "Open the beta test build";
+
+  if (layout === "settings") {
+    return (
+      <div
+        className="settings-channel-toggle"
+        data-testid="beta-channel-toggle"
+        data-channel={onBeta ? "beta" : "prod"}
+        role="group"
+        aria-label="App channel"
+      >
+        <a
+          href={stableHref}
+          className={
+            onBeta
+              ? "btn-secondary settings-choice"
+              : "btn-secondary settings-choice active"
+          }
+          data-testid="settings-channel-stable"
+          aria-current={!onBeta ? "true" : undefined}
+          title="Open the stable build"
+        >
+          Stable
+        </a>
+        <a
+          href={betaPath}
+          className={
+            onBeta
+              ? "btn-secondary settings-choice active"
+              : "btn-secondary settings-choice"
+          }
+          data-testid="settings-channel-beta"
+          aria-current={onBeta ? "true" : undefined}
+          title="Open the beta test build"
+        >
+          Beta
+        </a>
+      </div>
+    );
+  }
+
+  const target = onBeta ? stableHref : betaPath;
+  const label = onBeta ? "Stable" : "Beta";
 
   return (
     <a

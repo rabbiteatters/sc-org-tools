@@ -62,14 +62,24 @@ function baseUrl(): string {
 }
 
 type Cached<T> = { value: RsiResult<T>; expires: number };
-const profileCache = new Map<string, Cached<RsiProfile>>();
-const memberCache = new Map<string, Cached<MemberLookup>>();
-const organizationsCache = new Map<string, Cached<RsiOrgMembership[]>>();
-const orgPageCache = new Map<string, Cached<RsiOrgPage>>();
-const orgRosterPreviewCache = new Map<
-  string,
+
+/** Next can load this module once per route bundle. Keep caches on globalThis so a recheck is visible everywhere. */
+function sharedCache<T>(name: string): Map<string, T> {
+  const root = globalThis as typeof globalThis & {
+    __rsiCaches?: Record<string, Map<string, unknown>>;
+  };
+  root.__rsiCaches ??= {};
+  root.__rsiCaches[name] ??= new Map();
+  return root.__rsiCaches[name] as Map<string, T>;
+}
+
+const profileCache = sharedCache<Cached<RsiProfile>>("profile");
+const memberCache = sharedCache<Cached<MemberLookup>>("member");
+const organizationsCache = sharedCache<Cached<RsiOrgMembership[]>>("organizations");
+const orgPageCache = sharedCache<Cached<RsiOrgPage>>("orgPage");
+const orgRosterPreviewCache = sharedCache<
   Cached<{ members: RsiOrgMember[]; totalRows: number | null }>
->();
+>("orgRosterPreview");
 
 function remember<T>(
   cache: Map<string, Cached<T>>,
@@ -250,7 +260,7 @@ async function fetchOrgMember(
 }
 
 const ALL_MEMBERS_TTL_MS = MEMBER_TTL_MS;
-const allMembersCache = new Map<string, Cached<ReturnType<typeof parseOrgMembers>>>();
+const allMembersCache = sharedCache<Cached<ReturnType<typeof parseOrgMembers>>>("allMembers");
 
 /**
  * Public organisation profile page (`/orgs/{SID}`): name, count, intro, tabs.
@@ -281,7 +291,7 @@ export async function fetchOrgPage(
   return result;
 }
 
-const rankCatalogCache = new Map<string, Cached<RsiOrgRank[]>>();
+const rankCatalogCache = sharedCache<Cached<RsiOrgRank[]>>("rankCatalog");
 
 /**
  * Public rank catalog from `/orgs/{SID}/members` (includes empty ranks).
@@ -693,7 +703,7 @@ type OrgHubCacheEntry = {
 
 /** Bump when hub roster scrape semantics change so stale partial caches are dropped. */
 const ORG_HUB_CACHE_VERSION = 3;
-const orgHubCache = new Map<string, OrgHubCacheEntry>();
+const orgHubCache = sharedCache<OrgHubCacheEntry>("orgHub");
 
 function orgHubCacheKey(sid: string): string {
   return `${sid.toUpperCase()}:v${ORG_HUB_CACHE_VERSION}`;

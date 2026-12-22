@@ -1,23 +1,23 @@
 "use client";
 
 import { useRouter } from "@/lib/use-router";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import {
   addCrewmateAction,
   type ActionResult,
 } from "@/app/rep-actions";
+import { useNoticeToast } from "@/components/notice-toast";
 
 export function RepCrewmateForm() {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(formData: FormData) {
-    setError(null);
     startTransition(async () => {
       const result: ActionResult = await addCrewmateAction(formData);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       router.refresh();
@@ -40,7 +40,6 @@ export function RepCrewmateForm() {
           <input name="notes" placeholder="Role, shift, ship…" autoComplete="off" />
         </label>
       </div>
-      {error ? <p className="form-error">{error}</p> : null}
       <div className="form-actions">
         <button type="submit" className="btn-primary" disabled={pending}>
           {pending ? "Adding…" : "Add crewmate"}

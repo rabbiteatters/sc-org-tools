@@ -3,7 +3,6 @@
 import { useEffect, useState, useTransition } from "react";
 import {
   initOrgAction,
-  logoutAction,
   recheckOrgAction,
   saveRankPermissionsAction,
   selectOrgAction,
@@ -13,16 +12,15 @@ import {
   type ActionResult,
 } from "@/app/account-actions";
 import Link from "next/link";
-import {
-  BetaAccessOwnerPanel,
-  BetaAccessUserPanel,
-} from "@/components/beta-access-panel";
+import { DefaultOrgSettings } from "@/components/default-org-settings";
+import { ProfilePictureCycle } from "@/components/profile-picture";
+import { ProfileVisibilitySettings } from "@/components/profile-visibility-settings";
+import { useNoticeToast } from "@/components/notice-toast";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { RankDisplay } from "@/components/rank-display";
 import { SiteNav } from "@/components/site-nav";
-import type { AccountState, AccountView as Account } from "@/lib/auth/account-types";
-import type { BetaAccessGrant, BetaInviteCode } from "@/lib/auth/beta-access";
+import type { AccountOrg, AccountState, AccountView as Account } from "@/lib/auth/account-types";
 import type { RankPermissionRow } from "@/lib/auth/org-permissions";
 import { displayName } from "@/lib/auth/display-name";
 import { notifyAuthChanged } from "@/lib/auth/session-events";
@@ -47,13 +45,12 @@ function formatWhen(iso: string | null): string {
 
 function useAccountAction(onRefresh?: () => void) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   function run(task: () => Promise<ActionResult>) {
-    setMessage(null);
     startTransition(async () => {
       const result = await task();
-      setMessage(
+      showNotice(
         result.ok
           ? { kind: "ok", text: result.notice }
           : { kind: "error", text: result.error },
@@ -63,7 +60,7 @@ function useAccountAction(onRefresh?: () => void) {
       else router.refresh();
     });
   }
-  return { pending, message, setMessage, run };
+  return { pending, run };
 }
 
 function OrgStatusBadge({ account, orgSid }: { account: Account; orgSid: string | null }) {
@@ -186,7 +183,7 @@ function RsiHandleForm({
   account: Account;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
+  const { pending, run } = useAccountAction(onRefresh);
   const [copied, setCopied] = useState(false);
   const code = account.verificationCode;
 
@@ -254,182 +251,127 @@ function RsiHandleForm({
           </div>
         </div>
       ) : null}
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }
 
-/**
- * Orgs panel for `/profile`: selector + Set as default, list, Init for any
- * member of an unset org, last check, Recheck. Rank editing stays on manage.
- */
-function ProfileOrgsSection({
+function OrgLogo({ org }: { org: Pick<AccountOrg, "sid" | "logoUrl"> }) {
+  if (org.logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- RSI CDN logo; no next/image remote config
+      <img
+        className="profile-org-dd-logo"
+        src={org.logoUrl}
+        alt=""
+        width={36}
+        height={36}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return (
+    <span className="profile-org-dd-logo profile-org-dd-logo-fallback" aria-hidden="true">
+      {org.sid.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+/** RSI organisations for the signed-in player. Default org is on Profile Settings; hub actions are on app Settings. */
+function ProfileOrgMembership({
   account,
-  orgSid: orgSidProp,
   orgsLoading = false,
   orgsError = null,
   onRefresh,
 }: {
   account: Account;
-  orgSid: string | null;
   orgsLoading?: boolean;
   orgsError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
-  const savedSid = orgSidProp ?? account.selectedOrgSid ?? "";
-  const [draftSid, setDraftSid] = useState(savedSid);
-
-  useEffect(() => {
-    setDraftSid(savedSid);
-  }, [savedSid]);
-
+  const { pending, run } = useAccountAction(onRefresh);
   const orgs = account.orgs ?? [];
-  const dirty = draftSid.toUpperCase() !== savedSid.toUpperCase();
-  const unsetCount = orgs.filter((org) => !org.configured).length;
+  const allRanks = orgs.map((org) => org.rank).filter((rank): rank is string => Boolean(rank));
+  const savedSid = account.selectedOrgSid ?? "";
 
   return (
-    <div className="account-block" data-testid="handle-verified">
-      <div className="profile-org-select-row">
-        <label className="account-org-select-label">
-          <span className="sr-only">Organisation</span>
-          <select
-            className="account-org-select"
-            data-testid="org-select"
-            value={draftSid}
-            disabled={pending || orgs.length === 0}
-            onChange={(event) => setDraftSid(event.target.value)}
+    <div className="account-block profile-orgs" data-testid="handle-verified">
+      {orgs.length === 0 ? (
+        <p className="form-hint" data-testid="account-orgs-empty">
+          {orgsLoading
+            ? "Loading organisations from RSI…"
+            : orgsError
+              ? orgsError
+              : "No public organisations listed on RSI yet."}
+        </p>
+      ) : (
+        <ul className="profile-org-memberships" data-testid="profile-org-memberships">
+          {orgs.map((org) => (
+            <li
+              key={org.sid}
+              className="profile-org-membership"
+              data-testid={`profile-org-${org.sid}`}
+            >
+              <OrgLogo org={org} />
+              <span className="profile-org-dd-body">
+                <span className="profile-org-dd-name">
+                  {org.name ?? org.sid}
+                  {org.main ? <span className="badge">Main</span> : null}
+                </span>
+                <RankDisplay
+                  rank={org.rank}
+                  allRanks={allRanks}
+                  empty="—"
+                  className="profile-org-dd-rank"
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="profile-org-checked-row">
+        <span className="profile-org-checked-label">Last checked</span>
+        <span className="profile-org-checked-when">
+          <span className="profile-org-checked-value" data-testid="org-last-checked">
+            {formatWhen(account.orgCheckedAt)}
+          </span>
+          <button
+            type="button"
+            className="btn-ghost profile-org-recheck-btn"
+            data-testid="recheck-org"
+            disabled={pending}
+            aria-label={pending ? "Rechecking organisations" : "Recheck organisations"}
+            title={pending ? "Working…" : "Recheck"}
+            onClick={() => {
+              const data = new FormData();
+              if (savedSid) data.set("orgSid", savedSid);
+              run(() => recheckOrgAction(data));
+            }}
           >
-            <option value="">Personal (no org)</option>
-            {orgs.map((org) => (
-              <option key={org.sid} value={org.sid}>
-                {org.name ?? org.sid}
-                {org.main ? " (main)" : ""}
-                {org.rank ? ` · ${org.rank}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="btn-secondary"
-          data-testid="set-default-org"
-          disabled={pending || !dirty}
-          onClick={() => {
-            const data = new FormData();
-            data.set("orgSid", draftSid);
-            run(() => selectOrgAction(data));
-          }}
-        >
-          Set as default
-        </button>
+            <svg
+              className={
+                pending
+                  ? "profile-org-recheck-icon is-pending"
+                  : "profile-org-recheck-icon"
+              }
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </span>
       </div>
 
-      {unsetCount > 0 ? (
-        <p className="form-hint" data-testid="profile-org-init-hint">
-          Any member can initialize an organisation that is not set up yet.
-        </p>
-      ) : null}
-
-      <div className="account-orgs" data-testid="account-org-list">
-        {orgs.length === 0 ? (
-          <p className="form-hint" data-testid="account-orgs-empty">
-            {orgsLoading
-              ? "Loading organisations from RSI…"
-              : orgsError
-                ? orgsError
-                : "No public organisations listed on RSI yet."}
-          </p>
-        ) : (
-          <ul className="account-org-list">
-            {orgs.map((org) => {
-              const selected = savedSid.toUpperCase() === org.sid.toUpperCase();
-              return (
-                <li
-                  key={org.sid}
-                  className="account-org"
-                  data-configured={org.configured ? "true" : "false"}
-                  data-selected={selected ? "true" : "false"}
-                  data-testid={`account-org-${org.sid}`}
-                >
-                  <div className="account-org-row">
-                    <Link
-                      href={orgPath(org.sid, "org")}
-                      className="account-org-link"
-                      data-testid={`account-org-link-${org.sid}`}
-                    >
-                      <span className="account-org-name">
-                        {org.name ?? org.sid}
-                        {org.main ? <span className="badge">Main</span> : null}
-                        {selected ? <span className="badge badge-accent">Default</span> : null}
-                        {org.configured ? (
-                          <span className="badge badge-accent">Set up</span>
-                        ) : (
-                          <span className="badge">Not set up</span>
-                        )}
-                      </span>
-                      <span className="account-org-meta">
-                        <span className="account-org-sid">{org.sid}</span>
-                        {org.rank ? (
-                          <RankDisplay rank={org.rank} className="account-org-rank" />
-                        ) : null}
-                      </span>
-                    </Link>
-                    {!org.configured ? (
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        data-testid={`init-org-${org.sid}`}
-                        disabled={pending}
-                        onClick={() => {
-                          const data = new FormData();
-                          data.set("orgSid", org.sid);
-                          run(() => initOrgAction(data));
-                        }}
-                      >
-                        {pending ? "Working…" : "Initialize"}
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <dl className="account-facts profile-org-meta">
-        <div>
-          <dt>Last checked</dt>
-          <dd data-testid="org-last-checked">{formatWhen(account.orgCheckedAt)}</dd>
-        </div>
-      </dl>
-
-      <div className="form-actions">
-        <button
-          type="button"
-          className="btn-secondary"
-          data-testid="recheck-org"
-          disabled={pending}
-          onClick={() => {
-            const data = new FormData();
-            if (savedSid) data.set("orgSid", savedSid);
-            run(() => recheckOrgAction(data));
-          }}
-        >
-          {pending ? "Working…" : "Recheck"}
-        </button>
-      </div>
-
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
       {account.orgStatus === "hidden" ? (
         <p className="form-hint">
           RSI hides redacted members, so this cannot be confirmed until your main organization is
@@ -456,7 +398,7 @@ export function HandleSection({
   orgsError?: string | null;
   onRefresh?: () => void;
 }) {
-  const { pending, message, run } = useAccountAction(onRefresh);
+  const { pending, run } = useAccountAction(onRefresh);
   const [orgSid, setOrgSid] = useState(orgSidProp ?? account.selectedOrgSid ?? "");
 
   useEffect(() => {
@@ -618,54 +560,67 @@ export function HandleSection({
         }}
       />
 
-      {message ? (
-        <p className={message.kind === "ok" ? "form-notice" : "form-error"} role="status">
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }
 
-function SignOut({ onRefresh }: { onRefresh?: () => void }) {
-  const { pending, run } = useAccountAction(onRefresh);
-  return (
-    <button
-      type="button"
-      className="btn-ghost"
-      data-testid="sign-out"
-      disabled={pending}
-      onClick={() => run(() => logoutAction())}
-    >
-      Sign out
-    </button>
-  );
-}
+type ProfileMode = "view" | "edit" | "settings";
 
-/** User profile: RSI profile + Orgs only. Org hub UI stays on `/{ORG}`. */
+/** User profile: RSI handle, organisation memberships, and character settings such as default org. */
 export function AccountView({
   state,
   authError,
   onRefresh,
-  betaInvites = [],
-  betaGrants = [],
 }: {
   state: AccountState;
   authError?: string | null;
   onRefresh?: () => void;
-  betaInvites?: BetaInviteCode[];
-  betaGrants?: BetaAccessGrant[];
 }) {
-  const { account, demo = false, orgSid, orgsLoading = false, orgsError = null } = state;
+  const { account, demo = false, orgsLoading = false, orgsError = null } = state;
   const { pending, run } = useAccountAction(onRefresh);
   const verified = Boolean(account?.handleVerified && account.rsiHandle);
+  const [mode, setMode] = useState<ProfileMode>("view");
+  const editing = mode === "edit";
 
   return (
     <div className="app-shell">
       <SiteNav active="profile" />
       <PageHeader
         title="Profile"
-        description="RSI handle, organisations, and beta access."
+        description="RSI handle, organisation memberships, and character settings."
+        actions={
+          account ? (
+            <div className="profile-mode-bar" data-testid="profile-mode-bar">
+              <button
+                type="button"
+                className={mode === "view" ? "btn-secondary active" : "btn-secondary"}
+                data-testid="profile-mode-view"
+                aria-pressed={mode === "view"}
+                onClick={() => setMode("view")}
+              >
+                View
+              </button>
+              <button
+                type="button"
+                className={mode === "edit" ? "btn-secondary active" : "btn-secondary"}
+                data-testid="profile-mode-edit"
+                aria-pressed={mode === "edit"}
+                onClick={() => setMode("edit")}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className={mode === "settings" ? "btn-secondary active" : "btn-secondary"}
+                data-testid="profile-open-settings"
+                aria-pressed={mode === "settings"}
+                onClick={() => setMode("settings")}
+              >
+                Settings
+              </button>
+            </div>
+          ) : null
+        }
       />
 
       {demo ? (
@@ -712,12 +667,51 @@ export function AccountView({
             )}
           </div>
         </Panel>
+      ) : mode === "settings" ? (
+        <>
+          <Panel
+            headingId="profile-default-org-heading"
+            title="Default organisation"
+            description="Used by the header. -None- is personal."
+            narrow
+          >
+            {verified ? (
+              <DefaultOrgSettings
+                account={account}
+                orgsLoading={orgsLoading}
+                orgsError={orgsError}
+                onRefresh={onRefresh}
+              />
+            ) : (
+              <p className="form-hint" data-testid="profile-settings-unverified">
+                Verify your RSI handle in Edit before choosing a default organisation.
+              </p>
+            )}
+          </Panel>
+          <Panel
+            headingId="profile-visibility-heading"
+            title="Profile visibility"
+            description="Who can open this profile, and what they can see."
+            narrow
+          >
+            <ProfileVisibilitySettings account={account} onRefresh={onRefresh} />
+          </Panel>
+        </>
       ) : (
         <>
           <Panel headingId="rsi-heading" title="RSI profile" narrow>
             <div className="account-block" data-testid="account-identity">
               <div className="profile-rsi-row">
                 <div className="profile-rsi-main">
+                  <ProfilePictureCycle
+                    account={account}
+                    name={displayName({
+                      rsiHandle: account.rsiHandle,
+                      fallback: account.globalName ?? account.username ?? "Pilot",
+                    })}
+                    onRefresh={onRefresh}
+                  />
+                  <div className="profile-rsi-copy">
                   <div
                     className="profile-rsi-name-row"
                     data-testid="verified-rsi-handle"
@@ -743,24 +737,29 @@ export function AccountView({
                   <span className="account-sub" data-testid="discord-identity">
                     Signed in via Discord as {account.globalName ?? account.username}
                   </span>
+                  </div>
                 </div>
-                <div className="profile-rsi-actions">
-                  {verified ? (
+                {verified && editing ? (
+                  <div className="profile-rsi-actions">
                     <button
                       type="button"
-                      className="btn-secondary"
+                      className="btn-danger"
                       data-testid="unlink-handle"
                       disabled={pending}
                       onClick={() => run(() => unlinkHandleAction())}
                     >
                       Unlink
                     </button>
-                  ) : null}
-                  <SignOut onRefresh={onRefresh} />
-                </div>
+                  </div>
+                ) : null}
               </div>
-              {!verified ? (
+              {!verified && editing ? (
                 <RsiHandleForm account={account} onRefresh={onRefresh} />
+              ) : null}
+              {!verified && !editing ? (
+                <p className="form-hint" data-testid="profile-view-unverified">
+                  RSI handle is not verified yet. Use Edit to add it.
+                </p>
               ) : null}
             </div>
           </Panel>
@@ -769,22 +768,16 @@ export function AccountView({
             <Panel
               headingId="orgs-heading"
               title="Orgs"
-              description="Pick a default org for the header. Open an org from the list to visit its hub."
+              description="Organisations listed on your RSI profile."
               narrow
             >
-              <ProfileOrgsSection
+              <ProfileOrgMembership
                 account={account}
-                orgSid={account.selectedOrgSid ?? orgSid}
                 orgsLoading={orgsLoading}
                 orgsError={orgsError}
                 onRefresh={onRefresh}
               />
             </Panel>
-          ) : null}
-
-          <BetaAccessUserPanel betaAccess={Boolean(account.betaAccess)} />
-          {account.isAppOwner ? (
-            <BetaAccessOwnerPanel invites={betaInvites} grants={betaGrants} />
           ) : null}
         </>
       )}

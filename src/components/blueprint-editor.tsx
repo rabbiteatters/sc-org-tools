@@ -7,6 +7,7 @@ import {
   deleteBlueprintAction,
 } from "@/app/craft-actions";
 import { MaterialSelector } from "@/components/material-selector";
+import { useNoticeToast } from "@/components/notice-toast";
 import type { Blueprint } from "@/lib/blueprint-types";
 import type { MinableMaterial } from "@/lib/minable-types";
 
@@ -20,15 +21,14 @@ export function BlueprintEditor({
   materials: MinableMaterial[];
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([
     { materialName: "", quantityPerCraft: "1" },
     { materialName: "", quantityPerCraft: "1" },
   ]);
 
   function handleCreate(formData: FormData) {
-    setError(null);
     for (const row of rows) {
       formData.append("materialName", row.materialName);
       formData.append("materialQty", row.quantityPerCraft);
@@ -36,7 +36,7 @@ export function BlueprintEditor({
     startTransition(async () => {
       const result = await createBlueprintAction(formData);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       setRows([
@@ -49,11 +49,10 @@ export function BlueprintEditor({
 
   function handleDelete(id: string, name: string) {
     if (!window.confirm(`Delete “${name}”?`)) return;
-    setError(null);
     startTransition(async () => {
       const result = await deleteBlueprintAction(id);
       if (!result.ok) {
-        setError(result.error);
+        showNotice({ kind: "error", text: result.error });
         return;
       }
       router.refresh();
@@ -135,7 +134,6 @@ export function BlueprintEditor({
           </button>
         </div>
 
-        {error ? <p className="form-error">{error}</p> : null}
         <div className="form-actions">
           <button type="submit" className="btn-primary" disabled={pending}>
             {pending ? "Saving…" : "Add custom blueprint / mission"}

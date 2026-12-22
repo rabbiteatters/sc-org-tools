@@ -464,7 +464,10 @@
 
 .refine-dialog-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--app-chrome-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 60;
   display: flex;
   align-items: flex-start;
@@ -616,7 +619,10 @@
 
 .entry-dialog-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--app-chrome-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 60;
   display: flex;
   align-items: flex-start;
@@ -670,8 +676,8 @@
   gap: var(--space-3);
   width: min(48rem, 100%);
   /* Fill the viewport so the list region gets real height under fixed filters. */
-  height: calc(100dvh - 2.5rem);
-  max-height: calc(100dvh - 2.5rem);
+  height: calc(100dvh - var(--app-chrome-top) - 2.5rem);
+  max-height: calc(100dvh - var(--app-chrome-top) - 2.5rem);
   min-height: 0;
   /* Clip to viewport; list/form scroll below fixed filters. */
   overflow: hidden;
@@ -906,7 +912,10 @@
 
 .error-dialog-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--app-chrome-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 100;
   display: grid;
   place-items: center;

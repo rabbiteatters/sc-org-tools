@@ -1,6 +1,7 @@
 /** Client-safe shapes for the account page, the nav menu and storage gating. */
 
 import type { RankPermissionRow } from "./org-permissions";
+import type { AvatarSource, ProfileVisibility, ProfileVisibleFields } from "./profile-prefs";
 
 export type OrgStatus =
   | "member"
@@ -28,6 +29,12 @@ export type AccountView = {
   avatarUrl: string | null;
   /** Public RSI citizen thumbnail when the handle is verified. */
   rsiAvatarUrl?: string | null;
+  /** Chosen picture: RSI citizen thumbnail or Discord avatar. */
+  avatarSource?: AvatarSource;
+  /** Who may open `/profile/{handle}`. */
+  profileVisibility?: ProfileVisibility;
+  /** Which details other viewers may see. */
+  profileFields?: ProfileVisibleFields;
   guildMember: boolean;
   rsiHandle: string | null;
   handleVerified: boolean;
@@ -61,6 +68,10 @@ export type AccountView = {
   isAppOwner?: boolean;
   /** May use the beta channel (owner or redeemed invite). */
   betaAccess?: boolean;
+  /** This user's invite (or grant from that invite) was revoked. */
+  betaAccessRevoked?: boolean;
+  /** A renew request is waiting for the owner. */
+  betaRenewRequested?: boolean;
 };
 
 export type AccountState = {
@@ -92,6 +103,9 @@ export const DEMO_ACCOUNT: AccountView = {
   username: "demo-pilot",
   globalName: "Demo Pilot",
   avatarUrl: null,
+  avatarSource: "rsi",
+  profileVisibility: "private",
+  profileFields: { picture: true, handle: true, orgs: true, discord: false },
   guildMember: true,
   rsiHandle: "Demo_Pilot",
   handleVerified: true,
@@ -128,6 +142,8 @@ export const DEMO_ACCOUNT: AccountView = {
   ],
   isAppOwner: false,
   betaAccess: false,
+  betaAccessRevoked: false,
+  betaRenewRequested: false,
   orgs: [
     {
       sid: "DEMO",

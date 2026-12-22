@@ -8,7 +8,7 @@ import {
   type AccountRow,
 } from "./accounts";
 import { getAppOrg, listInitializedSids } from "./orgs";
-import { sql } from "@/lib/db";
+import { sharedSql } from "@/lib/db";
 
 export type OrgAccessResult =
   | { ok: true; sid: string; appInitialized: boolean }
@@ -85,7 +85,7 @@ export async function accessOrgPath(
 
 /** Persist selected org when the user opens an org-scoped URL they may access. */
 export async function syncSelectedOrgFromPath(sid: string, discordId: string): Promise<void> {
-  await sql(
+  await sharedSql(
     `update member_accounts
      set selected_org_sid = $2, updated_at = now()
      where discord_id = $1 and (selected_org_sid is distinct from $2)`,
@@ -117,7 +117,7 @@ export async function searchOrganisations(
   const upper = q.toUpperCase();
   const needle = q.toLowerCase();
 
-  const initialized = await sql<{
+  const initialized = await sharedSql<{
     sid: string;
     name: string | null;
     member_count: string;

@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import { useNoticeToast } from "@/components/notice-toast";
 import { paths } from "@/lib/app-paths";
 import {
   canOpenOrgTools,
@@ -27,9 +28,9 @@ function GuestOrgForm({
   onSaved: (state: LandingAuthState) => void;
 }) {
   const router = useRouter();
+  const { showNotice } = useNoticeToast();
   const [orgSid, setOrgSid] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   return (
     <main className="landing" data-testid="preview-org-gate">
@@ -66,10 +67,9 @@ function GuestOrgForm({
             onSubmit={(event) => {
               event.preventDefault();
               setPending(true);
-              setError(null);
               const result = setGuestOrg(orgSid);
               if (!result.ok) {
-                setError(result.error);
+                showNotice({ kind: "error", text: result.error });
                 setPending(false);
                 return;
               }
@@ -105,15 +105,9 @@ function GuestOrgForm({
                 Back to landing
               </a>
             </div>
-            {error ? (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            ) : (
-              <p className="landing-note">
-                Sign in with Discord on the landing page to skip this step.
-              </p>
-            )}
+            <p className="landing-note">
+              Sign in with Discord on the landing page to skip this step.
+            </p>
           </form>
         </div>
       </section>
