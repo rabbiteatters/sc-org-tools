@@ -624,6 +624,10 @@ try {
   await page.getByTestId("profile-visibility-private").waitFor();
   await page.getByTestId("profile-visibility-public").click();
   await page.getByText(/Profile is public/).waitFor();
+  await page.getByTestId("profile-field-picture").waitFor();
+  if ((await page.getByTestId("profile-field-discord").getAttribute("aria-pressed")) !== "false") {
+    throw new Error("Discord identity should start hidden from other viewers");
+  }
   await page.getByTestId("account-org-list").waitFor();
   if ((await (await orgOption(page, "OTHERORG")).getAttribute("data-configured")) !== "false") {
     throw new Error("Orgs not set up for the app should be marked not set up");

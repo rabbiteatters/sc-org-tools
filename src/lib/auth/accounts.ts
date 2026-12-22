@@ -20,7 +20,11 @@ import type {
 } from "./account-types";
 import { OPEN_ACCESS } from "./account-types";
 import { isAppOwner } from "./app-owner";
-import { normalizeAvatarSource, normalizeProfileVisibility } from "./profile-prefs";
+import {
+  normalizeAvatarSource,
+  normalizeProfileFields,
+  normalizeProfileVisibility,
+} from "./profile-prefs";
 import { getBetaAccessStanding } from "./beta-access";
 import {
   canEditOrgManageConfig,
@@ -51,13 +55,18 @@ export type AccountRow = {
   previous_login_at: string | null;
   avatar_source: string | null;
   profile_visibility: string | null;
+  profile_show_picture: boolean | null;
+  profile_show_handle: boolean | null;
+  profile_show_orgs: boolean | null;
+  profile_show_discord: boolean | null;
 };
 
 const COLUMNS = `id, discord_id, discord_username, discord_global_name, avatar,
   guild_member, discord_roles, rsi_handle, verification_code,
   verification_issued_at, handle_verified_at, org_member, org_status,
   org_checked_at, org_rank, selected_org_sid, last_login_at, previous_login_at,
-  avatar_source, profile_visibility`;
+  avatar_source, profile_visibility,
+  profile_show_picture, profile_show_handle, profile_show_orgs, profile_show_discord`;
 
 export const CODE_TTL_HOURS = 24;
 export { newVerificationCode } from "@/lib/verification-code";
@@ -194,6 +203,12 @@ export function toView(row: AccountRow): AccountView {
     accountKind: "discord",
     avatarSource: normalizeAvatarSource(row.avatar_source),
     profileVisibility: normalizeProfileVisibility(row.profile_visibility),
+    profileFields: normalizeProfileFields({
+      picture: row.profile_show_picture !== false,
+      handle: row.profile_show_handle !== false,
+      orgs: row.profile_show_orgs !== false,
+      discord: row.profile_show_discord === true,
+    }),
   };
 }
 

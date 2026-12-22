@@ -691,7 +691,7 @@ export function AccountView({
           <Panel
             headingId="profile-visibility-heading"
             title="Profile visibility"
-            description="Private, org / friends, or public."
+            description="Who can open this profile, and what they can see."
             narrow
           >
             <ProfileVisibilitySettings account={account} onRefresh={onRefresh} />

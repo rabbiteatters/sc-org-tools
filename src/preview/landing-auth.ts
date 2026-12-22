@@ -7,9 +7,11 @@
 import type { AccountOrg, AccountState, AccountView } from "@/lib/auth/account-types";
 import {
   normalizeAvatarSource,
+  normalizeProfileFields,
   normalizeProfileVisibility,
   type AvatarSource,
   type ProfileVisibility,
+  type ProfileVisibleFields,
 } from "@/lib/auth/profile-prefs";
 import { isAppOwner } from "@/lib/auth/app-owner";
 import {
@@ -52,6 +54,7 @@ export type LandingAuthState = {
   appOrgs: Record<string, PreviewAppOrg>;
   avatarSource: AvatarSource;
   profileVisibility: ProfileVisibility;
+  profileFields: ProfileVisibleFields;
 };
 
 const EMPTY: LandingAuthState = {
@@ -69,6 +72,7 @@ const EMPTY: LandingAuthState = {
   appOrgs: {},
   avatarSource: "rsi",
   profileVisibility: "private",
+  profileFields: { picture: true, handle: true, orgs: true, discord: false },
 };
 
 export type LandingAuthResult =
@@ -132,6 +136,7 @@ function read(): LandingAuthState {
       appOrgs: parsed.appOrgs && typeof parsed.appOrgs === "object" ? parsed.appOrgs : {},
       avatarSource: normalizeAvatarSource(parsed.avatarSource),
       profileVisibility: normalizeProfileVisibility(parsed.profileVisibility),
+      profileFields: normalizeProfileFields(parsed.profileFields),
     };
   } catch {
     return { ...EMPTY };
@@ -438,6 +443,31 @@ export function setLandingProfileVisibility(raw: string): LandingAuthResult {
   return { ok: true, notice, state };
 }
 
+export function setLandingProfileField(fieldRaw: string, visibleRaw: string): LandingAuthResult {
+  const current = read();
+  if (!current.signedIn) {
+    return { ok: false, error: "Sign in with Discord first.", state: current };
+  }
+  const field = fieldRaw.trim().toLowerCase();
+  if (field !== "picture" && field !== "handle" && field !== "orgs" && field !== "discord") {
+    return {
+      ok: false,
+      error: "Choose picture, RSI handle, organisations, or Discord identity.",
+      state: current,
+    };
+  }
+  const visible = visibleRaw === "1" || visibleRaw === "true" || visibleRaw === "on";
+  const profileFields = { ...normalizeProfileFields(current.profileFields), [field]: visible };
+  const state = write({ ...current, profileFields });
+  const notice =
+    field === "orgs"
+      ? visible
+        ? "Organisations are visible to others."
+        : "Organisations are hidden from others."
+      : `${field === "picture" ? "Picture" : field === "handle" ? "RSI handle" : "Discord identity"} is ${visible ? "visible to" : "hidden from"} others.`;
+  return { ok: true, notice, state };
+}
+
 export function unlinkHandle(): LandingAuthResult {
   const current = read();
   if (!current.signedIn) {
@@ -518,6 +548,7 @@ export function accountStateFromLanding(auth: LandingAuthState = getLandingAuth(
     avatarUrl: null,
     avatarSource: normalizeAvatarSource(auth.avatarSource),
     profileVisibility: normalizeProfileVisibility(auth.profileVisibility),
+    profileFields: normalizeProfileFields(auth.profileFields),
     guildMember: true,
     rsiHandle: auth.rsiHandle,
     handleVerified: auth.handleVerified,

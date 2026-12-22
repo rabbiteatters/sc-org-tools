@@ -11,6 +11,7 @@ import {
   saveLandingRankPermissions,
   setLandingAvatarSource,
   setLandingOrgSid,
+  setLandingProfileField,
   setLandingProfileVisibility,
   signOutLandingDemo,
   unlinkHandle,
@@ -186,6 +187,15 @@ export async function setAvatarSourceAction(formData: FormData): Promise<ActionR
 
 export async function setProfileVisibilityAction(formData: FormData): Promise<ActionResult> {
   return fromLanding(setLandingProfileVisibility(String(formData.get("visibility") ?? "")));
+}
+
+export async function setProfileFieldAction(formData: FormData): Promise<ActionResult> {
+  return fromLanding(
+    setLandingProfileField(
+      String(formData.get("field") ?? ""),
+      String(formData.get("visible") ?? ""),
+    ),
+  );
 }
 
 export async function unlinkHandleAction(): Promise<ActionResult> {

@@ -20,22 +20,41 @@ export function PublicProfileUnavailable() {
 }
 
 export function PublicProfileView({ profile }: { profile: PublicProfile }) {
+  const title = profile.handle ?? "Profile";
+  const pictureName = profile.handle ?? "Profile";
+  const showPicture = profile.fields.picture;
+  const showHandle = profile.fields.handle && Boolean(profile.handle);
+  const showOrgs = profile.fields.orgs;
+  const showDiscord = profile.fields.discord && Boolean(profile.discordName);
+  const sharesNothing = !showPicture && !showHandle && !showOrgs && !showDiscord;
+
   return (
     <div className="app-shell">
       <SiteNav active="profile" />
-      <PageHeader title={profile.handle} description="RSI profile." />
+      <PageHeader title={title} description="Profile." />
       <Panel headingId="public-profile-heading" title="Profile" narrow>
         <div className="profile-rsi-main" data-testid="public-profile">
-          <div className="profile-picture-cycle">
-            <ProfilePictureDisplay src={profile.pictureSrc} name={profile.handle} />
-            <span className="profile-picture-source" data-testid="profile-picture-source">
-              {avatarSourceLabel(profile.avatarSource)}
-            </span>
-          </div>
+          {showPicture ? (
+            <div className="profile-picture-cycle">
+              <ProfilePictureDisplay src={profile.pictureSrc} name={pictureName} />
+              {profile.avatarSource ? (
+                <span className="profile-picture-source" data-testid="profile-picture-source">
+                  {avatarSourceLabel(profile.avatarSource)}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <div className="profile-rsi-copy">
-            <strong className="account-rsi-handle" data-testid="public-profile-handle">
-              {profile.handle}
-            </strong>
+            {showHandle ? (
+              <strong className="account-rsi-handle" data-testid="public-profile-handle">
+                {profile.handle}
+              </strong>
+            ) : null}
+            {showDiscord ? (
+              <span className="account-sub" data-testid="public-profile-discord">
+                Discord: {profile.discordName}
+              </span>
+            ) : null}
             {profile.owner ? (
               <span className="form-hint" data-testid="public-profile-owner-note">
                 {profile.visibility === "private"
@@ -47,19 +66,26 @@ export function PublicProfileView({ profile }: { profile: PublicProfile }) {
             ) : null}
           </div>
         </div>
-        {profile.orgs.length ? (
-          <ul className="profile-org-memberships" data-testid="public-profile-orgs">
-            {profile.orgs.map((org) => (
-              <li key={org.sid} data-testid={`public-profile-org-${org.sid}`}>
-                {org.name ?? org.sid}
-                {org.rank ? ` · ${org.rank}` : ""}
-                {org.main ? " · Main" : ""}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="form-hint">No public organisations listed on RSI.</p>
-        )}
+        {sharesNothing ? (
+          <p className="form-hint" data-testid="public-profile-no-details">
+            This profile shares no details.
+          </p>
+        ) : null}
+        {showOrgs ? (
+          profile.orgs.length ? (
+            <ul className="profile-org-memberships" data-testid="public-profile-orgs">
+              {profile.orgs.map((org) => (
+                <li key={org.sid} data-testid={`public-profile-org-${org.sid}`}>
+                  {org.name ?? org.sid}
+                  {org.rank ? ` · ${org.rank}` : ""}
+                  {org.main ? " · Main" : ""}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="form-hint">No public organisations listed on RSI.</p>
+          )
+        ) : null}
       </Panel>
     </div>
   );

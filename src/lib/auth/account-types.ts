@@ -1,7 +1,7 @@
 /** Client-safe shapes for the account page, the nav menu and storage gating. */
 
 import type { RankPermissionRow } from "./org-permissions";
-import type { AvatarSource, ProfileVisibility } from "./profile-prefs";
+import type { AvatarSource, ProfileVisibility, ProfileVisibleFields } from "./profile-prefs";
 
 export type OrgStatus =
   | "member"
@@ -33,6 +33,8 @@ export type AccountView = {
   avatarSource?: AvatarSource;
   /** Who may open `/profile/{handle}`. */
   profileVisibility?: ProfileVisibility;
+  /** Which details other viewers may see. */
+  profileFields?: ProfileVisibleFields;
   guildMember: boolean;
   rsiHandle: string | null;
   handleVerified: boolean;
@@ -103,6 +105,7 @@ export const DEMO_ACCOUNT: AccountView = {
   avatarUrl: null,
   avatarSource: "rsi",
   profileVisibility: "private",
+  profileFields: { picture: true, handle: true, orgs: true, discord: false },
   guildMember: true,
   rsiHandle: "Demo_Pilot",
   handleVerified: true,

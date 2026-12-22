@@ -260,6 +260,7 @@ function StaticLandingVerify() {
     appOrgs: {},
     avatarSource: "rsi",
     profileVisibility: "private",
+    profileFields: { picture: true, handle: true, orgs: true, discord: false },
   }));
   const [handle, setHandle] = useState("");
   const [copied, setCopied] = useState(false);

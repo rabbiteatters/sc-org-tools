@@ -8,6 +8,7 @@ import {
 import type { PublicProfile } from "@/lib/auth/profile-access";
 import {
   normalizeAvatarSource,
+  normalizeProfileFields,
   normalizeProfileVisibility,
 } from "@/lib/auth/profile-prefs";
 import { accountStateFromLanding, getLandingAuth } from "@/preview/landing-auth";
@@ -18,17 +19,22 @@ function previewProfile(handle: string): PublicProfile | null {
   const account = state.account;
   if (!account?.handleVerified || !account.rsiHandle) return null;
   if (account.rsiHandle.toLowerCase() !== handle.trim().toLowerCase()) return null;
+  const fields = normalizeProfileFields(auth.profileFields);
   return {
-    handle: account.rsiHandle,
+    handle: fields.handle ? account.rsiHandle : null,
     pictureSrc: null,
-    avatarSource: normalizeAvatarSource(auth.avatarSource),
+    avatarSource: fields.picture ? normalizeAvatarSource(auth.avatarSource) : null,
+    discordName: fields.discord ? (account.globalName ?? account.username) : null,
     visibility: normalizeProfileVisibility(auth.profileVisibility),
-    orgs: (account.orgs ?? []).map((org) => ({
-      sid: org.sid,
-      name: org.name,
-      rank: org.rank,
-      main: org.main,
-    })),
+    fields,
+    orgs: fields.orgs
+      ? (account.orgs ?? []).map((org) => ({
+          sid: org.sid,
+          name: org.name,
+          rank: org.rank,
+          main: org.main,
+        }))
+      : [],
     owner: true,
   };
 }

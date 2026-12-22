@@ -11,19 +11,34 @@ import { avatarUrl } from "./discord";
 import { currentDiscordId } from "./session";
 import {
   normalizeAvatarSource,
+  normalizeProfileFields,
   normalizeProfileVisibility,
   type AvatarSource,
+  type ProfileField,
   type ProfileVisibility,
+  type ProfileVisibleFields,
 } from "./profile-prefs";
 
 export type PublicProfile = {
-  handle: string;
+  /** Null when the owner hid the RSI handle from other viewers. */
+  handle: string | null;
   pictureSrc: string | null;
-  avatarSource: AvatarSource;
+  avatarSource: AvatarSource | null;
+  discordName: string | null;
   visibility: ProfileVisibility;
+  fields: ProfileVisibleFields;
   orgs: { sid: string; name: string | null; rank: string | null; main: boolean }[];
   owner: boolean;
 };
+
+function fieldsFromRow(row: AccountRow): ProfileVisibleFields {
+  return normalizeProfileFields({
+    picture: row.profile_show_picture !== false,
+    handle: row.profile_show_handle !== false,
+    orgs: row.profile_show_orgs !== false,
+    discord: row.profile_show_discord === true,
+  });
+}
 
 async function publicOrgSids(handle: string): Promise<Set<string> | null> {
   const result = await fetchCitizenOrganizations(handle, { fresh: false });
@@ -68,30 +83,41 @@ export async function loadVisibleProfile(handle: string): Promise<PublicProfile 
   const viewer = viewerId ? await getAccountByDiscordId(viewerId) : null;
   if (!(await canViewProfile(owner, viewer))) return null;
 
+  const fields = fieldsFromRow(owner);
   const source = normalizeAvatarSource(owner.avatar_source);
-  const discordPicture = avatarUrl(owner.discord_id, owner.avatar);
-  let rsiPicture: string | null = null;
-  if (source === "rsi") {
-    const profile = await fetchProfile(owner.rsi_handle);
-    if (profile.ok) rsiPicture = profile.value.imageUrl;
+  let pictureSrc: string | null = null;
+  if (fields.picture) {
+    if (source === "discord") {
+      pictureSrc = avatarUrl(owner.discord_id, owner.avatar);
+    } else {
+      const profile = await fetchProfile(owner.rsi_handle);
+      if (profile.ok) pictureSrc = profile.value.imageUrl;
+    }
   }
-  const orgsResult = await fetchCitizenOrganizations(owner.rsi_handle, { fresh: false });
-  const orgs = orgsResult.ok
-    ? orgsResult.value
-        .filter((org) => org.sid && !org.hidden)
-        .map((org) => ({
-          sid: org.sid!.toUpperCase(),
-          name: org.name,
-          rank: org.rank,
-          main: org.main,
-        }))
-    : [];
+  let orgs: PublicProfile["orgs"] = [];
+  if (fields.orgs) {
+    const orgsResult = await fetchCitizenOrganizations(owner.rsi_handle, { fresh: false });
+    orgs = orgsResult.ok
+      ? orgsResult.value
+          .filter((org) => org.sid && !org.hidden)
+          .map((org) => ({
+            sid: org.sid!.toUpperCase(),
+            name: org.name,
+            rank: org.rank,
+            main: org.main,
+          }))
+      : [];
+  }
 
   return {
-    handle: owner.rsi_handle,
-    pictureSrc: source === "discord" ? discordPicture : rsiPicture,
-    avatarSource: source,
+    handle: fields.handle ? owner.rsi_handle : null,
+    pictureSrc,
+    avatarSource: fields.picture ? source : null,
+    discordName: fields.discord
+      ? (owner.discord_global_name ?? owner.discord_username)
+      : null,
     visibility: normalizeProfileVisibility(owner.profile_visibility),
+    fields,
     orgs,
     owner: Boolean(viewer && viewer.discord_id === owner.discord_id),
   };
@@ -134,5 +160,38 @@ export async function setProfileVisibility(row: AccountRow, raw: string): Promis
       : visibility === "org"
         ? "Profile is visible to org / friends."
         : "Profile is private.";
+  return { ok: true, notice };
+}
+
+const FIELD_COLUMNS: Record<ProfileField, string> = {
+  picture: "profile_show_picture",
+  handle: "profile_show_handle",
+  orgs: "profile_show_orgs",
+  discord: "profile_show_discord",
+};
+
+export async function setProfileField(
+  row: AccountRow,
+  fieldRaw: string,
+  visibleRaw: string,
+): Promise<LinkResult> {
+  const field = fieldRaw.trim().toLowerCase();
+  if (field !== "picture" && field !== "handle" && field !== "orgs" && field !== "discord") {
+    return { ok: false, error: "Choose picture, RSI handle, organisations, or Discord identity." };
+  }
+  const visible = visibleRaw === "1" || visibleRaw === "true" || visibleRaw === "on";
+  const column = FIELD_COLUMNS[field];
+  await sharedSql(
+    `update member_accounts
+     set ${column} = $2, updated_at = now()
+     where discord_id = $1`,
+    [row.discord_id, visible],
+  );
+  const notice =
+    field === "orgs"
+      ? visible
+        ? "Organisations are visible to others."
+        : "Organisations are hidden from others."
+      : `${field === "picture" ? "Picture" : field === "handle" ? "RSI handle" : "Discord identity"} is ${visible ? "visible to" : "hidden from"} others.`;
   return { ok: true, notice };
 }

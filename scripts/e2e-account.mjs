@@ -345,11 +345,48 @@ try {
         "Public profile shows the RSI handle",
       );
       assert(
-        (await guestPage.getByTestId("discord-identity").count()) === 0,
-        "Public profile hides Discord identity",
+        (await guestPage.getByTestId("public-profile-discord").count()) === 0,
+        "Public profile hides Discord identity by default",
+      );
+      assert(
+        (await guestPage.getByTestId("public-profile-orgs").count()) === 1,
+        "Public profile shows organisations by default",
       );
       await guest.close();
     }
+    await page.getByTestId("profile-field-handle").click();
+    await page.getByText(/RSI handle is hidden/).waitFor();
+    await page.getByTestId("profile-field-orgs").click();
+    await page.getByText(/Organisations are hidden/).waitFor();
+    await page.getByTestId("profile-field-discord").click();
+    await page.getByText(/Discord identity is visible/).waitFor();
+    {
+      const guest = await browser.newContext();
+      const guestPage = await guest.newPage();
+      await guestPage.goto(`${site}/profile/Pilot_One`, { waitUntil: "load" });
+      await guestPage.getByTestId("public-profile").waitFor();
+      assert(
+        (await guestPage.getByTestId("public-profile-handle").count()) === 0,
+        "Hidden RSI handle must not appear on the visitor profile",
+      );
+      assert(
+        (await guestPage.getByTestId("public-profile-orgs").count()) === 0,
+        "Hidden organisations must not appear on the visitor profile",
+      );
+      assert(
+        /Alice/.test(await guestPage.getByTestId("public-profile-discord").innerText()),
+        "Visible Discord identity appears on the visitor profile",
+      );
+      const shown = `${await guestPage.locator("h1").innerText()} ${await guestPage.getByTestId("public-profile").innerText()}`;
+      assert(!shown.includes("Pilot_One"), "Hidden RSI handle must not appear in the visitor profile");
+      await guest.close();
+    }
+    await page.getByTestId("profile-field-handle").click();
+    await page.getByText(/RSI handle is visible/).waitFor();
+    await page.getByTestId("profile-field-orgs").click();
+    await page.getByText(/Organisations are visible/).waitFor();
+    await page.getByTestId("profile-field-discord").click();
+    await page.getByText(/Discord identity is hidden/).waitFor();
     await page.getByTestId("profile-visibility-private").click();
     await page.getByText(/Profile is private/).waitFor();
     step("profile visibility private and public");
