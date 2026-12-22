@@ -1522,6 +1522,130 @@ a {
   font-size: var(--text-xs);
 }
 
+.location-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.location-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
+  padding: 0.2rem 0.55rem;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.location-chip:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.location-clear-all {
+  padding: 0.15rem 0.45rem;
+  font-size: var(--text-xs);
+}
+
+.location-sort-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.location-sort-control select {
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.25rem 0.45rem;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.selector-top-secondary {
+  align-items: center;
+}
+
+.selector-top-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.material-selector-option.selected {
+  background: var(--accent-soft);
+}
+
+.material-selector-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.location-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin-right: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  font-size: 0.7rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.location-check.checked {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.selector-list-full {
+  grid-column: 1 / -1;
+}
+
+.location-demo-grid {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.location-demo-output {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.location-demo-output strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.location-demo-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
 /* ---------- 6. Selectors (material / location combobox) ---------- */
 
 .material-selector,
@@ -1578,6 +1702,12 @@ a {
   grid-template-rows: minmax(0, 1fr);
 }
 
+.selector-top-stack {
+  grid-column: 1 / -1;
+  display: grid;
+  border-bottom: 1px solid var(--border);
+}
+
 .selector-top {
   grid-column: 1 / -1;
   display: flex;
@@ -1585,6 +1715,15 @@ a {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
+}
+
+.selector-top-stack > .selector-top {
+  grid-column: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.selector-top-stack > .selector-top:last-child {
+  border-bottom: none;
 }
 
 .selector-top-even {

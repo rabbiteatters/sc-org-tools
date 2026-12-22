@@ -12,6 +12,7 @@ export const RESERVED_PATH_SEGMENTS = new Set([
   "profile",
   "account",
   "preview",
+  "locations",
   "_next",
   "favicon.ico",
 ]);
