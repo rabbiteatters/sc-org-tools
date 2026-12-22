@@ -1,5 +1,7 @@
 import type {
+  LocationContext,
   LocationOption,
+  LocationSortKey,
   LocationSystem,
   LocationType,
   RawLocation,
@@ -37,6 +39,38 @@ export const TYPE_LABELS: Record<LocationType, string> = {
   other: "Other",
 };
 
+export const CONTEXT_ORDER: LocationContext[] = [
+  "asop",
+  "admin",
+  "cargo_elevator",
+  "poi",
+];
+
+export const CONTEXT_LABELS: Record<LocationContext, string> = {
+  asop: "ASOP",
+  admin: "Admin",
+  cargo_elevator: "Cargo elevator",
+  poi: "POI",
+};
+
+export const SORT_ORDER: LocationSortKey[] = [
+  "default",
+  "name-asc",
+  "name-desc",
+  "system",
+  "type",
+  "planet",
+];
+
+export const SORT_LABELS: Record<LocationSortKey, string> = {
+  default: "Grouped (default)",
+  "name-asc": "Name A–Z",
+  "name-desc": "Name Z–A",
+  system: "System",
+  type: "Location type",
+  planet: "Planet / body",
+};
+
 const STATION_RULES =
   /^[a-z]{3}-l\d\b|port tressler|everus harbor|baijini point|seraphim station|checkmate|ruin station|orbituary|patch city|endgame|rat's nest|gaslight|stag's rut|starlight service station|grimhex|pyro .*station/i;
 const HUB_RULES = /^(lorville|area18|orison|new babbage|levski)$|spaceport/i;
@@ -56,6 +90,60 @@ export function classifyLocationType(
   if (OUTPOST_RULES.test(name)) return "outpost";
   if (planet === "Open space / stations") return "other";
   return "outpost";
+}
+
+const ASOP_NAME_RULES =
+  /^[a-z]{3}-l\d\b|port tressler|everus harbor|baijini point|seraphim|grimhex|area\s*18|lorville|orison|new babbage|levski|checkmate|ruin station|orbituary|patch city|endgame|rat's nest|gaslight|august dunlow/i;
+const ADMIN_NAME_RULES =
+  /area\s*18|lorville|orison|new babbage|levski|port tressler|everus harbor|baijini point|seraphim|grimhex|checkmate|orbituary/i;
+const CARGO_ELEVATOR_RULES =
+  /port tressler|everus harbor|baijini point|seraphim|area\s*18|lorville|orison|new babbage|levski|distribution cent|depot|covalex|refuel|fuel 'n|service station|^[a-z]{3}-l\d\b|grimhex|checkmate|orbituary|patch city|endgame/i;
+
+/**
+ * Heuristic context tags for ASOP / admin / cargo elevator / POI UIs.
+ * Prefer explicit `raw.contexts` from an API when present.
+ */
+export function classifyLocationContexts(
+  name: string,
+  type: LocationType,
+  explicit?: LocationContext[] | null,
+): LocationContext[] {
+  if (explicit && explicit.length > 0) {
+    const seen = new Set<LocationContext>();
+    const out: LocationContext[] = [];
+    for (const ctx of explicit) {
+      if (!CONTEXT_ORDER.includes(ctx) || seen.has(ctx)) continue;
+      seen.add(ctx);
+      out.push(ctx);
+    }
+    if (out.length > 0) return out;
+  }
+
+  const tags = new Set<LocationContext>();
+  if (type === "station" || type === "hub" || ASOP_NAME_RULES.test(name)) {
+    tags.add("asop");
+  }
+  if (type === "hub" || ADMIN_NAME_RULES.test(name)) {
+    tags.add("admin");
+  }
+  if (
+    type === "station" ||
+    type === "hub" ||
+    CARGO_ELEVATOR_RULES.test(name) ||
+    /depot|distribution/i.test(name)
+  ) {
+    tags.add("cargo_elevator");
+  }
+  if (
+    type === "mining" ||
+    type === "outpost" ||
+    type === "gateway" ||
+    type === "other" ||
+    tags.size === 0
+  ) {
+    tags.add("poi");
+  }
+  return CONTEXT_ORDER.filter((ctx) => tags.has(ctx));
 }
 
 const MOON_TO_PLANET: Record<string, string> = {
@@ -147,13 +235,15 @@ export function buildLocationOption(raw: RawLocation): LocationOption | null {
   const { planet, moon } = resolvePlanet(system, rawBody, name);
   const systemLabel = SYSTEM_LABELS[system];
   const code = raw.code ? String(raw.code).trim() : "";
+  const type = classifyLocationType(name, planet);
   return {
     id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
     name,
     code: code && code !== name ? code : null,
     system,
     systemLabel,
-    type: classifyLocationType(name, planet),
+    type,
+    contexts: classifyLocationContexts(name, type, raw.contexts),
     planet,
     moon,
     group: `${systemLabel} · ${planet}`,
@@ -178,7 +268,38 @@ function planetRank(planet: string): number {
   return 0;
 }
 
-export function sortLocationOptions(list: LocationOption[]): LocationOption[] {
+export function sortLocationOptions(
+  list: LocationOption[],
+  sortKey: LocationSortKey = "default",
+): LocationOption[] {
+  const byName = (a: LocationOption, b: LocationOption) =>
+    a.name.localeCompare(b.name, "en", { numeric: true });
+
+  if (sortKey === "name-asc") return [...list].sort(byName);
+  if (sortKey === "name-desc") return [...list].sort((a, b) => byName(b, a));
+  if (sortKey === "system") {
+    return [...list].sort((a, b) => {
+      const sys =
+        SYSTEM_ORDER.indexOf(a.system) - SYSTEM_ORDER.indexOf(b.system);
+      if (sys !== 0) return sys;
+      return byName(a, b);
+    });
+  }
+  if (sortKey === "type") {
+    return [...list].sort((a, b) => {
+      const type = TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
+      if (type !== 0) return type;
+      return byName(a, b);
+    });
+  }
+  if (sortKey === "planet") {
+    return [...list].sort((a, b) => {
+      const planet = a.planet.localeCompare(b.planet, "en", { numeric: true });
+      if (planet !== 0) return planet;
+      return byName(a, b);
+    });
+  }
+
   return [...list].sort((a, b) => {
     const sys = SYSTEM_ORDER.indexOf(a.system) - SYSTEM_ORDER.indexOf(b.system);
     if (sys !== 0) return sys;
@@ -186,6 +307,14 @@ export function sortLocationOptions(list: LocationOption[]): LocationOption[] {
     if (rank !== 0) return rank;
     const planet = a.planet.localeCompare(b.planet, "en", { numeric: true });
     if (planet !== 0) return planet;
-    return a.name.localeCompare(b.name);
+    return byName(a, b);
   });
+}
+
+export function locationHasContext(
+  location: LocationOption,
+  contexts: LocationContext[],
+): boolean {
+  if (contexts.length === 0) return true;
+  return contexts.some((ctx) => location.contexts.includes(ctx));
 }
